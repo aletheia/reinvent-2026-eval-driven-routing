@@ -1,0 +1,602 @@
+[
+ {
+  "id": 1,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9811,
+  "probs": {
+   "faq": 0.9874,
+   "extraction": 0.0064,
+   "reasoning": 0.0062
+  },
+  "latency_ms": 404.2
+ },
+ {
+  "id": 2,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9552,
+  "probs": {
+   "faq": 0.9701,
+   "extraction": 0.0099,
+   "reasoning": 0.02
+  },
+  "latency_ms": 311.5
+ },
+ {
+  "id": 3,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9037,
+  "probs": {
+   "faq": 0.9358,
+   "extraction": 0.013,
+   "reasoning": 0.0513
+  },
+  "latency_ms": 592.8
+ },
+ {
+  "id": 4,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9573,
+  "probs": {
+   "faq": 0.9715,
+   "extraction": 0.0122,
+   "reasoning": 0.0163
+  },
+  "latency_ms": 303.4
+ },
+ {
+  "id": 5,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9666,
+  "probs": {
+   "faq": 0.9778,
+   "extraction": 0.0097,
+   "reasoning": 0.0126
+  },
+  "latency_ms": 270.5
+ },
+ {
+  "id": 6,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9669,
+  "probs": {
+   "faq": 0.978,
+   "extraction": 0.0107,
+   "reasoning": 0.0113
+  },
+  "latency_ms": 300.1
+ },
+ {
+  "id": 7,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9388,
+  "probs": {
+   "faq": 0.9592,
+   "extraction": 0.0089,
+   "reasoning": 0.0319
+  },
+  "latency_ms": 283.5
+ },
+ {
+  "id": 8,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9423,
+  "probs": {
+   "faq": 0.9615,
+   "extraction": 0.0193,
+   "reasoning": 0.0191
+  },
+  "latency_ms": 282.1
+ },
+ {
+  "id": 9,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9139,
+  "probs": {
+   "faq": 0.9426,
+   "extraction": 0.0188,
+   "reasoning": 0.0386
+  },
+  "latency_ms": 283.5
+ },
+ {
+  "id": 10,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9673,
+  "probs": {
+   "faq": 0.9782,
+   "extraction": 0.0068,
+   "reasoning": 0.015
+  },
+  "latency_ms": 276.3
+ },
+ {
+  "id": 11,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9464,
+  "probs": {
+   "faq": 0.9643,
+   "extraction": 0.0108,
+   "reasoning": 0.025
+  },
+  "latency_ms": 274.8
+ },
+ {
+  "id": 12,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.8255,
+  "probs": {
+   "faq": 0.8837,
+   "extraction": 0.0139,
+   "reasoning": 0.1025
+  },
+  "latency_ms": 267.6
+ },
+ {
+  "id": 13,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.7524,
+  "probs": {
+   "faq": 0.8349,
+   "extraction": 0.066,
+   "reasoning": 0.0991
+  },
+  "latency_ms": 269.6
+ },
+ {
+  "id": 14,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9405,
+  "probs": {
+   "faq": 0.9603,
+   "extraction": 0.01,
+   "reasoning": 0.0297
+  },
+  "latency_ms": 267.1
+ },
+ {
+  "id": 15,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.8919,
+  "probs": {
+   "faq": 0.9279,
+   "extraction": 0.0482,
+   "reasoning": 0.0239
+  },
+  "latency_ms": 266.3
+ },
+ {
+  "id": 16,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.936,
+  "probs": {
+   "faq": 0.9574,
+   "extraction": 0.0176,
+   "reasoning": 0.025
+  },
+  "latency_ms": 266.6
+ },
+ {
+  "id": 17,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9057,
+  "probs": {
+   "faq": 0.9371,
+   "extraction": 0.0167,
+   "reasoning": 0.0462
+  },
+  "latency_ms": 266.7
+ },
+ {
+  "id": 18,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9505,
+  "probs": {
+   "faq": 0.967,
+   "extraction": 0.013,
+   "reasoning": 0.02
+  },
+  "latency_ms": 269.2
+ },
+ {
+  "id": 19,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.8597,
+  "probs": {
+   "faq": 0.9065,
+   "extraction": 0.0615,
+   "reasoning": 0.032
+  },
+  "latency_ms": 270.2
+ },
+ {
+  "id": 20,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.8311,
+  "probs": {
+   "faq": 0.8874,
+   "extraction": 0.0316,
+   "reasoning": 0.0811
+  },
+  "latency_ms": 266.6
+ },
+ {
+  "id": 21,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.925,
+  "probs": {
+   "faq": 0.95,
+   "extraction": 0.0151,
+   "reasoning": 0.0349
+  },
+  "latency_ms": 269.1
+ },
+ {
+  "id": 22,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.6771,
+  "probs": {
+   "faq": 0.7848,
+   "extraction": 0.0326,
+   "reasoning": 0.1826
+  },
+  "latency_ms": 269.4
+ },
+ {
+  "id": 23,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.824,
+  "probs": {
+   "faq": 0.8826,
+   "extraction": 0.026,
+   "reasoning": 0.0913
+  },
+  "latency_ms": 265.6
+ },
+ {
+  "id": 24,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.8524,
+  "probs": {
+   "faq": 0.9016,
+   "extraction": 0.0154,
+   "reasoning": 0.083
+  },
+  "latency_ms": 266.3
+ },
+ {
+  "id": 25,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9071,
+  "probs": {
+   "faq": 0.938,
+   "extraction": 0.0242,
+   "reasoning": 0.0378
+  },
+  "latency_ms": 267.1
+ },
+ {
+  "id": 26,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.4468,
+  "probs": {
+   "faq": 0.6312,
+   "extraction": 0.0659,
+   "reasoning": 0.3029
+  },
+  "latency_ms": 269.9
+ },
+ {
+  "id": 27,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9463,
+  "probs": {
+   "faq": 0.9642,
+   "extraction": 0.0138,
+   "reasoning": 0.0219
+  },
+  "latency_ms": 273.0
+ },
+ {
+  "id": 28,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.8576,
+  "probs": {
+   "faq": 0.9051,
+   "extraction": 0.0455,
+   "reasoning": 0.0494
+  },
+  "latency_ms": 270.7
+ },
+ {
+  "id": 29,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.7265,
+  "probs": {
+   "faq": 0.8177,
+   "extraction": 0.0459,
+   "reasoning": 0.1364
+  },
+  "latency_ms": 270.9
+ },
+ {
+  "id": 30,
+  "true": "faq",
+  "pred": "faq",
+  "conf": 0.9175,
+  "probs": {
+   "faq": 0.945,
+   "extraction": 0.021,
+   "reasoning": 0.034
+  },
+  "latency_ms": 267.6
+ },
+ {
+  "id": 31,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9851,
+  "probs": {
+   "faq": 0.0047,
+   "extraction": 0.9901,
+   "reasoning": 0.0052
+  },
+  "latency_ms": 357.6
+ },
+ {
+  "id": 32,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9886,
+  "probs": {
+   "faq": 0.0024,
+   "extraction": 0.9924,
+   "reasoning": 0.0052
+  },
+  "latency_ms": 387.4
+ },
+ {
+  "id": 33,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9633,
+  "probs": {
+   "faq": 0.0148,
+   "extraction": 0.9755,
+   "reasoning": 0.0097
+  },
+  "latency_ms": 372.7
+ },
+ {
+  "id": 34,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9709,
+  "probs": {
+   "faq": 0.0062,
+   "extraction": 0.9806,
+   "reasoning": 0.0133
+  },
+  "latency_ms": 337.0
+ },
+ {
+  "id": 35,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9836,
+  "probs": {
+   "faq": 0.0063,
+   "extraction": 0.989,
+   "reasoning": 0.0047
+  },
+  "latency_ms": 337.1
+ },
+ {
+  "id": 36,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9859,
+  "probs": {
+   "faq": 0.0027,
+   "extraction": 0.9906,
+   "reasoning": 0.0067
+  },
+  "latency_ms": 340.6
+ },
+ {
+  "id": 37,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9568,
+  "probs": {
+   "faq": 0.0124,
+   "extraction": 0.9712,
+   "reasoning": 0.0164
+  },
+  "latency_ms": 344.5
+ },
+ {
+  "id": 38,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9833,
+  "probs": {
+   "faq": 0.0053,
+   "extraction": 0.9889,
+   "reasoning": 0.0059
+  },
+  "latency_ms": 348.8
+ },
+ {
+  "id": 39,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9821,
+  "probs": {
+   "faq": 0.0047,
+   "extraction": 0.9881,
+   "reasoning": 0.0073
+  },
+  "latency_ms": 338.9
+ },
+ {
+  "id": 40,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9893,
+  "probs": {
+   "faq": 0.0023,
+   "extraction": 0.9929,
+   "reasoning": 0.0048
+  },
+  "latency_ms": 339.7
+ },
+ {
+  "id": 41,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.961,
+  "probs": {
+   "faq": 0.0172,
+   "extraction": 0.974,
+   "reasoning": 0.0089
+  },
+  "latency_ms": 336.6
+ },
+ {
+  "id": 42,
+  "true": "extraction",
+  "pred": "extraction",
+  "conf": 0.9783,
+  "probs": {
+   "faq": 0.0073,
+   "extraction": 0.9855,
+   "reasoning": 0.0072
+  },
+  "latency_ms": 335.0
+ },
+ {
+  "id": 43,
+  "true": "reasoning",
+  "pred": "reasoning",
+  "conf": 0.6864,
+  "probs": {
+   "faq": 0.1895,
+   "extraction": 0.0196,
+   "reasoning": 0.7909
+  },
+  "latency_ms": 354.0
+ },
+ {
+  "id": 44,
+  "true": "reasoning",
+  "pred": "reasoning",
+  "conf": 0.9592,
+  "probs": {
+   "faq": 0.0185,
+   "extraction": 0.0086,
+   "reasoning": 0.9728
+  },
+  "latency_ms": 356.0
+ },
+ {
+  "id": 45,
+  "true": "reasoning",
+  "pred": "reasoning",
+  "conf": 0.7112,
+  "probs": {
+   "faq": 0.1673,
+   "extraction": 0.0252,
+   "reasoning": 0.8075
+  },
+  "latency_ms": 335.2
+ },
+ {
+  "id": 46,
+  "true": "reasoning",
+  "pred": "reasoning",
+  "conf": 0.9421,
+  "probs": {
+   "faq": 0.0288,
+   "extraction": 0.0098,
+   "reasoning": 0.9614
+  },
+  "latency_ms": 350.7
+ },
+ {
+  "id": 47,
+  "true": "reasoning",
+  "pred": "reasoning",
+  "conf": 0.7557,
+  "probs": {
+   "faq": 0.1382,
+   "extraction": 0.0246,
+   "reasoning": 0.8371
+  },
+  "latency_ms": 334.7
+ },
+ {
+  "id": 48,
+  "true": "reasoning",
+  "pred": "reasoning",
+  "conf": 0.8883,
+  "probs": {
+   "faq": 0.0642,
+   "extraction": 0.0102,
+   "reasoning": 0.9256
+  },
+  "latency_ms": 335.8
+ },
+ {
+  "id": 49,
+  "true": "ambiguous",
+  "pred": "extraction",
+  "conf": 0.3026,
+  "probs": {
+   "faq": 0.1971,
+   "extraction": 0.5351,
+   "reasoning": 0.2678
+  },
+  "latency_ms": 274.0
+ },
+ {
+  "id": 50,
+  "true": "ambiguous",
+  "pred": "faq",
+  "conf": 0.2281,
+  "probs": {
+   "faq": 0.4854,
+   "extraction": 0.1734,
+   "reasoning": 0.3412
+  },
+  "latency_ms": 269.9
+ }
+]

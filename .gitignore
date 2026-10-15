@@ -1,0 +1,8 @@
+# Python
+__pycache__/
+*.py[oc]
+.venv/
+
+# Local run artifacts
+demo/logs/
+.DS_Store

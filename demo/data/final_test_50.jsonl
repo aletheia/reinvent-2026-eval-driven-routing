@@ -1,0 +1,50 @@
+{"id": 1, "slice": "faq", "prompt": "What are your opening hours on Sunday?"}
+{"id": 2, "slice": "faq", "prompt": "How long does standard shipping take to Germany?"}
+{"id": 3, "slice": "faq", "prompt": "Can I return an item I bought on sale?"}
+{"id": 4, "slice": "faq", "prompt": "How do I reset my account password?"}
+{"id": 5, "slice": "faq", "prompt": "Do you ship to Canada?"}
+{"id": 6, "slice": "faq", "prompt": "What payment methods do you accept?"}
+{"id": 7, "slice": "faq", "prompt": "Is there a fee for returning an online order by mail?"}
+{"id": 8, "slice": "faq", "prompt": "How can I track my order?"}
+{"id": 9, "slice": "faq", "prompt": "Do you have a student discount?"}
+{"id": 10, "slice": "faq", "prompt": "How many days do I have to return a product?"}
+{"id": 11, "slice": "faq", "prompt": "Can I change the delivery address after I placed the order?"}
+{"id": 12, "slice": "faq", "prompt": "Do gift cards expire?"}
+{"id": 13, "slice": "faq", "prompt": "How do I unsubscribe from your newsletter?"}
+{"id": 14, "slice": "faq", "prompt": "Is express delivery available on weekends?"}
+{"id": 15, "slice": "faq", "prompt": "Where can I find my invoice?"}
+{"id": 16, "slice": "faq", "prompt": "Do you offer gift wrapping?"}
+{"id": 17, "slice": "faq", "prompt": "Can I pick up my online order in a store?"}
+{"id": 18, "slice": "faq", "prompt": "How do I delete my account?"}
+{"id": 19, "slice": "faq", "prompt": "What is your phone number for customer service?"}
+{"id": 20, "slice": "faq", "prompt": "Are your products covered by a warranty?"}
+{"id": 21, "slice": "faq", "prompt": "Can I pay in installments?"}
+{"id": 22, "slice": "faq", "prompt": "Do you price match other retailers?"}
+{"id": 23, "slice": "faq", "prompt": "What happens if my package arrives damaged?"}
+{"id": 24, "slice": "faq", "prompt": "Can I cancel an order that has already shipped?"}
+{"id": 25, "slice": "faq", "prompt": "How do I use a promo code at checkout?"}
+{"id": 26, "slice": "faq", "prompt": "Is my personal data shared with third parties?"}
+{"id": 27, "slice": "faq", "prompt": "Do you have a loyalty program?"}
+{"id": 28, "slice": "faq", "prompt": "What sizes do your shoes come in?"}
+{"id": 29, "slice": "faq", "prompt": "When will out-of-stock items be available again?"}
+{"id": 30, "slice": "faq", "prompt": "Can I order by phone?"}
+{"id": 31, "slice": "extraction", "prompt": "Extract the order number, date and total as JSON from this email: 'Hi, thanks for your purchase! Order #A-55821 placed on 3 March 2026. Total charged: EUR 149.90 to Visa ending 4421.'"}
+{"id": 32, "slice": "extraction", "prompt": "From this message, give me the customer's name, phone and the product they complain about as JSON: 'This is Maria Lopez, +34 612 555 019. The blender I got last week (model BX-300) leaks from the bottom.'"}
+{"id": 33, "slice": "extraction", "prompt": "List every tracking number in this text as a JSON array: 'Parcel 1: 1Z999AA10123456784 delivered. Parcel 2: 1Z999AA10123456791 in transit. Your return label: RL-88230.'"}
+{"id": 34, "slice": "extraction", "prompt": "Extract the return reason and the requested resolution (refund, exchange or repair) as JSON: 'The jacket is two sizes too small. I'd like the same one in L instead, no refund needed.'"}
+{"id": 35, "slice": "extraction", "prompt": "Pull out the shipping address as JSON with fields street, city, postal_code, country: 'Please send it to 14 Rue des Lilas, 69003 Lyon, France, 2nd floor.'"}
+{"id": 36, "slice": "extraction", "prompt": "Extract all item names and quantities from this order note as JSON: '2x wool socks (grey), 1x hiking backpack 30L, 3x water bottle 750ml'"}
+{"id": 37, "slice": "extraction", "prompt": "From this chat, extract the date and time slot the customer chose for delivery as JSON: 'Tuesday doesn't work. Let's do Thursday the 22nd, between 2 and 4 pm please.'"}
+{"id": 38, "slice": "extraction", "prompt": "Extract the IBAN and the account holder name as JSON from: 'Refund to DE89 3704 0044 0532 0130 00, holder: Jonas Weber.'"}
+{"id": 39, "slice": "extraction", "prompt": "Return a JSON object with the fields product, defect, purchase_month from: 'Bought the X2 headphones back in January, the left ear cup stopped working.'"}
+{"id": 40, "slice": "extraction", "prompt": "Extract the coupon code and its expiry date as JSON: 'Use SPRING-25 for 25% off, valid until 30/04/2026.'"}
+{"id": 41, "slice": "extraction", "prompt": "Extract every email address from this text as a JSON array: 'Contact billing@shop.example or, for returns, returns@shop.example. Old address support@legacy.example no longer works.'"}
+{"id": 42, "slice": "extraction", "prompt": "Give me the order numbers and their status as JSON: 'Order 7781 shipped, order 7782 waiting for payment, order 7790 cancelled by customer.'"}
+{"id": 43, "slice": "reasoning", "prompt": "I bought a laptop 40 days ago for 1,200 EUR. Your policy says 30-day returns, but the EU legal guarantee is 2 years and the screen has dead pixels. What are my options and which one should I pick?"}
+{"id": 44, "slice": "reasoning", "prompt": "I have two coupons: 15% off the whole order and 30 EUR off orders above 150 EUR. My cart is 180 EUR. Only one coupon can be used. Which one saves more, and does it change if I add a 25 EUR item?"}
+{"id": 45, "slice": "reasoning", "prompt": "My order was split in three parcels; one arrived damaged, one never arrived, and one is fine. I paid with a gift card and a credit card. Explain how a refund should be split and in what order things should happen."}
+{"id": 46, "slice": "reasoning", "prompt": "Compare your premium membership (49 EUR/year, free express shipping, 5% back) with paying shipping each time (6.90 EUR per order). I order about 7 times a year, average 60 EUR. Is the membership worth it?"}
+{"id": 47, "slice": "reasoning", "prompt": "A customer says they were charged twice, but our logs show one charge and one pre-authorization that was released. Draft a careful explanation and say what we should check before answering."}
+{"id": 48, "slice": "reasoning", "prompt": "I want to return a bundle (console + 2 games) but keep one game. The bundle price was 450 EUR and the games sell for 70 EUR each separately. What refund is fair and why?"}
+{"id": 49, "slice": "ambiguous", "prompt": "hmm the thing from last week, can you redo it"}
+{"id": 50, "slice": "ambiguous", "prompt": "it's not working again, same as before"}
