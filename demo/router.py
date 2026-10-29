@@ -30,6 +30,18 @@ class Decision:
     latency_ms: float
 
 
+def decider_up() -> bool:
+    """True if something accepts connections on the Decider port (cheap check, no model call)."""
+    import socket
+    from urllib.parse import urlparse
+    u = urlparse(DECIDER_URL)
+    try:
+        with socket.create_connection((u.hostname, u.port), timeout=2):
+            return True
+    except OSError:
+        return False
+
+
 def classify(text: str, client: httpx.Client | None = None) -> Decision:
     own = client is None
     client = client or httpx.Client(timeout=60)

@@ -14,12 +14,26 @@ All commands run from `/Users/oleplus/.kiro/crew/workspace/reinvent-chalk-talk/d
 Models (config.json): Small = Nova Micro (with its own tuned prompt) · Medium = Claude Haiku 4.5 · Large = Claude Sonnet 4.5 · Judge = GPT-5.6 sol (different family).
 Policy (from our benchmark): FAQ → Micro, Extraction → Haiku, Reasoning → Sonnet (pinned), low confidence → Sonnet.
 
+## 0. The short version: three scripts
+
+| When | Run | What it does |
+|---|---|---|
+| Once per laptop | `./setup.sh` | Python env, Decider model download, AWS + Bedrock access check, price check (section 1 below) |
+| Before each rehearsal and before the talk | `./preflight.sh` | Credentials, prices (auto-fixed), starts and warms Decider, dry-runs Act 1 + Act 2, records the offline backup and the backup image (section 2). Add `--rebench` / `--recalibrate` only if data, prompts or models changed |
+| Router server by hand | `./decider.sh start` · `stop` · `status` | Runs Decider in the background on 127.0.0.1 only, so no extra terminal tab is needed. Stop it after the talk |
+
+Both scripts stop at the first failing step with a red message saying what to fix. The details below are what they automate.
+
 ## 1. One-time setup (on the demo laptop)
 
 1. Install `uv` (https://docs.astral.sh/uv/). Then: `uv sync`
 2. AWS: a dedicated demo account with a budget alarm. Set `aws_profile` and `region` in `config.json`. Check model access with
    `uv run python models.py` (prints one Nova Micro answer + its judge verdict).
-3. Prices: open https://aws.amazon.com/bedrock/pricing/ and update the `in`/`out` prices and `price_date` in `config.json`.
+3. Prices (verified 2026-10-27 with the official AWS Price List API): re-check right before the talk with
+   `aws pricing get-products --region us-east-1 --service-code AmazonBedrockFoundationModels --filters Type=TERM_MATCH,Field=regionCode,Value=us-east-1`
+   (Anthropic) and `--service-code AmazonBedrock` (Nova), then update `in`/`out` and `price_date` in `config.json`.
+   The price must match the inference profile prefix in the model `id`: Anthropic `global.` = Global rate, `us.` = Regional rate (+10%).
+   After a price change, rescale saved runs with `uv run python reprice.py OLD_IN OLD_OUT TIER` and regenerate the image with `uv run python snapshot.py`.
 4. Decider model (~4.5 GB base + adapters). If the download stalls, disable Xet:
    `HF_HUB_DISABLE_XET=1 .venv/bin/hf download Qwen/Qwen3.5-2B-Base`
    `HF_HUB_DISABLE_XET=1 .venv/bin/hf download StrandsAgents/strands-decider-2B-qwen3.5-v1-2610`
@@ -28,7 +42,7 @@ Policy (from our benchmark): FAQ → Micro, Extraction → Haiku, Reasoning → 
 
 | Step | Command | Expect |
 |---|---|---|
-| Start Decider | `uv run strands-decider serve StrandsAgents/strands-decider-2B-qwen3.5-v1-2610 --host 127.0.0.1 --port 8765 --device mps` | "serving … on http://127.0.0.1:8765" |
+| Start Decider | `uv run strands-decider serve StrandsAgents/strands-decider-2B-qwen3.5-v1-2610 --host 127.0.0.1 --port 8765 --device mps` — in its **own terminal tab, left open for the whole talk** (Ctrl+C stops it) | "Application startup complete". The line "`causal_conv1d_fn` is falling back to its reference PyTorch implementation" is a harmless warning: that package is NVIDIA-only, and all our latency numbers were measured with the fallback. If `demo.py` says the server is not running, this tab was closed or stopped. |
 | Smoke test router | `uv run python router.py "What are your opening hours on Sunday?"` | a slice + confidence + latency |
 | Benchmark (only if data/prompts/models changed) | `uv run python benchmark.py` then `uv run python benchmark.py --report` | per-slice pass rates |
 | Calibrate threshold | `uv run python calibrate.py` | writes `confidence_threshold` into config.json (today: **T = 0.45**) |
@@ -91,7 +105,7 @@ Also: our first judge rubric was too strict (it failed an IBAN for having its sp
 
 | | All → Sonnet 4.5 | Routed (Decider) | Δ |
 |---|---|---|---|
-| Cost (50 requests) | $0.1084 | $0.0403 | −63% |
+| Cost (50 requests) | $0.1192 | $0.0438 | −63% |
 | p50 latency | 3.68 s | 1.04 s (incl. 291 ms router) | −72% |
 | p95 latency | 8.25 s | 7.69 s | −7% |
 | Pass rate (cached) | 90% | 88% | |
@@ -103,7 +117,7 @@ Router: 48/48 clear requests correct; T = 0.45; the 2 ambiguous requests had con
 
 | | All → Sonnet 4.5 | Routed | Δ |
 |---|---|---|---|
-| Cost (50 requests) | $0.1077 | $0.0377 | −65% |
+| Cost (50 requests) | $0.1185 | $0.0410 | −65% |
 | p50 latency | 4.05 s | 0.79 s | −81% |
 | p95 latency | 7.51 s | 8.10 s | +8% (hard requests still on Sonnet) |
 | Pass rate (cached) | 90% | 88% | |
