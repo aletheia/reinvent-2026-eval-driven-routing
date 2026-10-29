@@ -1,6 +1,6 @@
 {
  "recorded_at": "2026-10-15 15:44",
- "router": "LIVE \u00b7 router = known labels (test mode)",
+ "router": "LIVE · router = known labels (test mode)",
  "events": [
   {
    "lane": "routed",
@@ -210,7 +210,7 @@
    "lane": "base",
    "id": 1,
    "tier": "large",
-   "cost_usd": 0.00108,
+   "cost_usd": 0.001188,
    "total_ms": 4203.662166022696,
    "router_ms": 0.0,
    "t_end": 4.204
@@ -231,7 +231,7 @@
    "lane": "base",
    "id": 4,
    "tier": "large",
-   "cost_usd": 0.00168,
+   "cost_usd": 0.001848,
    "total_ms": 4303.870624979027,
    "router_ms": 0.0,
    "t_end": 4.317
@@ -240,7 +240,7 @@
    "lane": "base",
    "id": 5,
    "tier": "large",
-   "cost_usd": 0.001119,
+   "cost_usd": 0.0012309,
    "total_ms": 4361.790333001409,
    "router_ms": 0.0,
    "t_end": 4.379
@@ -285,7 +285,7 @@
    "lane": "base",
    "id": 2,
    "tier": "large",
-   "cost_usd": 0.001398,
+   "cost_usd": 0.0015378,
    "total_ms": 4696.167707967106,
    "router_ms": 0.0,
    "t_end": 4.701
@@ -402,7 +402,7 @@
    "lane": "base",
    "id": 3,
    "tier": "large",
-   "cost_usd": 0.002166,
+   "cost_usd": 0.0023826,
    "total_ms": 5844.41004198743,
    "router_ms": 0.0,
    "t_end": 5.853
@@ -555,7 +555,7 @@
    "lane": "base",
    "id": 6,
    "tier": "large",
-   "cost_usd": 0.002337,
+   "cost_usd": 0.0025707,
    "total_ms": 3937.911208020523,
    "router_ms": 0.0,
    "t_end": 8.142
@@ -564,7 +564,7 @@
    "lane": "base",
    "id": 9,
    "tier": "large",
-   "cost_usd": 0.001662,
+   "cost_usd": 0.0018282,
    "total_ms": 3568.4674590011127,
    "router_ms": 0.0,
    "t_end": 8.269
@@ -573,7 +573,7 @@
    "lane": "base",
    "id": 7,
    "tier": "large",
-   "cost_usd": 0.001332,
+   "cost_usd": 0.0014652,
    "total_ms": 4521.116041985806,
    "router_ms": 0.0,
    "t_end": 8.838
@@ -582,7 +582,7 @@
    "lane": "base",
    "id": 8,
    "tier": "large",
-   "cost_usd": 0.002532,
+   "cost_usd": 0.0027852,
    "total_ms": 4459.493166999891,
    "router_ms": 0.0,
    "t_end": 8.839
@@ -591,7 +591,7 @@
    "lane": "base",
    "id": 10,
    "tier": "large",
-   "cost_usd": 0.001359,
+   "cost_usd": 0.0014949,
    "total_ms": 3339.627625013236,
    "router_ms": 0.0,
    "t_end": 9.193
@@ -600,7 +600,7 @@
    "lane": "base",
    "id": 14,
    "tier": "large",
-   "cost_usd": 0.001305,
+   "cost_usd": 0.0014355,
    "total_ms": 2667.857041989919,
    "router_ms": 0.0,
    "t_end": 11.507
@@ -609,7 +609,7 @@
    "lane": "routed",
    "id": 44,
    "tier": "large",
-   "cost_usd": 0.004497,
+   "cost_usd": 0.0049467,
    "fallback": false,
    "slice_pred": "reasoning",
    "confidence": null,
@@ -621,7 +621,7 @@
    "lane": "base",
    "id": 12,
    "tier": "large",
-   "cost_usd": 0.002151,
+   "cost_usd": 0.0023661,
    "total_ms": 4225.325749954209,
    "router_ms": 0.0,
    "t_end": 12.495
@@ -630,7 +630,7 @@
    "lane": "base",
    "id": 11,
    "tier": "large",
-   "cost_usd": 0.002397,
+   "cost_usd": 0.0026367,
    "total_ms": 4363.944459008053,
    "router_ms": 0.0,
    "t_end": 12.506
@@ -639,7 +639,7 @@
    "lane": "base",
    "id": 13,
    "tier": "large",
-   "cost_usd": 0.002529,
+   "cost_usd": 0.0027819,
    "total_ms": 4099.4537500082515,
    "router_ms": 0.0,
    "t_end": 12.937
@@ -648,7 +648,7 @@
    "lane": "base",
    "id": 15,
    "tier": "large",
-   "cost_usd": 0.002607,
+   "cost_usd": 0.0028677,
    "total_ms": 4557.447625033092,
    "router_ms": 0.0,
    "t_end": 13.75
@@ -657,7 +657,7 @@
    "lane": "routed",
    "id": 46,
    "tier": "large",
-   "cost_usd": 0.004329,
+   "cost_usd": 0.0047619,
    "fallback": false,
    "slice_pred": "reasoning",
    "confidence": null,
@@ -669,7 +669,7 @@
    "lane": "routed",
    "id": 45,
    "tier": "large",
-   "cost_usd": 0.004836,
+   "cost_usd": 0.0053196,
    "fallback": false,
    "slice_pred": "reasoning",
    "confidence": null,
@@ -681,7 +681,7 @@
    "lane": "base",
    "id": 16,
    "tier": "large",
-   "cost_usd": 0.001587,
+   "cost_usd": 0.0017457,
    "total_ms": 3625.7178749656305,
    "router_ms": 0.0,
    "t_end": 15.132
@@ -690,7 +690,7 @@
    "lane": "routed",
    "id": 43,
    "tier": "large",
-   "cost_usd": 0.004668,
+   "cost_usd": 0.0051348,
    "fallback": false,
    "slice_pred": "reasoning",
    "confidence": null,
@@ -702,7 +702,7 @@
    "lane": "base",
    "id": 19,
    "tier": "large",
-   "cost_usd": 0.001488,
+   "cost_usd": 0.0016368,
    "total_ms": 2834.079540974926,
    "router_ms": 0.0,
    "t_end": 15.771
@@ -711,7 +711,7 @@
    "lane": "base",
    "id": 18,
    "tier": "large",
-   "cost_usd": 0.002532,
+   "cost_usd": 0.0027852,
    "total_ms": 3947.5300420308486,
    "router_ms": 0.0,
    "t_end": 16.453
@@ -720,7 +720,7 @@
    "lane": "base",
    "id": 17,
    "tier": "large",
-   "cost_usd": 0.002019,
+   "cost_usd": 0.0022209,
    "total_ms": 3979.8539580078796,
    "router_ms": 0.0,
    "t_end": 16.474
@@ -729,7 +729,7 @@
    "lane": "base",
    "id": 20,
    "tier": "large",
-   "cost_usd": 0.002175,
+   "cost_usd": 0.0023925,
    "total_ms": 3998.347124957945,
    "router_ms": 0.0,
    "t_end": 17.748
@@ -738,7 +738,7 @@
    "lane": "routed",
    "id": 50,
    "tier": "large",
-   "cost_usd": 0.002268,
+   "cost_usd": 0.0024948,
    "fallback": true,
    "slice_pred": "ambiguous",
    "confidence": null,
@@ -750,7 +750,7 @@
    "lane": "routed",
    "id": 47,
    "tier": "large",
-   "cost_usd": 0.006132,
+   "cost_usd": 0.0067452,
    "fallback": false,
    "slice_pred": "reasoning",
    "confidence": null,
@@ -762,7 +762,7 @@
    "lane": "routed",
    "id": 49,
    "tier": "large",
-   "cost_usd": 0.00186,
+   "cost_usd": 0.002046,
    "fallback": true,
    "slice_pred": "ambiguous",
    "confidence": null,
@@ -774,7 +774,7 @@
    "lane": "base",
    "id": 21,
    "tier": "large",
-   "cost_usd": 0.002412,
+   "cost_usd": 0.0026532,
    "total_ms": 4552.4465419584885,
    "router_ms": 0.0,
    "t_end": 19.685
@@ -783,7 +783,7 @@
    "lane": "base",
    "id": 22,
    "tier": "large",
-   "cost_usd": 0.002352,
+   "cost_usd": 0.0025872,
    "total_ms": 4563.193875015713,
    "router_ms": 0.0,
    "t_end": 20.334
@@ -792,7 +792,7 @@
    "lane": "routed",
    "id": 48,
    "tier": "large",
-   "cost_usd": 0.004077,
+   "cost_usd": 0.0044847,
    "fallback": false,
    "slice_pred": "reasoning",
    "confidence": null,
@@ -804,7 +804,7 @@
    "lane": "base",
    "id": 24,
    "tier": "large",
-   "cost_usd": 0.002226,
+   "cost_usd": 0.0024486,
    "total_ms": 4096.567041007802,
    "router_ms": 0.0,
    "t_end": 20.571
@@ -813,7 +813,7 @@
    "lane": "base",
    "id": 23,
    "tier": "large",
-   "cost_usd": 0.003135,
+   "cost_usd": 0.0034485,
    "total_ms": 5476.426042034291,
    "router_ms": 0.0,
    "t_end": 21.93
@@ -822,7 +822,7 @@
    "lane": "base",
    "id": 25,
    "tier": "large",
-   "cost_usd": 0.003054,
+   "cost_usd": 0.0033594,
    "total_ms": 4744.111875013914,
    "router_ms": 0.0,
    "t_end": 22.493
@@ -831,7 +831,7 @@
    "lane": "base",
    "id": 27,
    "tier": "large",
-   "cost_usd": 0.001812,
+   "cost_usd": 0.0019932,
    "total_ms": 3329.2817079927772,
    "router_ms": 0.0,
    "t_end": 23.664
@@ -840,7 +840,7 @@
    "lane": "base",
    "id": 26,
    "tier": "large",
-   "cost_usd": 0.002703,
+   "cost_usd": 0.0029733,
    "total_ms": 5038.459500006866,
    "router_ms": 0.0,
    "t_end": 24.723
@@ -849,7 +849,7 @@
    "lane": "base",
    "id": 28,
    "tier": "large",
-   "cost_usd": 0.00207,
+   "cost_usd": 0.002277,
    "total_ms": 4250.8855409687385,
    "router_ms": 0.0,
    "t_end": 24.822
@@ -858,7 +858,7 @@
    "lane": "base",
    "id": 29,
    "tier": "large",
-   "cost_usd": 0.001977,
+   "cost_usd": 0.0021747,
    "total_ms": 3553.9992909762077,
    "router_ms": 0.0,
    "t_end": 25.484
@@ -867,7 +867,7 @@
    "lane": "base",
    "id": 31,
    "tier": "large",
-   "cost_usd": 0.001137,
+   "cost_usd": 0.0012507,
    "total_ms": 2379.0550410049036,
    "router_ms": 0.0,
    "t_end": 26.043
@@ -876,7 +876,7 @@
    "lane": "base",
    "id": 33,
    "tier": "large",
-   "cost_usd": 0.000939,
+   "cost_usd": 0.0010329,
    "total_ms": 1740.817749989219,
    "router_ms": 0.0,
    "t_end": 26.563
@@ -885,7 +885,7 @@
    "lane": "base",
    "id": 30,
    "tier": "large",
-   "cost_usd": 0.001659,
+   "cost_usd": 0.0018249,
    "total_ms": 4204.148042015731,
    "router_ms": 0.0,
    "t_end": 26.697
@@ -894,7 +894,7 @@
    "lane": "base",
    "id": 32,
    "tier": "large",
-   "cost_usd": 0.001125,
+   "cost_usd": 0.0012375,
    "total_ms": 1984.4106669770554,
    "router_ms": 0.0,
    "t_end": 26.708
@@ -903,7 +903,7 @@
    "lane": "base",
    "id": 37,
    "tier": "large",
-   "cost_usd": 0.000921,
+   "cost_usd": 0.0010131,
    "total_ms": 1709.7616250393912,
    "router_ms": 0.0,
    "t_end": 28.407
@@ -912,7 +912,7 @@
    "lane": "base",
    "id": 36,
    "tier": "large",
-   "cost_usd": 0.001794,
+   "cost_usd": 0.0019734,
    "total_ms": 2075.13375004055,
    "router_ms": 0.0,
    "t_end": 28.638
@@ -921,7 +921,7 @@
    "lane": "base",
    "id": 34,
    "tier": "large",
-   "cost_usd": 0.000888,
+   "cost_usd": 0.0009768,
    "total_ms": 3157.6960000093095,
    "router_ms": 0.0,
    "t_end": 28.642
@@ -930,7 +930,7 @@
    "lane": "base",
    "id": 38,
    "tier": "large",
-   "cost_usd": 0.000927,
+   "cost_usd": 0.0010197,
    "total_ms": 1969.3228749674745,
    "router_ms": 0.0,
    "t_end": 28.677
@@ -939,7 +939,7 @@
    "lane": "base",
    "id": 35,
    "tier": "large",
-   "cost_usd": 0.001245,
+   "cost_usd": 0.0013695,
    "total_ms": 3425.9592500166036,
    "router_ms": 0.0,
    "t_end": 29.469
@@ -948,7 +948,7 @@
    "lane": "base",
    "id": 39,
    "tier": "large",
-   "cost_usd": 0.001035,
+   "cost_usd": 0.0011385,
    "total_ms": 1806.327790953219,
    "router_ms": 0.0,
    "t_end": 30.213
@@ -957,7 +957,7 @@
    "lane": "base",
    "id": 41,
    "tier": "large",
-   "cost_usd": 0.000927,
+   "cost_usd": 0.0010197,
    "total_ms": 1618.7697920249775,
    "router_ms": 0.0,
    "t_end": 30.26
@@ -966,7 +966,7 @@
    "lane": "base",
    "id": 42,
    "tier": "large",
-   "cost_usd": 0.00183,
+   "cost_usd": 0.002013,
    "total_ms": 1941.9690420036204,
    "router_ms": 0.0,
    "t_end": 30.619
@@ -975,7 +975,7 @@
    "lane": "base",
    "id": 40,
    "tier": "large",
-   "cost_usd": 0.000957,
+   "cost_usd": 0.0010527,
    "total_ms": 2432.239457964897,
    "router_ms": 0.0,
    "t_end": 31.07
@@ -984,7 +984,7 @@
    "lane": "base",
    "id": 44,
    "tier": "large",
-   "cost_usd": 0.004497,
+   "cost_usd": 0.0049467,
    "total_ms": 5262.9754160298035,
    "router_ms": 0.0,
    "t_end": 35.476
@@ -993,7 +993,7 @@
    "lane": "base",
    "id": 46,
    "tier": "large",
-   "cost_usd": 0.004014,
+   "cost_usd": 0.0044154,
    "total_ms": 6088.2694169995375,
    "router_ms": 0.0,
    "t_end": 36.707
@@ -1002,7 +1002,7 @@
    "lane": "base",
    "id": 43,
    "tier": "large",
-   "cost_usd": 0.004818,
+   "cost_usd": 0.0052998,
    "total_ms": 7678.803667018656,
    "router_ms": 0.0,
    "t_end": 37.148
@@ -1011,7 +1011,7 @@
    "lane": "base",
    "id": 45,
    "tier": "large",
-   "cost_usd": 0.005046,
+   "cost_usd": 0.0055506,
    "total_ms": 7510.946290974971,
    "router_ms": 0.0,
    "t_end": 37.771
@@ -1020,7 +1020,7 @@
    "lane": "base",
    "id": 49,
    "tier": "large",
-   "cost_usd": 0.002115,
+   "cost_usd": 0.0023265,
    "total_ms": 3761.2734580179676,
    "router_ms": 0.0,
    "t_end": 40.469
@@ -1029,7 +1029,7 @@
    "lane": "base",
    "id": 50,
    "tier": "large",
-   "cost_usd": 0.002283,
+   "cost_usd": 0.0025113,
    "total_ms": 3635.367250011768,
    "router_ms": 0.0,
    "t_end": 40.783
@@ -1038,7 +1038,7 @@
    "lane": "base",
    "id": 47,
    "tier": "large",
-   "cost_usd": 0.006342,
+   "cost_usd": 0.0069762,
    "total_ms": 11075.520000013057,
    "router_ms": 0.0,
    "t_end": 42.146
@@ -1047,10 +1047,11 @@
    "lane": "base",
    "id": 48,
    "tier": "large",
-   "cost_usd": 0.003987,
+   "cost_usd": 0.0043857,
    "total_ms": 6786.036292032804,
    "router_ms": 0.0,
    "t_end": 42.262
   }
- ]
+ ],
+ "repriced": "large costs x1.10 to config prices of 2026-10-27"
 }

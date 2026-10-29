@@ -1,6 +1,6 @@
 {
-  "_note": "On-demand Standard tier, USD per 1M tokens, us-east-1. Source: secondary price trackers checked 2026-10-15. VERIFY on https://aws.amazon.com/bedrock/pricing/ before the talk and update price_date.",
-  "price_date": "2026-10-15",
+  "_note": "On-demand Standard tier, USD per 1M tokens, us-east-1. Source: official AWS Price List API (aws pricing get-products, service codes AmazonBedrock and AmazonBedrockFoundationModels), checked 2026-10-27. Prices must match the inference profile in 'id': Anthropic 'global.' profiles bill the Global rate, 'us.' (geo) profiles bill the Regional rate = Global x 1.10. Nova Micro bills the same rate either way. Re-check right before the talk.",
+  "price_date": "2026-10-27",
   "region": "us-east-1",
   "aws_profile": "default",
   "models": {
@@ -19,8 +19,8 @@
     "large": {
       "id": "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
       "label": "Claude Sonnet 4.5",
-      "in": 3.0,
-      "out": 15.0
+      "in": 3.3,
+      "out": 16.5
     }
   },
   "judge": {

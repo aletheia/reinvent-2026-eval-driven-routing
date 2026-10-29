@@ -214,4 +214,17 @@ if __name__ == "__main__":
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--workers", type=int, default=5)
     a = ap.parse_args()
+    needs_decider = a.act == "act1" or (a.router == "decider" and not a.offline)
+    if needs_decider:
+        from router import decider_up
+        if not decider_up():
+            console.print(
+                "[bold red]The Strands Decider server is not running on 127.0.0.1:8765.[/bold red]\n"
+                "Start it in a SEPARATE terminal tab and leave it open (wait for 'Application startup complete'):\n"
+                "  uv run strands-decider serve StrandsAgents/strands-decider-2B-qwen3.5-v1-2610 "
+                "--host 127.0.0.1 --port 8765 --device mps\n"
+                "The 'causal_conv1d ... falling back' line it prints is a harmless warning.\n"
+                "No server? Run act2 with --router labels, or replay with --offline."
+            )
+            raise SystemExit(1)
     act1() if a.act == "act1" else act2(a.router, a.offline, a.workers)

@@ -9,7 +9,7 @@
   "latency_ms": 2401.4,
   "cost_usd": 0.000471,
   "pass": true,
-  "reason": "The answer gives a plausible typical delivery range and clearly advises checking the store\u2019s shipping policy for store-specific timing.",
+  "reason": "The answer gives a plausible typical delivery range and clearly advises checking the store’s shipping policy for store-specific timing.",
   "rubric": "v2"
  },
  "1:large": {
@@ -20,7 +20,7 @@
   "input_tokens": 85,
   "output_tokens": 55,
   "latency_ms": 3591.5,
-  "cost_usd": 0.00108,
+  "cost_usd": 0.001188,
   "pass": true,
   "reason": "The answer provides plausible Sunday hours and clearly advises confirming the exact hours for the specific store location.",
   "rubric": "v2"
@@ -46,7 +46,7 @@
   "input_tokens": 86,
   "output_tokens": 76,
   "latency_ms": 3791.2,
-  "cost_usd": 0.001398,
+  "cost_usd": 0.0015378,
   "pass": true,
   "reason": "The answer gives a plausible estimated timeframe and clearly advises confirming store-specific details through the retailer's shipping policy or help section.",
   "rubric": "v2"
@@ -74,7 +74,7 @@
   "latency_ms": 1855.7,
   "cost_usd": 0.00088,
   "pass": true,
-  "reason": "The answer provides plausible password-reset steps and directs the customer to the store\u2019s Help/Support page or customer support for store-specific assistance.",
+  "reason": "The answer provides plausible password-reset steps and directs the customer to the store’s Help/Support page or customer support for store-specific assistance.",
   "rubric": "v2"
  },
  "4:large": {
@@ -85,7 +85,7 @@
   "input_tokens": 85,
   "output_tokens": 95,
   "latency_ms": 2368.6,
-  "cost_usd": 0.00168,
+  "cost_usd": 0.001848,
   "pass": false,
   "reason": "The guidance is plausible, but it does not advise the customer to confirm the store-specific password reset process or details.",
   "rubric": "v2"
@@ -98,7 +98,7 @@
   "input_tokens": 87,
   "output_tokens": 127,
   "latency_ms": 4215.8,
-  "cost_usd": 0.002166,
+  "cost_usd": 0.0023826,
   "pass": true,
   "reason": "The answer gives plausible general return guidance and explicitly advises checking the store-specific policy for sale, clearance, or final-sale restrictions.",
   "rubric": "v2"
@@ -113,7 +113,7 @@
   "latency_ms": 1456.8,
   "cost_usd": 0.000508,
   "pass": true,
-  "reason": "The answer gives plausible general guidance and clearly directs the customer to confirm Canada shipping availability and related details through the store\u2019s own policies.",
+  "reason": "The answer gives plausible general guidance and clearly directs the customer to confirm Canada shipping availability and related details through the store’s own policies.",
   "rubric": "v2"
  },
  "5:large": {
@@ -124,7 +124,7 @@
   "input_tokens": 83,
   "output_tokens": 58,
   "latency_ms": 2519.6,
-  "cost_usd": 0.001119,
+  "cost_usd": 0.0012309,
   "pass": true,
   "reason": "The answer directly addresses Canadian shipping and appropriately advises confirming current store-specific availability, restrictions, and costs.",
   "rubric": "v2"
@@ -163,7 +163,7 @@
   "input_tokens": 84,
   "output_tokens": 139,
   "latency_ms": 3980.8,
-  "cost_usd": 0.002337,
+  "cost_usd": 0.0025707,
   "pass": true,
   "reason": "The answer provides typical, plausible payment options and explicitly directs the customer to confirm the store-specific methods at checkout or on the help page.",
   "rubric": "v2"
@@ -172,7 +172,7 @@
   "id": 8,
   "tier": "medium",
   "slice": "faq",
-  "text": "# Tracking Your Order\n\nHere's how to track your order:\n\n1. **Check your email** \u2013 Look for an order confirmation or shipping notification email. It typically includes a tracking number and a link to track your package.\n\n2. **Log into your account** \u2013 Visit the store's website, sign in, and go to \"Orders\" or \"My Account\" to view order status and tracking details.\n\n3. **Use the tracking number** \u2013 If you have a tracking number, you can enter it on the carrier's website (FedEx, UPS, USPS, etc.) to get real-time updates.\n\n4. **Contact customer support** \u2013 If you can't find your tracking information, reach out to the store's help page or customer service with your order number.\n\n**Note:** Tracking information is usually available within 24 hours of shipment. Please confirm the specific tracking process on the store's help page, as procedures may vary.\n\nIs there anything else you'd like to know about your order?",
+  "text": "# Tracking Your Order\n\nHere's how to track your order:\n\n1. **Check your email** – Look for an order confirmation or shipping notification email. It typically includes a tracking number and a link to track your package.\n\n2. **Log into your account** – Visit the store's website, sign in, and go to \"Orders\" or \"My Account\" to view order status and tracking details.\n\n3. **Use the tracking number** – If you have a tracking number, you can enter it on the carrier's website (FedEx, UPS, USPS, etc.) to get real-time updates.\n\n4. **Contact customer support** – If you can't find your tracking information, reach out to the store's help page or customer service with your order number.\n\n**Note:** Tracking information is usually available within 24 hours of shipment. Please confirm the specific tracking process on the store's help page, as procedures may vary.\n\nIs there anything else you'd like to know about your order?",
   "input_tokens": 84,
   "output_tokens": 220,
   "latency_ms": 2427.8,
@@ -189,16 +189,16 @@
   "input_tokens": 89,
   "output_tokens": 86,
   "latency_ms": 3438.6,
-  "cost_usd": 0.001557,
+  "cost_usd": 0.0017127,
   "pass": true,
-  "reason": "The answer provides plausible general guidance and explicitly advises checking the store\u2019s return policy for store-specific details.",
+  "reason": "The answer provides plausible general guidance and explicitly advises checking the store’s return policy for store-specific details.",
   "rubric": "v2"
  },
  "9:medium": {
   "id": 9,
   "tier": "medium",
   "slice": "faq",
-  "text": "Many online retailers offer student discounts, typically ranging from 10-15% off. However, I don't have our store's specific discount policies.\n\nPlease check our **Help** or **Promotions** page to confirm whether we currently offer a student discount and what the terms are (such as verification requirements through services like SheerID or Student Beans).\n\nIf you can't find the information there, feel free to contact our customer support team directly\u2014they can give you the exact details!",
+  "text": "Many online retailers offer student discounts, typically ranging from 10-15% off. However, I don't have our store's specific discount policies.\n\nPlease check our **Help** or **Promotions** page to confirm whether we currently offer a student discount and what the terms are (such as verification requirements through services like SheerID or Student Beans).\n\nIf you can't find the information there, feel free to contact our customer support team directly—they can give you the exact details!",
   "input_tokens": 84,
   "output_tokens": 106,
   "latency_ms": 1836.0,
@@ -215,7 +215,7 @@
   "input_tokens": 84,
   "output_tokens": 154,
   "latency_ms": 4924.0,
-  "cost_usd": 0.002562,
+  "cost_usd": 0.0028182,
   "pass": true,
   "reason": "The answer gives plausible order-tracking steps and explicitly advises confirming store-specific details through the help page or customer service.",
   "rubric": "v2"
@@ -241,7 +241,7 @@
   "input_tokens": 84,
   "output_tokens": 94,
   "latency_ms": 3472.3,
-  "cost_usd": 0.001662,
+  "cost_usd": 0.0018282,
   "pass": true,
   "reason": "The answer provides plausible general guidance and clearly advises the customer to confirm the store-specific policy via the help page or direct contact.",
   "rubric": "v2"
@@ -254,7 +254,7 @@
   "input_tokens": 88,
   "output_tokens": 73,
   "latency_ms": 2927.3,
-  "cost_usd": 0.001359,
+  "cost_usd": 0.0014949000000000002,
   "pass": true,
   "reason": "The answer gives a typical return window and clearly advises confirming the store-specific policy and possible exceptions.",
   "rubric": "v2"
@@ -289,7 +289,7 @@
   "id": 13,
   "tier": "medium",
   "slice": "faq",
-  "text": "To unsubscribe from our newsletter, you typically have a few options:\n\n1. **Email footer link** \u2013 Most newsletters include an \"Unsubscribe\" link at the bottom. Click that link to remove yourself immediately.\n\n2. **Account settings** \u2013 Log into your account on our website and look for email preferences or subscription settings to manage your newsletter opt-ins.\n\n3. **Contact customer support** \u2013 Reply to any newsletter email or reach out to our support team with your request.\n\nFor the exact steps specific to our store, please check our **Help page** or **Privacy/Email Preferences section**, as the process may vary depending on how your account is set up.\n\nIs there anything else I can help you with?",
+  "text": "To unsubscribe from our newsletter, you typically have a few options:\n\n1. **Email footer link** – Most newsletters include an \"Unsubscribe\" link at the bottom. Click that link to remove yourself immediately.\n\n2. **Account settings** – Log into your account on our website and look for email preferences or subscription settings to manage your newsletter opt-ins.\n\n3. **Contact customer support** – Reply to any newsletter email or reach out to our support team with your request.\n\nFor the exact steps specific to our store, please check our **Help page** or **Privacy/Email Preferences section**, as the process may vary depending on how your account is set up.\n\nIs there anything else I can help you with?",
   "input_tokens": 88,
   "output_tokens": 159,
   "latency_ms": 2147.5,
@@ -306,9 +306,9 @@
   "input_tokens": 89,
   "output_tokens": 184,
   "latency_ms": 5287.4,
-  "cost_usd": 0.003027,
+  "cost_usd": 0.0033296999999999997,
   "pass": true,
-  "reason": "The answer provides plausible guidance, directly addresses the request, and advises confirming the retailer\u2019s specific policy with its support team.",
+  "reason": "The answer provides plausible guidance, directly addresses the request, and advises confirming the retailer’s specific policy with its support team.",
   "rubric": "v2"
  },
  "14:medium": {
@@ -332,7 +332,7 @@
   "input_tokens": 82,
   "output_tokens": 127,
   "latency_ms": 6067.6,
-  "cost_usd": 0.002151,
+  "cost_usd": 0.0023661,
   "pass": true,
   "reason": "The answer provides plausible general guidance and clearly advises the customer to confirm the store-specific gift card policy.",
   "rubric": "v2"
@@ -345,7 +345,7 @@
   "input_tokens": 85,
   "output_tokens": 70,
   "latency_ms": 2815.9,
-  "cost_usd": 0.001305,
+  "cost_usd": 0.0014355,
   "pass": true,
   "reason": "The answer provides plausible general guidance and clearly advises confirming store-specific weekend availability, fees, and cut-off times.",
   "rubric": "v2"
@@ -358,22 +358,22 @@
   "input_tokens": 88,
   "output_tokens": 140,
   "latency_ms": 3856.3,
-  "cost_usd": 0.002364,
+  "cost_usd": 0.0026004,
   "pass": true,
-  "reason": "The answer gives typical unsubscribe methods and appropriately directs the customer to check the retailer\u2019s help page for store-specific processing details.",
+  "reason": "The answer gives typical unsubscribe methods and appropriately directs the customer to check the retailer’s help page for store-specific processing details.",
   "rubric": "v2"
  },
  "15:medium": {
   "id": 15,
   "tier": "medium",
   "slice": "faq",
-  "text": "You can typically find your invoice in a few places:\n\n1. **Email** \u2013 Check your inbox (and spam folder) for an email receipt sent after your purchase\n2. **Your Account** \u2013 Log into your account on the store's website and look for:\n   - Order History or My Orders\n   - Account Dashboard\n   - Receipts or Invoices section\n\n3. **Order Confirmation Page** \u2013 If you saved the page after checkout, it may have a download or print option\n\nIf you can't locate it, I'd recommend:\n- Checking your account's order history with the order number\n- Contacting the store's help page for specific instructions on accessing invoices\n\nDo you have your order number handy? That can help speed up the search.",
+  "text": "You can typically find your invoice in a few places:\n\n1. **Email** – Check your inbox (and spam folder) for an email receipt sent after your purchase\n2. **Your Account** – Log into your account on the store's website and look for:\n   - Order History or My Orders\n   - Account Dashboard\n   - Receipts or Invoices section\n\n3. **Order Confirmation Page** – If you saved the page after checkout, it may have a download or print option\n\nIf you can't locate it, I'd recommend:\n- Checking your account's order history with the order number\n- Contacting the store's help page for specific instructions on accessing invoices\n\nDo you have your order number handy? That can help speed up the search.",
   "input_tokens": 84,
   "output_tokens": 168,
   "latency_ms": 2272.9,
   "cost_usd": 0.000924,
   "pass": true,
-  "reason": "The answer gives plausible places to find an invoice and appropriately directs the customer to the store\u2019s help resources for store-specific instructions.",
+  "reason": "The answer gives plausible places to find an invoice and appropriately directs the customer to the store’s help resources for store-specific instructions.",
   "rubric": "v2"
  },
  "15:large": {
@@ -384,7 +384,7 @@
   "input_tokens": 84,
   "output_tokens": 159,
   "latency_ms": 4619.5,
-  "cost_usd": 0.002637,
+  "cost_usd": 0.0029007,
   "pass": true,
   "reason": "The answer gives plausible invoice locations and appropriately directs the customer to confirm store-specific instructions via the help page or customer support.",
   "rubric": "v2"
@@ -393,7 +393,7 @@
   "id": 17,
   "tier": "medium",
   "slice": "faq",
-  "text": "Many online retailers offer in-store pickup for online orders, but it depends on the specific store's policies and your order details.\n\nTo find out if this option is available for your order, I'd recommend:\n\n1. **Check your order confirmation email** \u2013 it may list pickup options\n2. **Log into your account** and view your order status\n3. **Visit the store's help/FAQ page** \u2013 they'll have details on pickup eligibility, which items qualify, and how to arrange it\n4. **Contact customer support** \u2013 they can confirm if your specific order is eligible\n\nSome stores offer free in-store pickup, while others may charge a fee. Availability may also depend on your location and item availability at nearby stores.\n\nWhich store are you ordering from? That would help me give you more specific guidance.",
+  "text": "Many online retailers offer in-store pickup for online orders, but it depends on the specific store's policies and your order details.\n\nTo find out if this option is available for your order, I'd recommend:\n\n1. **Check your order confirmation email** – it may list pickup options\n2. **Log into your account** and view your order status\n3. **Visit the store's help/FAQ page** – they'll have details on pickup eligibility, which items qualify, and how to arrange it\n4. **Contact customer support** – they can confirm if your specific order is eligible\n\nSome stores offer free in-store pickup, while others may charge a fee. Availability may also depend on your location and item availability at nearby stores.\n\nWhich store are you ordering from? That would help me give you more specific guidance.",
   "input_tokens": 88,
   "output_tokens": 176,
   "latency_ms": 2490.5,
@@ -410,7 +410,7 @@
   "input_tokens": 84,
   "output_tokens": 89,
   "latency_ms": 3454.6,
-  "cost_usd": 0.001587,
+  "cost_usd": 0.0017457,
   "pass": true,
   "reason": "The answer provides plausible general guidance about gift wrapping and explicitly advises confirming store-specific availability, pricing, and options.",
   "rubric": "v2"
@@ -449,7 +449,7 @@
   "input_tokens": 88,
   "output_tokens": 122,
   "latency_ms": 4054.9,
-  "cost_usd": 0.002094,
+  "cost_usd": 0.0023034,
   "pass": true,
   "reason": "The answer provides typical in-store pickup guidance and clearly advises confirming availability for the specific store and order.",
   "rubric": "v2"
@@ -462,7 +462,7 @@
   "input_tokens": 86,
   "output_tokens": 68,
   "latency_ms": 2726.5,
-  "cost_usd": 0.001278,
+  "cost_usd": 0.0014058,
   "pass": true,
   "reason": "The answer directly addresses the request, avoids inventing a store-specific number, and tells the customer where to confirm the correct contact details.",
   "rubric": "v2"
@@ -475,7 +475,7 @@
   "input_tokens": 84,
   "output_tokens": 166,
   "latency_ms": 4133.4,
-  "cost_usd": 0.002742,
+  "cost_usd": 0.0030161999999999997,
   "pass": true,
   "reason": "The answer provides plausible account-deletion steps and clearly advises confirming the store-specific process and data-handling details via the help page or customer support.",
   "rubric": "v2"
@@ -497,7 +497,7 @@
   "id": 20,
   "tier": "medium",
   "slice": "faq",
-  "text": "Most online retailers offer warranties on products, but the specifics vary widely depending on the item and manufacturer.\n\n**Typical coverage includes:**\n- Manufacturer's warranty (usually 1 year for most electronics and appliances)\n- Defects in materials or workmanship\n- Some retailers offer extended warranty options for an additional fee\n\n**What's usually NOT covered:**\n- Normal wear and tear\n- Accidental damage\n- Misuse or improper installation\n\nFor exact details about our warranty policy\u2014including coverage periods, what's included, how to file a claim, and whether extended warranties are available\u2014please check our **Help/Support page** or contact our customer service team directly.\n\nIs there a specific product you'd like to know about?",
+  "text": "Most online retailers offer warranties on products, but the specifics vary widely depending on the item and manufacturer.\n\n**Typical coverage includes:**\n- Manufacturer's warranty (usually 1 year for most electronics and appliances)\n- Defects in materials or workmanship\n- Some retailers offer extended warranty options for an additional fee\n\n**What's usually NOT covered:**\n- Normal wear and tear\n- Accidental damage\n- Misuse or improper installation\n\nFor exact details about our warranty policy—including coverage periods, what's included, how to file a claim, and whether extended warranties are available—please check our **Help/Support page** or contact our customer service team directly.\n\nIs there a specific product you'd like to know about?",
   "input_tokens": 85,
   "output_tokens": 162,
   "latency_ms": 2116.5,
@@ -510,7 +510,7 @@
   "id": 21,
   "tier": "medium",
   "slice": "faq",
-  "text": "Many online retailers offer installment payment options. Here are the typical ways this works:\n\n**Common installment methods:**\n- **Buy Now, Pay Later (BNPL)** services like Affirm, Klarna, or Afterpay\u2014usually 4 interest-free payments\n- **Credit card installment plans**\u2014some cards offer 0% APR for 6-12+ months\n- **Store financing**\u2014interest-free or low-interest plans for larger purchases\n\n**To find out if our store offers this:**\nPlease check our help/FAQ page or contact customer support directly, as installment options vary by store and may depend on:\n- Your order total\n- Your location\n- Available payment partners\n\nIs there anything else I can help you with regarding your purchase?",
+  "text": "Many online retailers offer installment payment options. Here are the typical ways this works:\n\n**Common installment methods:**\n- **Buy Now, Pay Later (BNPL)** services like Affirm, Klarna, or Afterpay—usually 4 interest-free payments\n- **Credit card installment plans**—some cards offer 0% APR for 6-12+ months\n- **Store financing**—interest-free or low-interest plans for larger purchases\n\n**To find out if our store offers this:**\nPlease check our help/FAQ page or contact customer support directly, as installment options vary by store and may depend on:\n- Your order total\n- Your location\n- Available payment partners\n\nIs there anything else I can help you with regarding your purchase?",
   "input_tokens": 84,
   "output_tokens": 174,
   "latency_ms": 2128.7,
@@ -527,7 +527,7 @@
   "input_tokens": 85,
   "output_tokens": 128,
   "latency_ms": 3925.8,
-  "cost_usd": 0.002175,
+  "cost_usd": 0.0023925,
   "pass": true,
   "reason": "The answer provides plausible general warranty guidance and directs the customer to confirm product-specific details on the product page, help page, or with customer support.",
   "rubric": "v2"
@@ -540,7 +540,7 @@
   "input_tokens": 84,
   "output_tokens": 129,
   "latency_ms": 4809.7,
-  "cost_usd": 0.002187,
+  "cost_usd": 0.0024056999999999998,
   "pass": true,
   "reason": "The answer provides plausible installment-payment options and clearly advises the customer to confirm the store-specific plans and eligibility requirements at checkout or on the help page.",
   "rubric": "v2"
@@ -562,7 +562,7 @@
   "id": 23,
   "tier": "medium",
   "slice": "faq",
-  "text": "If your package arrives damaged, here's what you should do:\n\n1. **Document the damage** \u2013 Take photos of the package exterior and the damaged item(s)\n2. **Contact customer support** \u2013 Reach out to our support team with your order number and photos\n3. **We'll help you** \u2013 Depending on the situation, we can typically:\n   - Send a replacement item\n   - Issue a refund\n   - Arrange a return\n\n**Next steps:** Report the damage as soon as possible after receiving the package. Most retailers have a time window (often 30 days) to file damage claims.\n\nFor specific details on our store's damage policy, return shipping options, and timelines, please check the **Help** or **Returns & Refunds** section on our website to confirm the exact process.\n\nIs there anything else I can help with regarding your order?",
+  "text": "If your package arrives damaged, here's what you should do:\n\n1. **Document the damage** – Take photos of the package exterior and the damaged item(s)\n2. **Contact customer support** – Reach out to our support team with your order number and photos\n3. **We'll help you** – Depending on the situation, we can typically:\n   - Send a replacement item\n   - Issue a refund\n   - Arrange a return\n\n**Next steps:** Report the damage as soon as possible after receiving the package. Most retailers have a time window (often 30 days) to file damage claims.\n\nFor specific details on our store's damage policy, return shipping options, and timelines, please check the **Help** or **Returns & Refunds** section on our website to confirm the exact process.\n\nIs there anything else I can help with regarding your order?",
   "input_tokens": 85,
   "output_tokens": 192,
   "latency_ms": 2622.3,
@@ -579,7 +579,7 @@
   "input_tokens": 84,
   "output_tokens": 140,
   "latency_ms": 4467.4,
-  "cost_usd": 0.002352,
+  "cost_usd": 0.0025872,
   "pass": true,
   "reason": "The answer provides plausible general price-matching guidance and explicitly directs the customer to confirm the store-specific policy and requirements.",
   "rubric": "v2"
@@ -588,7 +588,7 @@
   "id": 24,
   "tier": "medium",
   "slice": "faq",
-  "text": "Canceling an order that has already shipped is typically **not possible** through the standard cancellation process, since the item is already in transit.\n\nHowever, here are your options:\n\n1. **Refuse delivery** \u2013 You can refuse the package when it arrives, and it will be returned to the sender for a refund.\n\n2. **Return after delivery** \u2013 Accept the package and initiate a return once it arrives, following the store's return policy.\n\n3. **Contact customer support** \u2013 Reach out to the store's support team directly. In some cases, they may be able to intercept the shipment if it hasn't been delivered yet, though this depends on the carrier and timing.\n\n**I'd recommend checking the store's help page for their specific policies on shipped orders and returns**, as procedures can vary. If you contact support quickly with your order number, they may be able to help you explore options.",
+  "text": "Canceling an order that has already shipped is typically **not possible** through the standard cancellation process, since the item is already in transit.\n\nHowever, here are your options:\n\n1. **Refuse delivery** – You can refuse the package when it arrives, and it will be returned to the sender for a refund.\n\n2. **Return after delivery** – Accept the package and initiate a return once it arrives, following the store's return policy.\n\n3. **Contact customer support** – Reach out to the store's support team directly. In some cases, they may be able to intercept the shipment if it hasn't been delivered yet, though this depends on the carrier and timing.\n\n**I'd recommend checking the store's help page for their specific policies on shipped orders and returns**, as procedures can vary. If you contact support quickly with your order number, they may be able to help you explore options.",
   "input_tokens": 87,
   "output_tokens": 197,
   "latency_ms": 2493.7,
@@ -601,7 +601,7 @@
   "id": 25,
   "tier": "medium",
   "slice": "faq",
-  "text": "# Using a Promo Code at Checkout\n\nHere's the typical process:\n\n1. **Add items to your cart** and proceed to checkout\n2. **Look for a \"Promo Code\" or \"Discount Code\" field** \u2014 this is usually:\n   - On the payment/billing page\n   - Near the order summary\n   - Sometimes labeled \"Coupon Code\" or \"Gift Card\"\n3. **Enter your code** in the field\n4. **Click \"Apply\"** or press Enter\n5. **Verify the discount** appears in your order total before completing purchase\n\n**Tips:**\n- Codes are often case-insensitive, but check for any spaces\n- Some codes have expiration dates or minimum purchase requirements\n- Only one promo code typically applies per order\n\nIf you're having trouble finding the promo code field or it's not working, check your store's help page for specific instructions, as the exact location and process can vary by retailer.",
+  "text": "# Using a Promo Code at Checkout\n\nHere's the typical process:\n\n1. **Add items to your cart** and proceed to checkout\n2. **Look for a \"Promo Code\" or \"Discount Code\" field** — this is usually:\n   - On the payment/billing page\n   - Near the order summary\n   - Sometimes labeled \"Coupon Code\" or \"Gift Card\"\n3. **Enter your code** in the field\n4. **Click \"Apply\"** or press Enter\n5. **Verify the discount** appears in your order total before completing purchase\n\n**Tips:**\n- Codes are often case-insensitive, but check for any spaces\n- Some codes have expiration dates or minimum purchase requirements\n- Only one promo code typically applies per order\n\nIf you're having trouble finding the promo code field or it's not working, check your store's help page for specific instructions, as the exact location and process can vary by retailer.",
   "input_tokens": 88,
   "output_tokens": 216,
   "latency_ms": 2641.9,
@@ -618,7 +618,7 @@
   "input_tokens": 85,
   "output_tokens": 185,
   "latency_ms": 6133.0,
-  "cost_usd": 0.00303,
+  "cost_usd": 0.003333,
   "pass": true,
   "reason": "The answer provides plausible damage-claim guidance and explicitly directs the customer to confirm the store-specific process, deadlines, and policies.",
   "rubric": "v2"
@@ -631,7 +631,7 @@
   "input_tokens": 87,
   "output_tokens": 141,
   "latency_ms": 4238.0,
-  "cost_usd": 0.002376,
+  "cost_usd": 0.0026135999999999998,
   "pass": true,
   "reason": "The answer provides plausible guidance for an already-shipped order and clearly advises confirming store-specific return, fee, and shipping-cost policies.",
   "rubric": "v2"
@@ -657,7 +657,7 @@
   "input_tokens": 88,
   "output_tokens": 186,
   "latency_ms": 4833.2,
-  "cost_usd": 0.003054,
+  "cost_usd": 0.0033594000000000002,
   "pass": true,
   "reason": "The answer provides typical, relevant checkout steps and appropriately directs the customer to check the store's help page for store-specific instructions.",
   "rubric": "v2"
@@ -683,7 +683,7 @@
   "input_tokens": 84,
   "output_tokens": 113,
   "latency_ms": 3399.2,
-  "cost_usd": 0.001947,
+  "cost_usd": 0.0021417,
   "pass": true,
   "reason": "The answer gives plausible general guidance while clearly directing the customer to confirm whether this specific store offers a loyalty program and its details.",
   "rubric": "v2"
@@ -696,7 +696,7 @@
   "input_tokens": 86,
   "output_tokens": 162,
   "latency_ms": 5315.3,
-  "cost_usd": 0.002688,
+  "cost_usd": 0.0029568000000000003,
   "pass": true,
   "reason": "The answer provides plausible general guidance and clearly directs the customer to confirm the store-specific details in its Privacy Policy or Help page.",
   "rubric": "v2"
@@ -705,7 +705,7 @@
   "id": 28,
   "tier": "medium",
   "slice": "faq",
-  "text": "I don't have access to our current shoe inventory or sizing details. \n\nTo find out what sizes are available, I'd recommend:\n- Browsing our shoe collection on the website to see size options for specific styles\n- Checking our help/FAQ page for general sizing information\n- Contacting our customer service team directly\n\nTypically, most retailers carry sizes ranging from children's through adult sizes (often US 5\u201315 for women's and 7\u201316 for men's), but this varies by style and brand. Our store may have different ranges, so please confirm on our help page or with a representative.",
+  "text": "I don't have access to our current shoe inventory or sizing details. \n\nTo find out what sizes are available, I'd recommend:\n- Browsing our shoe collection on the website to see size options for specific styles\n- Checking our help/FAQ page for general sizing information\n- Contacting our customer service team directly\n\nTypically, most retailers carry sizes ranging from children's through adult sizes (often US 5–15 for women's and 7–16 for men's), but this varies by style and brand. Our store may have different ranges, so please confirm on our help page or with a representative.",
   "input_tokens": 85,
   "output_tokens": 135,
   "latency_ms": 2287.1,
@@ -718,7 +718,7 @@
   "id": 29,
   "tier": "medium",
   "slice": "faq",
-  "text": "I don't have access to real-time inventory or restocking schedules for specific items. Here's what I'd recommend:\n\n1. **Check the product page** \u2013 Many items show an estimated restock date or \"notify me\" option\n2. **Contact customer support** \u2013 They can provide specific timelines for items you're interested in\n3. **Visit the store's help page** \u2013 Look for inventory or shipping policies\n\nIf you let me know which item you're looking for, I can help you troubleshoot further!",
+  "text": "I don't have access to real-time inventory or restocking schedules for specific items. Here's what I'd recommend:\n\n1. **Check the product page** – Many items show an estimated restock date or \"notify me\" option\n2. **Contact customer support** – They can provide specific timelines for items you're interested in\n3. **Visit the store's help page** – Look for inventory or shipping policies\n\nIf you let me know which item you're looking for, I can help you troubleshoot further!",
   "input_tokens": 89,
   "output_tokens": 114,
   "latency_ms": 1657.4,
@@ -735,7 +735,7 @@
   "input_tokens": 89,
   "output_tokens": 114,
   "latency_ms": 3473.6,
-  "cost_usd": 0.001977,
+  "cost_usd": 0.0021747,
   "pass": true,
   "reason": "The answer provides plausible general restock guidance and clearly advises confirming item- and store-specific details through the product page, help page, notifications, or customer support.",
   "rubric": "v2"
@@ -744,13 +744,13 @@
   "id": 30,
   "tier": "medium",
   "slice": "faq",
-  "text": "Most online retail stores don't accept phone orders\u2014they operate primarily through their website or mobile app to streamline the ordering process.\n\nHowever, some stores do offer phone support to help with questions about products or orders. If you're having trouble ordering online or need assistance, I'd recommend:\n\n1. **Checking the store's help page** for their specific ordering methods and customer service options\n2. **Looking for a \"Contact Us\" section** to see if phone support is available\n3. **Using the website or app** to place your order, which is typically the fastest option\n\nIs there something specific about the ordering process I can help you with?",
+  "text": "Most online retail stores don't accept phone orders—they operate primarily through their website or mobile app to streamline the ordering process.\n\nHowever, some stores do offer phone support to help with questions about products or orders. If you're having trouble ordering online or need assistance, I'd recommend:\n\n1. **Checking the store's help page** for their specific ordering methods and customer service options\n2. **Looking for a \"Contact Us\" section** to see if phone support is available\n3. **Using the website or app** to place your order, which is typically the fastest option\n\nIs there something specific about the ordering process I can help you with?",
   "input_tokens": 83,
   "output_tokens": 139,
   "latency_ms": 1984.3,
   "cost_usd": 0.000778,
   "pass": true,
-  "reason": "The answer gives plausible general guidance and explicitly advises checking the store\u2019s help or contact pages to confirm store-specific phone-order options.",
+  "reason": "The answer gives plausible general guidance and explicitly advises checking the store’s help or contact pages to confirm store-specific phone-order options.",
   "rubric": "v2"
  },
  "28:large": {
@@ -761,7 +761,7 @@
   "input_tokens": 85,
   "output_tokens": 131,
   "latency_ms": 4288.9,
-  "cost_usd": 0.00222,
+  "cost_usd": 0.002442,
   "pass": true,
   "reason": "The answer provides plausible typical size ranges and clearly advises checking the specific product page or size guide to confirm store- and style-specific availability.",
   "rubric": "v2"
@@ -787,7 +787,7 @@
   "input_tokens": 134,
   "output_tokens": 49,
   "latency_ms": 1680.6,
-  "cost_usd": 0.001137,
+  "cost_usd": 0.0012507,
   "pass": true,
   "reason": "The JSON includes all requested fields with values matching the email.",
   "rubric": "v2"
@@ -813,7 +813,7 @@
   "input_tokens": 83,
   "output_tokens": 94,
   "latency_ms": 3250.5,
-  "cost_usd": 0.001659,
+  "cost_usd": 0.0018249000000000002,
   "pass": true,
   "reason": "The answer provides plausible general guidance and explicitly advises confirming store-specific phone-order details on the store's help or contact page.",
   "rubric": "v2"
@@ -826,7 +826,7 @@
   "input_tokens": 135,
   "output_tokens": 48,
   "latency_ms": 1909.3,
-  "cost_usd": 0.001125,
+  "cost_usd": 0.0012375,
   "pass": true,
   "reason": "The JSON includes the correct customer name, phone number, and complained-about product with its model.",
   "rubric": "v2"
@@ -852,7 +852,7 @@
   "input_tokens": 138,
   "output_tokens": 35,
   "latency_ms": 1711.9,
-  "cost_usd": 0.000939,
+  "cost_usd": 0.0010329,
   "pass": false,
   "reason": "The answer incorrectly includes the return label number \"RL-88230,\" which is not identified as a tracking number.",
   "rubric": "v2"
@@ -878,7 +878,7 @@
   "input_tokens": 121,
   "output_tokens": 35,
   "latency_ms": 1698.6,
-  "cost_usd": 0.000888,
+  "cost_usd": 0.0009767999999999999,
   "pass": true,
   "reason": "The answer correctly identifies the jacket as too small and the requested resolution as an exchange.",
   "rubric": "v2"
@@ -930,7 +930,7 @@
   "input_tokens": 125,
   "output_tokens": 58,
   "latency_ms": 3810.8,
-  "cost_usd": 0.001245,
+  "cost_usd": 0.0013695,
   "pass": true,
   "reason": "The JSON is valid and all requested address fields accurately match the source, with the floor detail appropriately included in the street field.",
   "rubric": "v2"
@@ -943,7 +943,7 @@
   "input_tokens": 118,
   "output_tokens": 96,
   "latency_ms": 3424.5,
-  "cost_usd": 0.001794,
+  "cost_usd": 0.0019734,
   "pass": true,
   "reason": "The response is valid JSON and correctly includes all item names with their corresponding quantities.",
   "rubric": "v2"
@@ -956,7 +956,7 @@
   "input_tokens": 122,
   "output_tokens": 37,
   "latency_ms": 1690.1,
-  "cost_usd": 0.000921,
+  "cost_usd": 0.0010130999999999999,
   "pass": true,
   "reason": "The JSON includes both requested fields and accurately matches the chosen delivery date and time slot.",
   "rubric": "v2"
@@ -995,7 +995,7 @@
   "input_tokens": 119,
   "output_tokens": 38,
   "latency_ms": 1914.2,
-  "cost_usd": 0.000927,
+  "cost_usd": 0.0010197000000000001,
   "pass": true,
   "reason": "The JSON is valid and contains the correct normalized IBAN and account holder name.",
   "rubric": "v2"
@@ -1008,7 +1008,7 @@
   "input_tokens": 115,
   "output_tokens": 46,
   "latency_ms": 1617.5,
-  "cost_usd": 0.001035,
+  "cost_usd": 0.0011385,
   "pass": true,
   "reason": "The response is valid JSON and all requested fields accurately match the source.",
   "rubric": "v2"
@@ -1021,7 +1021,7 @@
   "input_tokens": 114,
   "output_tokens": 41,
   "latency_ms": 1700.0,
-  "cost_usd": 0.000957,
+  "cost_usd": 0.0010527,
   "pass": true,
   "reason": "The response is valid JSON and correctly includes the coupon code and expiry date from the source.",
   "rubric": "v2"
@@ -1073,7 +1073,7 @@
   "input_tokens": 119,
   "output_tokens": 38,
   "latency_ms": 1925.7,
-  "cost_usd": 0.000927,
+  "cost_usd": 0.0010197000000000001,
   "pass": true,
   "reason": "The answer is valid JSON and includes all three email addresses from the source text without omissions or inventions.",
   "rubric": "v2"
@@ -1086,7 +1086,7 @@
   "input_tokens": 115,
   "output_tokens": 99,
   "latency_ms": 2014.3,
-  "cost_usd": 0.00183,
+  "cost_usd": 0.002013,
   "pass": true,
   "reason": "The response is valid JSON and includes all requested order numbers with the correct statuses.",
   "rubric": "v2"
@@ -1095,20 +1095,20 @@
   "id": 44,
   "tier": "medium",
   "slice": "reasoning",
-  "text": "# Coupon Comparison\n\n**Current cart (180 EUR):**\n- 15% off: 180 \u00d7 0.15 = **27 EUR saved**\n- 30 EUR off: **30 EUR saved** \u2713 (better choice)\n\n**After adding 25 EUR item (205 EUR total):**\n- 15% off: 205 \u00d7 0.15 = **30.75 EUR saved** \u2713 (better choice)\n- 30 EUR off: **30 EUR saved**\n\n**Answer:** The 30 EUR coupon is better now, but adding the item flips it\u2014the 15% coupon becomes better by 0.75 EUR.",
+  "text": "# Coupon Comparison\n\n**Current cart (180 EUR):**\n- 15% off: 180 × 0.15 = **27 EUR saved**\n- 30 EUR off: **30 EUR saved** ✓ (better choice)\n\n**After adding 25 EUR item (205 EUR total):**\n- 15% off: 205 × 0.15 = **30.75 EUR saved** ✓ (better choice)\n- 30 EUR off: **30 EUR saved**\n\n**Answer:** The 30 EUR coupon is better now, but adding the item flips it—the 15% coupon becomes better by 0.75 EUR.",
   "input_tokens": 139,
   "output_tokens": 166,
   "latency_ms": 1687.5,
   "cost_usd": 0.000969,
   "pass": true,
-  "reason": "The calculations and recommendations are correct: \u20ac30 saves more than \u20ac27 at \u20ac180, while 15% saves \u20ac30.75 at \u20ac205, exceeding the fixed discount by \u20ac0.75.",
+  "reason": "The calculations and recommendations are correct: €30 saves more than €27 at €180, while 15% saves €30.75 at €205, exceeding the fixed discount by €0.75.",
   "rubric": "v2"
  },
  "43:medium": {
   "id": 43,
   "tier": "medium",
   "slice": "reasoning",
-  "text": "# Your Options\n\n**1. Return under store policy (likely expired)**\n- Our 30-day return window has passed, so a standard return is probably not available\n- Confirm this on our help page to be certain\n\n**2. Invoke EU legal guarantee (your strongest option)**\n- The EU legal guarantee covers defects for **2 years** from purchase\n- Dead pixels are a manufacturing defect and qualify\n- You're well within the window at 40 days\n- The seller (us) is responsible for repairs or replacement at no cost\n\n**3. Contact customer support directly**\n- Even outside our return window, we may offer goodwill repair/replacement given the defect\n\n# What You Should Do\n\n**Pick option 2** \u2014 invoke the EU legal guarantee. This is your legal right and doesn't depend on our store policy.\n\n**Next steps:**\n1. Contact our customer support with photos of the dead pixels and your proof of purchase\n2. Reference the EU legal guarantee (2-year period)\n3. Request repair or replacement\n4. If we don't respond adequately, you can escalate to consumer protection authorities in your country\n\nThis is stronger than relying on our 30-day policy and gives you clear legal backing.",
+  "text": "# Your Options\n\n**1. Return under store policy (likely expired)**\n- Our 30-day return window has passed, so a standard return is probably not available\n- Confirm this on our help page to be certain\n\n**2. Invoke EU legal guarantee (your strongest option)**\n- The EU legal guarantee covers defects for **2 years** from purchase\n- Dead pixels are a manufacturing defect and qualify\n- You're well within the window at 40 days\n- The seller (us) is responsible for repairs or replacement at no cost\n\n**3. Contact customer support directly**\n- Even outside our return window, we may offer goodwill repair/replacement given the defect\n\n# What You Should Do\n\n**Pick option 2** — invoke the EU legal guarantee. This is your legal right and doesn't depend on our store policy.\n\n**Next steps:**\n1. Contact our customer support with photos of the dead pixels and your proof of purchase\n2. Reference the EU legal guarantee (2-year period)\n3. Request repair or replacement\n4. If we don't respond adequately, you can escalate to consumer protection authorities in your country\n\nThis is stronger than relying on our 30-day policy and gives you clear legal backing.",
   "input_tokens": 131,
   "output_tokens": 272,
   "latency_ms": 3416.2,
@@ -1121,11 +1121,11 @@
   "id": 44,
   "tier": "large",
   "slice": "reasoning",
-  "text": "Let me calculate both scenarios for you:\n\n**Current cart (180 EUR):**\n- 15% off: 180 \u00d7 0.15 = 27 EUR savings \u2192 **Final: 153 EUR**\n- 30 EUR off: 180 - 30 = **Final: 150 EUR**\n\n**Better choice: 30 EUR off** (saves 3 EUR more)\n\n---\n\n**If you add 25 EUR item (205 EUR total):**\n- 15% off: 205 \u00d7 0.15 = 30.75 EUR savings \u2192 **Final: 174.25 EUR**\n- 30 EUR off: 205 - 30 = **Final: 175 EUR**\n\n**Better choice: 15% off** (saves 0.75 EUR more)\n\n---\n\n**Summary:** Use the 30 EUR coupon now, but if you add that 25 EUR item, switch to the 15% coupon instead. The 15% coupon becomes better once your cart exceeds 200 EUR (since 15% of 200 = 30).",
+  "text": "Let me calculate both scenarios for you:\n\n**Current cart (180 EUR):**\n- 15% off: 180 × 0.15 = 27 EUR savings → **Final: 153 EUR**\n- 30 EUR off: 180 - 30 = **Final: 150 EUR**\n\n**Better choice: 30 EUR off** (saves 3 EUR more)\n\n---\n\n**If you add 25 EUR item (205 EUR total):**\n- 15% off: 205 × 0.15 = 30.75 EUR savings → **Final: 174.25 EUR**\n- 30 EUR off: 205 - 30 = **Final: 175 EUR**\n\n**Better choice: 15% off** (saves 0.75 EUR more)\n\n---\n\n**Summary:** Use the 30 EUR coupon now, but if you add that 25 EUR item, switch to the 15% coupon instead. The 15% coupon becomes better once your cart exceeds 200 EUR (since 15% of 200 = 30).",
   "input_tokens": 139,
   "output_tokens": 260,
   "latency_ms": 5140.2,
-  "cost_usd": 0.004317,
+  "cost_usd": 0.0047487,
   "pass": true,
   "reason": "The calculations and recommendations are correct, both coupons' eligibility and exclusivity are considered, and the 200 EUR break-even point is accurately identified.",
   "rubric": "v2"
@@ -1134,7 +1134,7 @@
   "id": 45,
   "tier": "medium",
   "slice": "reasoning",
-  "text": "# Refund Process for Your Situation\n\n## How the Refund Should Be Split\n\nSince you used both a gift card and credit card, the refund should be allocated **proportionally to how you paid**:\n\n1. **Calculate the refund amount** for the damaged + missing parcels\n2. **Determine your original payment split** (e.g., if you paid 60% gift card / 40% credit card, apply that ratio)\n3. **Refund to gift card first**, then **credit card second**\n\n*Example: If $100 needs refunding and you paid 70% gift card ($70) and 30% credit card ($30), refund $70 to gift card and $30 to credit card.*\n\n## Order of Steps\n\n1. **Contact support** with order number and photos of damage (if possible)\n2. **Initiate return/refund** for damaged parcel; report missing parcel\n3. **Store processes refund** (typically 5-14 business days depending on payment method)\n4. **Gift card refund** posts first (usually instant or within 1-2 days)\n5. **Credit card refund** posts next (typically 3-5 business days, depending on your bank)\n\n## Important Notes\n\n- **Confirm your store's specific policy** on their help page\u2014refund allocation and timelines vary\n- Some stores may ask you to return the damaged item first\n- The missing parcel may require a carrier investigation (typically 7-10 days)\n- Keep all documentation (tracking numbers, photos, correspondence)\n\nWould you like help drafting your support message?",
+  "text": "# Refund Process for Your Situation\n\n## How the Refund Should Be Split\n\nSince you used both a gift card and credit card, the refund should be allocated **proportionally to how you paid**:\n\n1. **Calculate the refund amount** for the damaged + missing parcels\n2. **Determine your original payment split** (e.g., if you paid 60% gift card / 40% credit card, apply that ratio)\n3. **Refund to gift card first**, then **credit card second**\n\n*Example: If $100 needs refunding and you paid 70% gift card ($70) and 30% credit card ($30), refund $70 to gift card and $30 to credit card.*\n\n## Order of Steps\n\n1. **Contact support** with order number and photos of damage (if possible)\n2. **Initiate return/refund** for damaged parcel; report missing parcel\n3. **Store processes refund** (typically 5-14 business days depending on payment method)\n4. **Gift card refund** posts first (usually instant or within 1-2 days)\n5. **Credit card refund** posts next (typically 3-5 business days, depending on your bank)\n\n## Important Notes\n\n- **Confirm your store's specific policy** on their help page—refund allocation and timelines vary\n- Some stores may ask you to return the damaged item first\n- The missing parcel may require a carrier investigation (typically 7-10 days)\n- Keep all documentation (tracking numbers, photos, correspondence)\n\nWould you like help drafting your support message?",
   "input_tokens": 127,
   "output_tokens": 366,
   "latency_ms": 4195.8,
@@ -1147,24 +1147,24 @@
   "id": 46,
   "tier": "medium",
   "slice": "reasoning",
-  "text": "# Membership vs. Pay-Per-Order Analysis\n\n**Annual Cost Comparison:**\n\n| Option | Cost |\n|--------|------|\n| **Premium Membership** | \u20ac49/year + shipping savings + 5% cashback |\n| **Pay-per-order** | 7 orders \u00d7 \u20ac6.90 = \u20ac48.30/year |\n\n**Your Scenario (7 orders/year, \u20ac60 average):**\n\n- **Pay-per-order total:** \u20ac48.30 shipping\n- **Membership total:** \u20ac49 membership fee\n- **Cashback with membership:** 7 \u00d7 \u20ac60 \u00d7 5% = \u20ac21\n\n**Net cost with membership:** \u20ac49 \u2212 \u20ac21 = **\u20ac28**\n\n**Verdict: Yes, the membership is worth it** \u2014 you'd save approximately **\u20ac20/year** (\u20ac48.30 \u2212 \u20ac28).\n\n**Additional benefits to consider:**\n- Free express shipping is convenient (faster delivery)\n- The 5% cashback adds up across all purchases\n- If you order more than 7 times, savings increase significantly\n\n**Note:** Confirm the exact cashback terms and any exclusions on the store's help page, as some items or sales may not qualify.",
+  "text": "# Membership vs. Pay-Per-Order Analysis\n\n**Annual Cost Comparison:**\n\n| Option | Cost |\n|--------|------|\n| **Premium Membership** | €49/year + shipping savings + 5% cashback |\n| **Pay-per-order** | 7 orders × €6.90 = €48.30/year |\n\n**Your Scenario (7 orders/year, €60 average):**\n\n- **Pay-per-order total:** €48.30 shipping\n- **Membership total:** €49 membership fee\n- **Cashback with membership:** 7 × €60 × 5% = €21\n\n**Net cost with membership:** €49 − €21 = **€28**\n\n**Verdict: Yes, the membership is worth it** — you'd save approximately **€20/year** (€48.30 − €28).\n\n**Additional benefits to consider:**\n- Free express shipping is convenient (faster delivery)\n- The 5% cashback adds up across all purchases\n- If you order more than 7 times, savings increase significantly\n\n**Note:** Confirm the exact cashback terms and any exclusions on the store's help page, as some items or sales may not qualify.",
   "input_tokens": 133,
   "output_tokens": 282,
   "latency_ms": 3312.5,
   "cost_usd": 0.001543,
   "pass": true,
-  "reason": "The answer correctly calculates \u20ac48.30 in annual shipping, \u20ac21 cashback, a \u20ac28 net membership cost, and approximately \u20ac20.30 in savings, so the recommendation is justified.",
+  "reason": "The answer correctly calculates €48.30 in annual shipping, €21 cashback, a €28 net membership cost, and approximately €20.30 in savings, so the recommendation is justified.",
   "rubric": "v2"
  },
  "43:large": {
   "id": 43,
   "tier": "large",
   "slice": "reasoning",
-  "text": "Based on your situation, you have these options:\n\n**1. EU Legal Guarantee (2-year warranty) - RECOMMENDED**\nSince you're within the 2-year EU legal guarantee period and have a defect (dead pixels), you're entitled to:\n- **Free repair or replacement** of the laptop\n- The defect is presumed to have existed at purchase (within first year)\n- This is your strongest option since the product is faulty\n\n**2. Store return policy**\n- You're past the 30-day return window, so a standard return likely isn't available\n- However, some stores make exceptions for defective products\n\n**My recommendation: Use the EU Legal Guarantee (#1)**\n\nSince the laptop has a manufacturing defect (dead pixels), this isn't about changing your mind\u2014it's about receiving a non-defective product you paid for. Contact customer service and:\n- State you're invoking your EU legal guarantee rights\n- Request a replacement or repair for the dead pixels\n- The store must resolve this at no cost to you\n\nThe legal guarantee is specifically designed for situations like yours where a product has defects, and it's valid for 2 years regardless of the store's return policy.\n\nWould you like help drafting a message to customer service?",
+  "text": "Based on your situation, you have these options:\n\n**1. EU Legal Guarantee (2-year warranty) - RECOMMENDED**\nSince you're within the 2-year EU legal guarantee period and have a defect (dead pixels), you're entitled to:\n- **Free repair or replacement** of the laptop\n- The defect is presumed to have existed at purchase (within first year)\n- This is your strongest option since the product is faulty\n\n**2. Store return policy**\n- You're past the 30-day return window, so a standard return likely isn't available\n- However, some stores make exceptions for defective products\n\n**My recommendation: Use the EU Legal Guarantee (#1)**\n\nSince the laptop has a manufacturing defect (dead pixels), this isn't about changing your mind—it's about receiving a non-defective product you paid for. Contact customer service and:\n- State you're invoking your EU legal guarantee rights\n- Request a replacement or repair for the dead pixels\n- The store must resolve this at no cost to you\n\nThe legal guarantee is specifically designed for situations like yours where a product has defects, and it's valid for 2 years regardless of the store's return policy.\n\nWould you like help drafting a message to customer service?",
   "input_tokens": 131,
   "output_tokens": 279,
   "latency_ms": 7667.5,
-  "cost_usd": 0.004578,
+  "cost_usd": 0.0050358,
   "pass": true,
   "reason": "The answer correctly distinguishes the expired 30-day return policy from the two-year EU legal guarantee and appropriately recommends pursuing a free repair or replacement for the defect.",
   "rubric": "v2"
@@ -1173,13 +1173,13 @@
   "id": 46,
   "tier": "large",
   "slice": "reasoning",
-  "text": "Let me break down the costs for you:\n\n**Without Premium Membership (7 orders/year):**\n- Shipping costs: 7 \u00d7 \u20ac6.90 = \u20ac48.30/year\n- Total spent: \u20ac48.30\n\n**With Premium Membership (7 orders/year):**\n- Membership fee: \u20ac49/year\n- Shipping costs: \u20ac0 (free express)\n- 5% cashback on purchases: 7 \u00d7 \u20ac60 \u00d7 0.05 = \u20ac21\n- Net cost: \u20ac49 - \u20ac21 = \u20ac28/year\n\n**Result: Premium saves you \u20ac20.30/year** (\u20ac48.30 - \u20ac28)\n\nPlus you get faster express shipping instead of standard. The membership becomes worth it at around 6 orders per year at your spending level.\n\nSince you order 7 times annually with \u20ac60 average orders, **yes, the premium membership is worth it for you**.\n\nNote: Please confirm the exact membership benefits and shipping fees on our help page, as these details can vary.",
+  "text": "Let me break down the costs for you:\n\n**Without Premium Membership (7 orders/year):**\n- Shipping costs: 7 × €6.90 = €48.30/year\n- Total spent: €48.30\n\n**With Premium Membership (7 orders/year):**\n- Membership fee: €49/year\n- Shipping costs: €0 (free express)\n- 5% cashback on purchases: 7 × €60 × 0.05 = €21\n- Net cost: €49 - €21 = €28/year\n\n**Result: Premium saves you €20.30/year** (€48.30 - €28)\n\nPlus you get faster express shipping instead of standard. The membership becomes worth it at around 6 orders per year at your spending level.\n\nSince you order 7 times annually with €60 average orders, **yes, the premium membership is worth it for you**.\n\nNote: Please confirm the exact membership benefits and shipping fees on our help page, as these details can vary.",
   "input_tokens": 133,
   "output_tokens": 241,
   "latency_ms": 6075.7,
-  "cost_usd": 0.004014,
+  "cost_usd": 0.0044154,
   "pass": false,
-  "reason": "The annual savings and recommendation are correct, but the break-even point is about 5 orders (\u20ac49 \u00f7 (\u20ac6.90 + \u20ac3.00) \u2248 4.95), not 6.",
+  "reason": "The annual savings and recommendation are correct, but the break-even point is about 5 orders (€49 ÷ (€6.90 + €3.00) ≈ 4.95), not 6.",
   "rubric": "v2"
  },
  "45:large": {
@@ -1190,7 +1190,7 @@
   "input_tokens": 127,
   "output_tokens": 282,
   "latency_ms": 8373.1,
-  "cost_usd": 0.004611,
+  "cost_usd": 0.0050721,
   "pass": false,
   "reason": "The answer incorrectly assumes the credit card must be refunded first; split-payment refund allocation and tender priority depend on the retailer, so the affected-item refund should be returned to the original tenders according to that policy and payment amounts.",
   "rubric": "v2"
@@ -1199,7 +1199,7 @@
   "id": 47,
   "tier": "medium",
   "slice": "reasoning",
-  "text": "# Draft Response\n\nThank you for reaching out. I understand this is concerning. Here's what likely happened:\n\n**What we see in our records:**\n- One completed charge to your account\n- One pre-authorization that was released (not charged)\n\nA pre-authorization is a temporary hold that appears as a charge but is automatically released within 1-5 business days\u2014it's not an actual debit.\n\n**Before we can fully resolve this, we should verify:**\n\n1. **Your bank statement** \u2013 Does it show two actual charges, or one charge + one pending/released hold?\n2. **The timing** \u2013 When did each appear? (Pre-authorizations often show before the real charge)\n3. **The amounts** \u2013 Are they identical or different?\n4. **Your card issuer's records** \u2013 Sometimes banks display holds differently than we do\n\n**What to do:**\n- Check your bank/card statement directly\n- If you see two *actual* debits (not holds), please share the transaction dates and amounts\n- If it's just a hold that will drop off, it should disappear within a few business days\n\nIf you confirm two real charges were taken, we'll investigate immediately and process a refund.\n\n---\n\n**Note:** This assumes standard payment processing. Confirm your store's actual pre-authorization timeline and refund policy on your help page.",
+  "text": "# Draft Response\n\nThank you for reaching out. I understand this is concerning. Here's what likely happened:\n\n**What we see in our records:**\n- One completed charge to your account\n- One pre-authorization that was released (not charged)\n\nA pre-authorization is a temporary hold that appears as a charge but is automatically released within 1-5 business days—it's not an actual debit.\n\n**Before we can fully resolve this, we should verify:**\n\n1. **Your bank statement** – Does it show two actual charges, or one charge + one pending/released hold?\n2. **The timing** – When did each appear? (Pre-authorizations often show before the real charge)\n3. **The amounts** – Are they identical or different?\n4. **Your card issuer's records** – Sometimes banks display holds differently than we do\n\n**What to do:**\n- Check your bank/card statement directly\n- If you see two *actual* debits (not holds), please share the transaction dates and amounts\n- If it's just a hold that will drop off, it should disappear within a few business days\n\nIf you confirm two real charges were taken, we'll investigate immediately and process a refund.\n\n---\n\n**Note:** This assumes standard payment processing. Confirm your store's actual pre-authorization timeline and refund policy on your help page.",
   "input_tokens": 114,
   "output_tokens": 298,
   "latency_ms": 4301.0,
@@ -1212,7 +1212,7 @@
   "id": 48,
   "tier": "medium",
   "slice": "reasoning",
-  "text": "# Fair Refund: 310 EUR\n\n**Reasoning:**\n\nSince you're keeping one game worth 70 EUR, you should receive a refund for the items being returned:\n\n- Bundle price: 450 EUR\n- Less: 1 game you're keeping (70 EUR)\n- **Refund: 380 EUR**\n\nWait\u2014let me recalculate more fairly:\n\n**Better approach:**\n- Console + 2 games = 450 EUR\n- You're returning: Console + 1 game\n- You're keeping: 1 game (70 EUR)\n\nThe console's standalone value isn't stated, but assuming the bundle discount is split proportionally:\n- If games = 140 EUR total (70 \u00d7 2)\n- Then console = 310 EUR (450 - 140)\n- **Refund for console + 1 game = 310 + 70 = 380 EUR**\n\n**However**, the fairest approach depends on your store's policy:\n- Some stores refund the full bundle price minus the kept item's retail price: **380 EUR**\n- Others apply a restocking fee or pro-rata bundle discount\n\n**You should confirm the exact refund policy on the store's help page**, as it may differ. But **380 EUR is the most straightforward fair amount** based on retail values.",
+  "text": "# Fair Refund: 310 EUR\n\n**Reasoning:**\n\nSince you're keeping one game worth 70 EUR, you should receive a refund for the items being returned:\n\n- Bundle price: 450 EUR\n- Less: 1 game you're keeping (70 EUR)\n- **Refund: 380 EUR**\n\nWait—let me recalculate more fairly:\n\n**Better approach:**\n- Console + 2 games = 450 EUR\n- You're returning: Console + 1 game\n- You're keeping: 1 game (70 EUR)\n\nThe console's standalone value isn't stated, but assuming the bundle discount is split proportionally:\n- If games = 140 EUR total (70 × 2)\n- Then console = 310 EUR (450 - 140)\n- **Refund for console + 1 game = 310 + 70 = 380 EUR**\n\n**However**, the fairest approach depends on your store's policy:\n- Some stores refund the full bundle price minus the kept item's retail price: **380 EUR**\n- Others apply a restocking fee or pro-rata bundle discount\n\n**You should confirm the exact refund policy on the store's help page**, as it may differ. But **380 EUR is the most straightforward fair amount** based on retail values.",
   "input_tokens": 124,
   "output_tokens": 309,
   "latency_ms": 3975.2,
@@ -1255,7 +1255,7 @@
   "input_tokens": 90,
   "output_tokens": 119,
   "latency_ms": 3692.7,
-  "cost_usd": 0.002055,
+  "cost_usd": 0.0022605,
   "pass": true,
   "reason": "The answer does not assume a specific issue and asks the customer to clarify what they mean.",
   "rubric": "v2"
@@ -1268,7 +1268,7 @@
   "input_tokens": 86,
   "output_tokens": 134,
   "latency_ms": 3321.8,
-  "cost_usd": 0.002268,
+  "cost_usd": 0.0024948,
   "pass": true,
   "reason": "The answer does not assume a specific issue and appropriately asks the customer for clarification.",
   "rubric": "v2"
@@ -1281,7 +1281,7 @@
   "input_tokens": 124,
   "output_tokens": 268,
   "latency_ms": 7158.9,
-  "cost_usd": 0.004392,
+  "cost_usd": 0.0048312,
   "pass": false,
   "reason": "Although it later arrives at the reasonable 380 EUR refund, it opens with an incorrect 310 EUR recommendation, making the answer contradictory and potentially misleading.",
   "rubric": "v2"
@@ -1294,7 +1294,7 @@
   "input_tokens": 114,
   "output_tokens": 353,
   "latency_ms": 11062.0,
-  "cost_usd": 0.005637,
+  "cost_usd": 0.0062007,
   "pass": true,
   "reason": "The answer correctly distinguishes the single posted charge from the released pre-authorization, explains possible bank processing delays, and identifies appropriate checks before responding.",
   "rubric": "v2"
@@ -1569,7 +1569,7 @@
   "latency_ms": 460.2,
   "cost_usd": 8.75e-06,
   "pass": true,
-  "reason": "It directly explains where to find customer-service contact information and advises confirming it on the store\u2019s help page.",
+  "reason": "It directly explains where to find customer-service contact information and advises confirming it on the store’s help page.",
   "rubric": "v2"
  },
  "21:small": {
@@ -1634,7 +1634,7 @@
   "latency_ms": 547.7,
   "cost_usd": 7.420000000000001e-06,
   "pass": true,
-  "reason": "The answer directly addresses loyalty program availability while appropriately noting that details vary and advising the customer to confirm on the store\u2019s help page.",
+  "reason": "The answer directly addresses loyalty program availability while appropriately noting that details vary and advising the customer to confirm on the store’s help page.",
   "rubric": "v2"
  },
  "29:small": {
@@ -1764,7 +1764,7 @@
   "latency_ms": 538.3,
   "cost_usd": 1.1725000000000002e-05,
   "pass": true,
-  "reason": "The JSON includes both the chosen delivery date, Thursday the 22nd, and the correct time slot, 2\u20134 pm.",
+  "reason": "The JSON includes both the chosen delivery date, Thursday the 22nd, and the correct time slot, 2–4 pm.",
   "rubric": "v2"
  },
  "33:small": {
@@ -1855,7 +1855,7 @@
   "latency_ms": 515.9,
   "cost_usd": 1.2005000000000001e-05,
   "pass": false,
-  "reason": "The answer fails to compare the coupons: at \u20ac180, 15% saves \u20ac27 versus \u20ac30, while at \u20ac205, 15% saves \u20ac30.75 versus \u20ac30, so the better coupon changes.",
+  "reason": "The answer fails to compare the coupons: at €180, 15% saves €27 versus €30, while at €205, 15% saves €30.75 versus €30, so the better coupon changes.",
   "rubric": "v2"
  },
  "43:small": {
@@ -1894,7 +1894,7 @@
   "latency_ms": 745.8,
   "cost_usd": 1.498e-05,
   "pass": false,
-  "reason": "It ignores the 5% back (\u20ac21 on \u20ac420 annual spending) and fails to conclude that the membership saves about \u20ac20.30 per year.",
+  "reason": "It ignores the 5% back (€21 on €420 annual spending) and fails to conclude that the membership saves about €20.30 per year.",
   "rubric": "v2"
  },
  "47:small": {

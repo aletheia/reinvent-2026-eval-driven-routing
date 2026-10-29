@@ -37,6 +37,6 @@
 - AWS profile `default` works in us-east-1. Converse smoke test OK for:
   Small `us.amazon.nova-micro-v1:0`, Medium `global.anthropic.claude-haiku-4-5-20251001-v1:0`,
   Large `us.anthropic.claude-sonnet-4-5-20250929-v1:0`, judge `global.openai.gpt-5.6-sol` (also sonnet-5, gpt-5.6-luna, nova-2-lite available).
-- Prices (secondary sources, Oct 2026 — VERIFY on aws.amazon.com/bedrock/pricing): Nova Micro $0.035/$0.14, Haiku 4.5 $1/$5, Sonnet 4.5 $3/$15 per 1M in/out tokens.
+- Prices VERIFIED 2026-10-27 via the official AWS Price List API (us-east-1, on-demand, per 1M in/out tokens): Nova Micro $0.035/$0.14; Haiku 4.5 via `global.` profile $1/$5; Sonnet 4.5 via `us.` (geo) profile $3.30/$16.50 (Global rate is $3/$15; geo/regional profiles cost +10%). Earlier runs had Sonnet at $3/$15; all saved costs were rescaled with `demo/reprice.py` (savings unchanged: −63% Decider run, −65% label run).
 - Decider: `uv run strands-decider serve StrandsAgents/strands-decider-2B-qwen3.5-v1-2610 --host 127.0.0.1 --port 8765 --device mps` (log: `demo/logs/decider.log`). Model downloaded (29 files) on 2026-10-15; server process was still loading/serving when the laptop was closed — RESTART it on resume and check with one ask.
 - Host: M1 Pro, 32 GB; disk only ~7.8 GB free (watch it).
