@@ -34,8 +34,12 @@ def spoken_text(text: str) -> str:
 
 
 def split_sentences(text: str) -> list[str]:
-    parts = re.split(r"(?<=[.?!])\s+(?=[A-Z\"'(])", text.strip())
-    return [p for p in parts if p]
+    """Split on sentence ends followed by a capital. A literal '|' forces a break where that rule can't
+    (e.g. before a number: "…91 or 95.| 89.4% is…"); the '|' itself is never spoken or shown."""
+    out = []
+    for chunk in text.split("|"):
+        out += re.split(r"(?<=[.?!])\s+(?=[A-Z\"'(])", chunk.strip())
+    return [p for p in out if p]
 
 
 def synth(speaker_key: str, text: str):
@@ -47,7 +51,8 @@ def synth(speaker_key: str, text: str):
         return out
     out.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
-        ["aws", "polly", "synthesize-speech", "--engine", sp["engine"], "--voice-id", sp["voice"],
+        ["aws", "polly", "synthesize-speech", "--region", config.POLLY_REGION,
+         "--engine", sp["engine"], "--voice-id", sp["voice"],
          "--output-format", "mp3", "--text", say, str(out)],
         check=True, capture_output=True)
     return out

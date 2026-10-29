@@ -93,10 +93,11 @@ ITEMS = [
     {"pause": 3.0, "caption": "Hands go up in the room…"},
     {"say": "OLIVIER", "draw": {0: ["axis", "floorline"], 1: ["measured"]}, "text":
         "Most of you said yes. And I'd have said yes too, the first time."},
-    {"say": "OLIVIER", "draw": {3: ["whisker"], 4: ["lowerbound"]}, "text":
-        "The answer is no. 93% on only 200 examples is a noisy measurement. If you ran it again on another 200, "
-        "you could easily get 91 or 95. The pessimistic reading, the 95% lower confidence bound, is 89.4. "
-        "That's below the floor. So we can't prove the small model is safe. Not yet."},
+    {"say": "OLIVIER", "draw": {"Wilson score": ["whisker"], "That's below the floor": ["lowerbound"]}, "text":
+        "The answer is no.| 93% on only 200 examples is a noisy measurement. If you ran it again on another 200, "
+        "you could easily get 91 or 95.| 89.4% is the 95% lower confidence bound, computed with the Wilson score "
+        "interval, which is the standard method for pass rates: it's the lowest the true score could plausibly be, "
+        "given only 200 examples. That's below the floor. So we can't prove the small model is safe. Not yet."},
     {"say": "OLIVIER", "draw": {0: ["rule"]}, "text":
         "This is the rule of the talk. You route to the cheapest model whose lower bound clears the floor, "
         "on held-out data. Not its raw score."},

@@ -27,6 +27,9 @@ SPEAKERS = {
     "OLIVIER": {"name": "Olivier", "voice": "Brian", "engine": "generative", "gain_db": 5.6, "color": "#1b8a8f"},
 }
 
+# Polly region, pinned so a stray AWS region in the shell can't break builds (voices verified here 2026-10-27)
+POLLY_REGION = "us-east-1"
+
 # ---- pacing (seconds)
 TITLE_CARD = 3.0         # title card before the part starts
 GAP_SENTENCE = 0.30      # between sentences of one paragraph
