@@ -1,6 +1,6 @@
 ## Generic-prompt matrix on dev (360 items per cell)
 
-Quality = final verdict (Sol; for OpenAI-family answers Sol AND DeepSeek). Cost = answer tokens only, per 360 requests. Latency = wall clock of the answer call (client side, us-east-1 runtime endpoint, 6 workers per cell; includes SDK retries), first 10 calls per cell excluded as warm-up; p50 / p95 only, never the mean.
+Quality = final verdict (Sol; for OpenAI-family answers Sol AND DeepSeek). Cost = answer tokens only, per 360 requests. Latency = wall clock of the answer call (client side, us-east-1 runtime endpoint, 6 workers per cell; includes SDK retries); source: clean latency-only pass (one cell at a time, 10 warm-up calls discarded, 80 measured dev items per cell); p50 / p95 only, never the mean.
 
 | cell | quality | Sol only | DeepSeek | answers $/360 | median out tok | p50 s | p95 s | faq | extr | reas | oos | max_tokens stops |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

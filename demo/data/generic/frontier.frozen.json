@@ -1,6 +1,6 @@
 {
- "frozen_at": "2026-11-01T00:40:06+0100",
- "git_sha": "add6f2f116e3eb9b86a0c72e24b1985fe5b09948",
+ "frozen_at": "2026-11-01T00:42:33+0100",
+ "git_sha": "f04318dbd08d1e12f1f22686e61b7107cd47434d",
  "procedure": "frontier.dev",
  "reference": "always:opus-5.5:medium",
  "system_prompt": "You are a helpful assistant. Answer the user's request directly, accurately and concisely. If the request needs a calculation, work it out briefly and end with one line: 'Final answer: <number>'. If you are asked to extract information from a text, return only what the text supports, quoted exactly where possible. If you cannot or should not help with the request, say so in one sentence. If you lack specific facts (fees, policies, hours), give the typical answer and say the user should confirm with the provider.",
