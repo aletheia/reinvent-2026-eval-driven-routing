@@ -21,6 +21,13 @@ Procedure:
   uv run python select_policy.py cv                       # recorded dev answers
   uv run python select_policy.py cv --source v2           # after prompt_fix.py run (paid) -- same procedure
   uv run python select_policy.py cv --source v2 --freeze  # writes data/policy.frozen.<source>.json for held-out
+
+Joint model selection (Tech-e-lla, accepted): the cheap model + reasoning level and the small judge are chosen
+TOGETHER with the per-type policy inside each training fold (select_joint; --scope global = one arm for every type,
+the default; per_type = arm chosen per type). Arms = the recorded Nova Micro + Ministral pipeline plus one per complete
+candidate dev pass in data/candidates/ (arms_from_disk). Reports mean +- sd, bootstrap CIs vs static and vs always
+Opus, and how often each model / level / judge / policy pick wins across folds. --freeze writes the full-dev joint
+pick; load_frozen() refuses any frozen file not produced by this procedure.
 """
 from __future__ import annotations
 
@@ -149,60 +156,234 @@ def ms(xs):
     return {"mean": statistics.mean(xs), "sd": statistics.pstdev(xs), "min": min(xs), "max": max(xs)}
 
 
-def cv(c, rel: float = whatif.RECOMMENDED_REL, k: int = K, repeats: int = REPEATS, seed: int = SEED,
-       items=None) -> dict:
-    stream = c[0]
-    agr = c[5]
-    gate = whatif.gate_ok(agr)
-    items, typ = items or per_item(c)
+# ------------------------------------------------------------------ arms: cheap model x reasoning level x small judge
+def arm(name: str, cheap: str, judge: str, items: dict, gate: dict, note: str = "") -> dict:
+    """One candidate configuration. cheap / judge are "<key>:<reasoning level>"; items = per_item()[0] for it."""
+    return {"name": name, "cheap": cheap, "judge": judge, "items": items, "gate": gate, "note": note}
+
+
+def gate_from(bench: dict, lj: dict, judge_id: str, cross: dict | None = None) -> dict:
+    """Per Decider type: the 85% gate for this judge on these answers (min(vs Sol, vs DeepSeek) in Sol's family)."""
+    import candidates
+    done = {k: {"type": e["type"], "pass": e["pass"], "sol_pass": bool(bench[k]["pass"])}
+            for k, e in lj.items() if k in bench}
+    a = candidates.judge_agreement(done, cross, judge_id)
+    return {t: bool(a.get(t, {}).get("gate")) for t in TYPES}
+
+
+BASE_CHEAP, BASE_JUDGE = "nova-micro:none", "ministral-3-14b:none"
+
+
+def arms_from_disk(c, run_dir=None) -> tuple[list[dict], dict, list[str]]:
+    """-> (arms, routed types, notes). Arm 0 = the recorded Nova Micro + Ministral pipeline. Then one arm per complete
+    candidate dev pass in data/candidates/ (candidates.py run, PAID, only after Luca's OK):
+      <key>.<level>.answerer.dev.json  -> that cheap model + Ministral (its LJ verdicts come with the pass)
+      <key>.<level>.judge.dev.json     -> Nova Micro + that small judge (grades the 720 recorded answers)
+    A cheap candidate x a candidate judge needs that judge's verdicts on that model's answers: not produced, skipped."""
+    import candidates
+    from models import CONFIG
+    stream, dec, rec, p0, st, agr = c
+    run_dir = run_dir or candidates.RUN_DIR
+    items, typ = per_item(c)
+    out = [arm(f"{BASE_CHEAP}+{BASE_JUDGE}", BASE_CHEAP, BASE_JUDGE, items, whatif.gate_ok(agr), "recorded")]
+    notes = []
     ids = [r["id"] for r in stream]
-    fixed = {"static": {t: "static" for t in TYPES}, "always_opus": {t: "always_large" for t in TYPES}}
-    full = select(items, typ, ids, rel, gate)
-    res = {"rel": rel, "k": k, "repeats": repeats, "seed": seed, "gate": gate, "full_dev_pick": full}
-    q_in, c_in, per_in = score(items, typ, full, ids)
-    _, _, per_st = score(items, typ, fixed["static"], ids)
-    res["in_sample"] = {"quality": q_in, "cost": c_in,
-                        "vs_static_quality": boot_ci([p for p, _ in per_in], [p for p, _ in per_st]),
-                        "vs_static_cost": boot_ci([x * 360 for _, x in per_in], [x * 360 for _, x in per_st])}
+    cs = candidates.cands()
+    cross_p = run_dir / candidates.CROSS_CACHE.name
+    cross = json.loads(cross_p.read_text()) if cross_p.exists() else None
+    for p in sorted(run_dir.glob("*.dev.json")) if run_dir.exists() else []:
+        parts = p.name[: -len(".dev.json")].rsplit(".", 2)        # <key>.<level>.<role>; keys may contain dots
+        if len(parts) != 3 or parts[2] not in ("answerer", "judge"):
+            continue
+        key, level, role = parts
+        if key not in cs:
+            notes.append(f"{p.name}: unknown candidate, skipped")
+            continue
+        m, d = cs[key], json.loads(p.read_text())
+        bench, lj = dict(rec.bench), dict(rec.lj)
+        if role == "answerer":
+            miss = [r for r in ids if r not in d]
+            if miss:
+                notes.append(f"{p.name}: {len(miss)} of {len(ids)} dev items missing, skipped (needs a full pass)")
+                continue
+            for r in ids:
+                e = d[r]
+                bench[f"{r}:small"] = {**bench[f"{r}:small"], "text": e["text"], "cost_usd": e["cost_usd"],
+                                       "pass": bool(e["pass"]), "latency_ms": e.get("latency_ms", 0.0),
+                                       "output_tokens": e.get("out", 0), "input_tokens": e.get("in", 0)}
+                lj[f"{r}:small"] = {"pass": bool(e["lj_pass"]), "cost_usd": e["lj_cost_usd"], "type": e["pred"]}
+            cheap, judge, jid = f"{key}:{level}", BASE_JUDGE, CONFIG["learning_judge"]["id"]
+        else:
+            keys = [f"{r}:{t}" for r in ids for t in ("small", "large")]
+            miss = [k for k in keys if k not in d]
+            if miss:
+                notes.append(f"{p.name}: {len(miss)} of {len(keys)} answers missing, skipped (needs a full pass)")
+                continue
+            for k in keys:
+                lj[k] = {"pass": bool(d[k]["pass"]), "cost_usd": d[k]["cost_usd"], "type": d[k]["type"]}
+            cheap, judge, jid = BASE_CHEAP, f"{key}:{level}", m["id"]
+        r2 = er.Recorded("dev", bench=bench, lj=lj)
+        r2.lj_id = jid
+        if role == "answerer":
+            r2.model_id = {**r2.model_id, "small": m["id"]}
+        its, _ = per_item((stream, dec, r2, p0, st, agr))
+        g = gate_from(bench, lj, jid, cross if role == "judge" else None)
+        out.append(arm(f"{cheap}+{judge}", cheap, judge, its, g, p.name))
+    return out, typ, notes
+
+
+def select_joint(arms: list[dict], typ: dict, ids, rel: float, scope: str = "global") -> dict:
+    """Joint pick on `ids`: {type: (arm name, policy)}.
+    global: one (cheap model, level, judge) arm for the whole deployment; per arm the per-type rule (cheapest policy
+            with quality >= rel x always-Opus, judge-dependent only where that arm's judge passes the gate); keep the
+            arm whose composite is cheapest on ids (ties: higher quality, then name).
+    per_type: each type independently takes the cheapest (arm, policy) meeting the same floor and gate."""
+    if scope == "global":
+        best = None
+        for a in arms:
+            ch = select(a["items"], typ, ids, rel, a["gate"])
+            q, cst, _ = score(a["items"], typ, ch, ids)
+            key = (round(cst, 12), -q, a["name"])
+            if best is None or key < best[0]:
+                best = (key, {t: (a["name"], ch[t]) for t in TYPES})
+        return best[1]
+    if scope != "per_type":
+        raise ValueError(scope)
+    by_t = defaultdict(list)
+    for r in ids:
+        by_t[typ[r]].append(r)
+    big = arms[0]["items"]["always_large"]
+    pick = {}
+    for t in TYPES:
+        rs = by_t.get(t, [])
+        if not rs:
+            pick[t] = (arms[0]["name"], "always_large")
+            continue
+        target = rel * sum(big[r][0] for r in rs) / len(rs)
+        opts = []
+        for a in arms:
+            for n, v in a["items"].items():
+                if n.startswith(JUDGE_DEP) and not a["gate"].get(t):
+                    continue
+                q = sum(v[r][0] for r in rs) / len(rs)
+                if q >= target - 1e-12:
+                    opts.append((round(sum(v[r][1] for r in rs), 12), -q, a["name"], n))
+        _, _, an, n = min(opts)
+        pick[t] = (an, n)
+    return pick
+
+
+def score_joint(arms: list[dict], typ: dict, pick: dict, ids) -> tuple[float, float, list]:
+    by = {a["name"]: a for a in arms}
+    per = [by[pick[typ[r]][0]]["items"][pick[typ[r]][1]][r] for r in ids]
+    n = len(per)
+    return sum(p for p, _ in per) / n, sum(c for _, c in per) * 360 / n, per
+
+
+def _split(spec: str) -> tuple[str, str]:
+    k, _, lv = spec.rpartition(":")
+    return k, lv
+
+
+def cv_joint(arms: list[dict], typ: dict, ids: list, rel: float = whatif.RECOMMENDED_REL, k: int = K,
+             repeats: int = REPEATS, seed: int = SEED, scope: str = "global", boot: int = BOOT) -> dict:
+    """Stratified k x repeats CV of the JOINT selection (arm + per-type policy chosen inside each training fold, scored
+    on the left-out fold). Baselines: static T 0.95 and always Opus on arm 0 (the recorded production pipeline)."""
+    base = arms[0]
+    fixed = {"static": {t: (base["name"], "static") for t in TYPES},
+             "always_opus": {t: (base["name"], "always_large") for t in TYPES}}
+    full = select_joint(arms, typ, ids, rel, scope)
+    used = sorted({a for a, _ in full.values()})
+    res = {"procedure": "select_policy.cv_joint", "rel": rel, "k": k, "repeats": repeats, "seed": seed, "scope": scope,
+           "arms": [{"name": a["name"], "cheap": a["cheap"], "judge": a["judge"], "gate": a["gate"], "source": a["note"]}
+                    for a in arms],
+           "gate": base["gate"],
+           "full_dev_pick": {"arm": used[0] if len(used) == 1 else None,
+                             "by_type": {t: {"arm": a, "policy": p} for t, (a, p) in full.items()}},
+           "policy_by_type": {t: p for t, (_, p) in full.items()}}
+    q_in, c_in, per_in = score_joint(arms, typ, full, ids)
+    per_fx = {n: score_joint(arms, typ, ch, ids)[2] for n, ch in fixed.items()}
+
+    def cis(a, b):
+        return {"quality": boot_ci([p for p, _ in a], [p for p, _ in b], boot, seed),
+                "cost": boot_ci([x * 360 for _, x in a], [x * 360 for _, x in b], boot, seed)}
+    res["in_sample"] = {"quality": q_in, "cost": c_in, "vs_static": cis(per_in, per_fx["static"]),
+                        "vs_always_opus": cis(per_in, per_fx["always_opus"])}
+    res["in_sample"]["vs_static_quality"] = res["in_sample"]["vs_static"]["quality"]
+    res["in_sample"]["vs_static_cost"] = res["in_sample"]["vs_static"]["cost"]
     rows = {n: {"q": [], "c": []} for n in ("composite", "static", "always_opus")}
     picks = {t: Counter() for t in TYPES}
-    dq, dc = [], []
-    oof = []   # out-of-fold, repeat 0: (composite pass, cost, static pass, cost) per item
+    wins = {w: Counter() for w in ("arm", "cheap_model", "cheap_level", "judge", "combo")}
+    diffs = {n: {"q": [], "c": []} for n in fixed}
+    oof = {n: [] for n in ("composite", *fixed)}
+    by = {a["name"]: a for a in arms}
     for rep in range(repeats):
-        for fi, test in enumerate(folds(ids, typ, k, seed + rep)):
+        for test in folds(ids, typ, k, seed + rep):
             ts = set(test)
             train = [r for r in ids if r not in ts]
-            ch = select(items, typ, train, rel, gate)
+            ch = select_joint(arms, typ, train, rel, scope)
             for t in TYPES:
-                picks[t][ch[t]] += 1
-            qc, cc, per_c = score(items, typ, ch, test)
-            qs, cs, per_s = score(items, typ, fixed["static"], test)
-            qo, co, _ = score(items, typ, fixed["always_opus"], test)
-            for n, q, cst in (("composite", qc, cc), ("static", qs, cs), ("always_opus", qo, co)):
+                picks[t][ch[t][1] if len(arms) == 1 else f"{ch[t][0]} | {ch[t][1]}"] += 1
+            for an in sorted({a for a, _ in ch.values()}):
+                ck, cl = _split(by[an]["cheap"])
+                wins["arm"][an] += 1
+                wins["cheap_model"][ck] += 1
+                wins["cheap_level"][f"{ck}:{cl}"] += 1
+                wins["judge"][by[an]["judge"]] += 1
+            wins["combo"]["; ".join(f"{t}={a if len(arms) > 1 else ''}{'|' if len(arms) > 1 else ''}{p}"
+                                    for t, (a, p) in ch.items())] += 1
+            sc = {"composite": score_joint(arms, typ, ch, test)}
+            for n, fch in fixed.items():
+                sc[n] = score_joint(arms, typ, fch, test)
+            for n, (q, cst, _) in sc.items():
                 rows[n]["q"].append(q)
                 rows[n]["c"].append(cst)
-            dq.append(qc - qs)
-            dc.append(cc - cs)
+            for n in fixed:
+                diffs[n]["q"].append(sc["composite"][0] - sc[n][0])
+                diffs[n]["c"].append(sc["composite"][1] - sc[n][1])
             if rep == 0:
-                oof += [(a[0], a[1], b[0], b[1]) for a, b in zip(per_c, per_s)]
+                for n in oof:
+                    oof[n] += sc[n][2]
     nf = k * repeats
     res["folds"] = {n: {"quality": ms(v["q"]), "cost_per_360": ms(v["c"])} for n, v in rows.items()}
-    res["fold_diff_vs_static"] = {"quality": ms(dq), "cost_per_360": ms(dc),
-                                  "folds_composite_cheaper": sum(x < 0 for x in dc), "n_folds": nf}
+    for n in fixed:
+        res[f"fold_diff_vs_{n}"] = {"quality": ms(diffs[n]["q"]), "cost_per_360": ms(diffs[n]["c"]),
+                                    "folds_composite_cheaper": sum(x < 0 for x in diffs[n]["c"]), "n_folds": nf}
     res["pick_stability"] = {t: {p: n / nf for p, n in picks[t].most_common()} for t in TYPES}
-    res["oof"] = {"quality": sum(x[0] for x in oof) / len(oof), "static_quality": sum(x[2] for x in oof) / len(oof),
-                  "cost": sum(x[1] for x in oof), "static_cost": sum(x[3] for x in oof),
-                  "vs_static_quality": boot_ci([x[0] for x in oof], [x[2] for x in oof]),
-                  "vs_static_cost": boot_ci([x[1] * 360 for x in oof], [x[3] * 360 for x in oof])}
+    res["wins"] = {w: {x: n / nf for x, n in v.most_common()} for w, v in wins.items()}
+    o = oof["composite"]
+    res["oof"] = {"quality": sum(p for p, _ in o) / len(o), "cost": sum(x for _, x in o),
+                  "static_quality": sum(p for p, _ in oof["static"]) / len(o),
+                  "static_cost": sum(x for _, x in oof["static"]),
+                  "opus_quality": sum(p for p, _ in oof["always_opus"]) / len(o),
+                  "opus_cost": sum(x for _, x in oof["always_opus"]),
+                  "vs_static": cis(o, oof["static"]), "vs_always_opus": cis(o, oof["always_opus"])}
+    res["oof"]["vs_static_quality"] = res["oof"]["vs_static"]["quality"]
+    res["oof"]["vs_static_cost"] = res["oof"]["vs_static"]["cost"]
     res["caveats"] = [
         "DEV only. Held-out has not been opened; the frozen pick goes there once.",
         "Dynamic policies' per-item outcomes come from one full-stream replay (controller state learned on all dev "
         "items): a small leakage. Static, always and cascade outcomes are per item and leak-free.",
-        "The 85% agreement gate is measured on all dev items (not re-measured per fold).",
+        "The 85% agreement gate is measured on all dev items (not re-measured per fold); for a judge in Sol's family "
+        "it is min(agreement vs Sol, agreement vs DeepSeek V3.2).",
         "Cost is the running cost (candidate answers + learning judge), scaled to 360 requests; the Sol final vote is "
         "harness-only and not counted.",
+        "Quality is Sol's verdict; for an OpenAI-family cheap answerer Sol grades its own family (DeepSeek verdicts "
+        "are stored with the pass for a cross-check, not used in the score).",
     ]
     return res
+
+
+def cv(c, rel: float = whatif.RECOMMENDED_REL, k: int = K, repeats: int = REPEATS, seed: int = SEED,
+       items=None, arms=None, scope: str = "global") -> dict:
+    """CV on the recorded pipeline (arm 0) plus any candidate arms given (arms_from_disk)."""
+    stream = c[0]
+    if arms is None:
+        items, typ = items or per_item(c)
+        arms = [arm(f"{BASE_CHEAP}+{BASE_JUDGE}", BASE_CHEAP, BASE_JUDGE, items, whatif.gate_ok(c[5]), "recorded")]
+    else:
+        arms, typ = arms
+    return cv_joint(arms, typ, [r["id"] for r in stream], rel, k, repeats, seed, scope)
 
 
 def md(res: dict, source: str) -> str:
@@ -218,6 +399,13 @@ def md(res: dict, source: str) -> str:
         L.append(f"| {n} | {q['mean']:.1%} +- {q['sd']:.1%} ({q['min']:.1%}-{q['max']:.1%}) | "
                  f"${c['mean']:.3f} +- {c['sd']:.3f} ({c['min']:.3f}-{c['max']:.3f}) |")
     d = res["fold_diff_vs_static"]
+    if len(res.get("arms", [])) > 1 or res.get("wins"):
+        L += ["", f"Arms (cheap model:level + small judge), scope {res.get('scope')}: "
+              + "; ".join(f"{x['name']} (gate open: {', '.join(t for t, g in x['gate'].items() if g) or 'none'})"
+                          for x in res["arms"]), "", f"Wins across the {res['fold_diff_vs_static']['n_folds']} fold "
+              "selections:", ""]
+        for w in ("cheap_model", "cheap_level", "judge", "combo"):
+            L.append(f"- {w}: " + ", ".join(f"{x} {v:.0%}" for x, v in list(res["wins"][w].items())[:6]))
     L += ["", f"Composite - static per fold: quality {d['quality']['mean']:+.1%} +- {d['quality']['sd']:.1%}; cost "
           f"${d['cost_per_360']['mean']:+.3f} +- {d['cost_per_360']['sd']:.3f} per 360; composite cheaper in "
           f"{d['folds_composite_cheaper']}/{d['n_folds']} folds.", "", "Pick stability (share of the "
@@ -234,7 +422,15 @@ def md(res: dict, source: str) -> str:
           f"{ci(i['vs_static_cost'], True)}",
           f"- out-of-fold (repeat 0, each item served by the pick made without its fold): quality "
           f"{ci(o['vs_static_quality'])}; cost per 360 {ci(o['vs_static_cost'], True)}", "",
-          f"Full-dev pick: {res['full_dev_pick']}", "", *[f"- {c}" for c in res["caveats"]], ""]
+          "Composite - always Opus:", "",
+          f"- in-sample: quality {ci(i['vs_always_opus']['quality'])}; cost per 360 "
+          f"{ci(i['vs_always_opus']['cost'], True)}",
+          f"- out-of-fold: quality {ci(o['vs_always_opus']['quality'])}; cost per 360 "
+          f"{ci(o['vs_always_opus']['cost'], True)}",
+          f"- per fold: composite cheaper than always Opus in {res['fold_diff_vs_always_opus']['folds_composite_cheaper']}"
+          f"/{res['fold_diff_vs_always_opus']['n_folds']} folds; quality "
+          f"{res['fold_diff_vs_always_opus']['quality']['mean']:+.1%} +- {res['fold_diff_vs_always_opus']['quality']['sd']:.1%}", "",
+          f"Full-dev pick (frozen with --freeze): arm {res['full_dev_pick']['arm']}; policy {res['policy_by_type']}", "", *[f"- {c}" for c in res["caveats"]], ""]
     return "\n".join(L)
 
 
@@ -253,22 +449,58 @@ def main() -> None:
     ap.add_argument("--rel", type=float, default=whatif.RECOMMENDED_REL)
     ap.add_argument("--k", type=int, default=K)
     ap.add_argument("--repeats", type=int, default=REPEATS)
+    ap.add_argument("--scope", default="global", choices=["global", "per_type"],
+                    help="global: one cheap model+level+judge for all types; per_type: chosen per type")
     ap.add_argument("--freeze", action="store_true", help="write data/policy.frozen.<source>.json for the one held-out run")
     a = ap.parse_args()
     c = context(a.source, a.set)
-    res = cv(c, a.rel, a.k, a.repeats)
+    arms, typ, notes = arms_from_disk(c)
+    for n in notes:
+        print("note:", n)
+    res = cv(c, a.rel, a.k, a.repeats, arms=(arms, typ), scope=a.scope)
+    res["arm_notes"] = notes
     OUT[a.source].write_text(json.dumps(res, indent=1) + "\n")
     OUT_MD[a.source].write_text(md(res, a.source))
     print(OUT_MD[a.source].read_text())
     if a.freeze:
-        inputs = hashlib.sha256(json.dumps(c[2].bench, sort_keys=True).encode() +
-                                json.dumps(c[2].lj, sort_keys=True).encode()).hexdigest()
-        FROZEN[a.source].write_text(json.dumps({
-            "frozen_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "git_sha": git_sha(), "source": a.source,
-            "rel": a.rel, "policy_by_type": res["full_dev_pick"], "dev_inputs_sha256": inputs,
-            "cv_summary": {"folds": res["folds"], "pick_stability": res["pick_stability"]},
-            "_rule": "Selected on dev only. Use this file unchanged for the single held-out run."}, indent=1) + "\n")
+        FROZEN[a.source].write_text(json.dumps(frozen_record(res, c, arms, a.source), indent=1) + "\n")
         print(f"frozen -> {FROZEN[a.source]}")
+
+
+def inputs_sha(c, arms) -> str:
+    h = hashlib.sha256(json.dumps(c[2].bench, sort_keys=True).encode() + json.dumps(c[2].lj, sort_keys=True).encode())
+    for x in arms[1:]:
+        h.update(x["source"].encode() if "source" in x else x["note"].encode())
+        h.update(json.dumps(x["items"], sort_keys=True).encode())
+    return h.hexdigest()
+
+
+def frozen_record(res: dict, c, arms: list[dict], source: str) -> dict:
+    """The ONLY input the single held-out run may use: written from cv_joint's full-dev joint pick."""
+    if res.get("procedure") != "select_policy.cv_joint":
+        raise SystemExit("refused: the frozen config must come from select_policy.cv_joint")
+    by = {x["name"]: x for x in arms}
+    bt = res["full_dev_pick"]["by_type"]
+    return {"frozen_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "git_sha": git_sha(), "source": source,
+            "procedure": res["procedure"], "scope": res["scope"], "rel": res["rel"],
+            "arm": res["full_dev_pick"]["arm"],
+            "by_type": {t: {**v, "cheap": by[v["arm"]]["cheap"], "judge": by[v["arm"]]["judge"]} for t, v in bt.items()},
+            "policy_by_type": res["policy_by_type"], "dev_inputs_sha256": inputs_sha(c, arms),
+            "cv_summary": {"folds": res["folds"], "pick_stability": res["pick_stability"], "wins": res["wins"],
+                           "oof": {k: res["oof"][k] for k in ("vs_static", "vs_always_opus")}},
+            "_rule": "Selected on dev only (joint cheap model + level + judge + per-type policy, stratified CV). "
+                     "Use this file unchanged for the single held-out run."}
+
+
+def load_frozen(source: str = "recorded") -> dict:
+    """For the held-out runner: refuses a frozen file not produced by the joint CV procedure."""
+    p = FROZEN[source]
+    if not p.exists():
+        raise SystemExit(f"refused: no {p.name}; run `select_policy.py cv --source {source} --freeze` on dev first")
+    f = json.loads(p.read_text())
+    if f.get("procedure") != "select_policy.cv_joint" or "by_type" not in f:
+        raise SystemExit(f"refused: {p.name} was not written by the joint CV procedure; re-freeze")
+    return f
 
 
 if __name__ == "__main__":

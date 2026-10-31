@@ -16,7 +16,10 @@ config.json "small_candidates" holds, per model: Bedrock id, family, price + sou
 Roles. Answerer: the candidate replaces Nova Micro as the small tier on the 360 dev items; each answer is graded by
 GPT-5.6 Sol (final vote) and Ministral 3 14B (learning judge); OpenAI-family answerers (same family as Sol) also get
 the DeepSeek V3.2 cross-family verdict on every answer. Judge: the candidate grades the 720 recorded dev answers
-(Nova Micro + Opus 5.5) with the learning-judge prompt; agreement vs the Sol verdicts on disk costs $0.
+(Nova Micro + Opus 5.5) with the learning-judge prompt; agreement vs the Sol verdicts on disk costs $0. A judge in
+Sol's family (OpenAI: GPT-5.6 Luna, GPT-6 Luna, gpt-oss) also needs a DeepSeek V3.2 verdict on ALL 720 answers
+(Sol's reference-based prompt; cached in data/candidates/cross.deepseek.dev.json, so paid once for all OpenAI judges)
+and its 85% gate per type is min(agreement vs Sol, agreement vs DeepSeek) (learning_judge.gate_ok).
 """
 from __future__ import annotations
 
@@ -35,7 +38,7 @@ OUT_MD = evalsets.DATA_DIR / "estimate.small_candidates.md"
 RUN_DIR = evalsets.DATA_DIR / "candidates"
 FINAL_FAMILY, LJ_FAMILY, CROSS_FAMILY = "OpenAI", "Mistral", "DeepSeek"
 CANDIDATE_FAMILIES = {"small": "Amazon", "large": "Anthropic"}   # Nova Micro, Opus 5.5
-OPENAI_JUDGE_CROSS_SAMPLE = 100
+CROSS_CACHE = RUN_DIR / "cross.deepseek.dev.json"   # DeepSeek verdicts on the 720 recorded dev answers (shared)
 
 
 def config() -> dict:
@@ -88,8 +91,8 @@ def flags(m: dict, role: str) -> list[str]:
         if f == CANDIDATE_FAMILIES["large"]:
             out.append("judges Opus 5.5 answers (Anthropic): DeepSeek V3.2 cross-check on the 360 large-tier answers")
         if f == FINAL_FAMILY:
-            out.append(f"same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on "
-                       f"{OPENAI_JUDGE_CROSS_SAMPLE} answers")
+            out.append("SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate "
+                       "uses min(agreement vs Sol, agreement vs DeepSeek)")
         if f == CROSS_FAMILY:
             out.append("is the cross-family checker's family: pick another checker before using it as a judge")
     return out
@@ -122,7 +125,7 @@ def estimate(m: dict, level: str, role: str, set_name: str, tok: dict) -> dict:
         cap = m.get("model_max_output_tokens") or 64000      # docs: do not set maxTokens with high
     if m.get("model_max_output_tokens"):
         cap = min(cap, m["model_max_output_tokens"])
-    cand = slope = worst = overhead = 0.0
+    cand = slope = worst = overhead = cross = 0.0
     calls = 0
     if role == "answerer":
         jc, ljc = config()["judge"], config()["learning_judge"]
@@ -134,7 +137,7 @@ def estimate(m: dict, level: str, role: str, set_name: str, tok: dict) -> dict:
                              (t["lj_in"] * ljc["in"] + t["lj_out"] * ljc["out"])) / 1e6
             calls += n
         if m["family"] == FINAL_FAMILY:
-            overhead += _cross_cost(tok, slices, ["small"])
+            cross += _cross_cost(tok, slices, ["small"])
     else:
         for s, n in slices.items():
             for tier in ("small", "large"):
@@ -143,15 +146,16 @@ def estimate(m: dict, level: str, role: str, set_name: str, tok: dict) -> dict:
                 worst += n * (t["lj_in"] * pin + cap * pout) / 1e6
                 calls += n
         if m["family"] == CANDIDATE_FAMILIES["small"]:
-            overhead += _cross_cost(tok, slices, ["small"])
+            cross += _cross_cost(tok, slices, ["small"])
         if m["family"] == CANDIDATE_FAMILIES["large"]:
-            overhead += _cross_cost(tok, slices, ["large"])
+            cross += _cross_cost(tok, slices, ["large"])
         if m["family"] == FINAL_FAMILY:
-            overhead += _cross_cost(tok, slices, ["small", "large"], OPENAI_JUDGE_CROSS_SAMPLE)
+            cross += _cross_cost(tok, slices, ["small", "large"])    # every answer judged (720 dev / 2,700 held-out)
+    overhead += cross
     slope = calls * 1000 * pout / 1e6
     return {"calls": calls, "reasoning_tokens_assumed": rtok, "max_tokens": cap, "candidate": cand,
             "eval_overhead": overhead, "typical": cand + overhead, "per_1k_reasoning": slope,
-            "worst": worst + overhead}
+            "worst": worst + overhead, "cross_check": cross}
 
 
 def matrix(tok: dict | None = None) -> dict:
@@ -178,15 +182,16 @@ def matrix(tok: dict | None = None) -> dict:
 def md(res: dict) -> str:
     L = ["## Small candidates: cost matrix (ESTIMATE, $0)", "", res["_label"], "",
          "typical = candidate tokens + eval overhead (answerer: Sol + Ministral LJ [+ DeepSeek for OpenAI family]; "
-         "judge: DeepSeek cross-check where flagged). +1k = extra $ per +1,000 reasoning tokens per call. worst = every "
+         "judge: DeepSeek cross-check where flagged; OpenAI-family judges: DeepSeek on all answers, column 'cross'). +1k = extra $ per +1,000 reasoning tokens per call. worst = every "
          "call at max_tokens.", "",
-         "| model | access | level | role | dev: model only | dev typical | dev +1k | dev worst | held-out: model only | held-out typical | held-out worst | flags |",
-         "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+         "| model | access | level | role | dev: model only | dev cross | dev typical | dev +1k | dev worst | held-out: model only | held-out cross | held-out typical | held-out worst | flags |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in res["rows"]:
         d, h = r["dev"], r["heldout"]
         fl = "; ".join(x.split(":")[0] for x in r["flags"]) + (" [price proxy]" if r["price_is_proxy"] else "")
-        L.append(f"| {r['key']} | {r['availability']} | {r['level']} | {r['role']} | ${d['candidate']:.2f} | ${d['typical']:.2f} | "
-                 f"${d['per_1k_reasoning']:.2f} | ${d['worst']:.2f} | ${h['candidate']:.2f} | ${h['typical']:.2f} | "
+        cx = lambda e: f"${e['cross_check']:.2f}" if e.get("cross_check") else "-"
+        L.append(f"| {r['key']} | {r['availability']} | {r['level']} | {r['role']} | ${d['candidate']:.2f} | {cx(d)} | ${d['typical']:.2f} | "
+                 f"${d['per_1k_reasoning']:.2f} | ${d['worst']:.2f} | ${h['candidate']:.2f} | {cx(h)} | ${h['typical']:.2f} | "
                  f"${h['worst']:.2f} | {fl} |")
     return "\n".join(L) + "\n"
 
@@ -338,8 +343,50 @@ def run(spec: str, role: str, confirm: bool, set_name: str = "dev", limit: int |
             print(f"{m['key']}:{level} answerer: Sol pass {q:.1%} on {len(done)} dev items, "
                   f"${sum(e['cost_usd'] for e in done.values()):.3f} candidate cost")
         else:
-            agr = sum(bool(e["pass"]) == e["sol_pass"] for e in done.values()) / max(1, len(done))
-            print(f"{m['key']}:{level} judge: agreement vs Sol {agr:.1%} on {len(done)} answers")
+            cross = None
+            if m["family"] == FINAL_FAMILY:
+                os.environ["DEMO_STEP"] = f"candidates.cross.deepseek.dev"
+                cross = json.loads(CROSS_CACHE.read_text()) if CROSS_CACHE.exists() else {}
+
+                def xone(k):
+                    r = by_id[k.rsplit(":", 1)[0]]
+                    x = judge(r["prompt"], bench[k]["text"], r["slice"], r.get("expected"), r.get("rubric"), model=xc)
+                    return k, {"pass": bool(x["pass"]), "cost_usd": x.get("judge_cost_usd")}
+                todo = [k for k in done if k not in cross]
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    futs = [pool.submit(xone, k) for k in todo]
+                    try:
+                        for f in as_completed(futs):
+                            k, e = f.result()
+                            cross[k] = e
+                    finally:
+                        CROSS_CACHE.write_text(json.dumps(cross, indent=1))
+            res = judge_agreement(done, cross, m["id"])
+            (RUN_DIR / f"{m['key']}.{level}.judge.dev.agreement.json").write_text(json.dumps(res, indent=1) + "\n")
+            for t, a in res.items():
+                x = "" if a.get("agreement_vs_cross") is None else f", vs DeepSeek {a['agreement_vs_cross']:.1%}"
+                print(f"{m['key']}:{level} judge [{t}]: vs Sol {a['agreement_vs_sol']:.1%}{x} (n={a['n']}) "
+                      f"-> gate {'open' if a['gate'] else 'CLOSED'}")
+
+
+def judge_agreement(done: dict, cross: dict | None, judge_id: str) -> dict:
+    """Per routed type: agreement of the candidate judge with Sol and (when given) with DeepSeek on the SAME answers;
+    gate per learning_judge.gate_ok (min of the two for a judge in Sol's family)."""
+    import learning_judge
+    out: dict = {}
+    for k, e in done.items():
+        a = out.setdefault(e["type"], {"n": 0, "agree_sol": 0, "n_cross": 0, "agree_cross": 0})
+        a["n"] += 1
+        a["agree_sol"] += bool(e["pass"]) == bool(e["sol_pass"])
+        if cross is not None and k in cross:
+            a["n_cross"] += 1
+            a["agree_cross"] += bool(e["pass"]) == bool(cross[k]["pass"])
+    for a in out.values():
+        a["agreement_vs_sol"] = a["agree_sol"] / a["n"]
+        a["agreement_vs_cross"] = a["agree_cross"] / a["n_cross"] if a["n_cross"] else None
+        a["gate_value"] = learning_judge.gate_value(a, judge_id)
+        a["gate"] = learning_judge.gate_ok(a, judge_id)
+    return dict(sorted(out.items()))
 
 
 def main() -> None:

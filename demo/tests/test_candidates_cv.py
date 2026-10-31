@@ -145,7 +145,7 @@ def test_bootstrap_ci():
 def test_cv_on_recorded_dev_reproduces_in_sample_composite():
     c = sp.context("recorded")
     res = sp.cv(c, repeats=1)
-    assert res["full_dev_pick"] == {"faq": "static:0.65", "extraction": "always_large", "reasoning": "static:0.85",
+    assert res["policy_by_type"] == {"faq": "static:0.65", "extraction": "always_large", "reasoning": "static:0.85",
                                     "out_of_scope": "static"}
     assert res["in_sample"]["quality"] == pytest.approx(301 / 360)
     assert res["in_sample"]["cost"] == pytest.approx(3.165, abs=0.001)

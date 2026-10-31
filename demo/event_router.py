@@ -133,20 +133,38 @@ class EventRouter:
         return handle
 
     def on_agreement(self, ev: dict) -> None:
+        """Gate per type. A judge in the final judge's family (Sol = OpenAI) needs AgreementMeasured vs Sol AND vs the
+        cross-family checker (DeepSeek V3.2); the gate uses the minimum (and the smaller n). Until both are in, closed."""
+        import learning_judge
+        from models import CONFIG
         k = ev["type"]
         if k not in self.learning:
             return
-        ok = ev["n"] >= self.min_n and ev["agreement"] >= self.min_agreement
+        self._agr = getattr(self, "_agr", {})
+        self._agr.setdefault((k, ev["judge_id"]), {})[ev["reference_id"]] = ev
+        refs = [CONFIG["judge"]["id"]] + ([CONFIG["cross_family_check"]["id"]]
+                                          if learning_judge.needs_cross(ev["judge_id"]) else [])
+        got = self._agr[(k, ev["judge_id"])]
+        have = [got[r] for r in refs if r in got]
+        if len(have) < len(refs):
+            ok = False
+            why = (f"{ev['judge_id']} is in the final judge's family: awaiting agreement vs "
+                   f"{', '.join(r for r in refs if r not in got)}")
+        else:
+            agr, n = min(h["agreement"] for h in have), min(h["n"] for h in have)
+            ok = n >= self.min_n and agr >= self.min_agreement
+            why = ("learning judge " + ("min(" if len(refs) > 1 else "") +
+                   ", ".join(f"vs {h['reference_id']} {h['agreement']:.1%}" for h in have) +
+                   (")" if len(refs) > 1 else "") + f" on {ev['set']}: {agr:.1%} (n={n}) "
+                   f"{'>=' if ok else '<'} gate {self.min_agreement:.0%}")
         first = not getattr(self, "_seen", set()).__contains__(k)
         self._seen = getattr(self, "_seen", set()) | {k}
         if ok != self.learning[k] or first:
             self.learning[k] = ok
             self._sync_static()
             self.bus.publish("GateChanged", type=k, step=self.step, learning=ok,
-                             reason=f"learning judge vs {ev['reference_id']} on {ev['set']}: {ev['agreement']:.1%} "
-                                    f"(n={ev['n']}) {'>=' if ok else '<'} gate {self.min_agreement:.0%}" +
-                                    ("" if ok else f"; {self.policy[k]} -> static rule"
-                                     if self.policy[k] in JUDGE_DEPENDENT else ""))
+                             reason=why + ("" if ok else f"; {self.policy[k]} -> static rule"
+                                           if self.policy[k] in JUDGE_DEPENDENT else ""))
 
     def _sync_static(self) -> None:
         self.dyn.p.static_types = {k: self.static_t for k in self.policy if self.effective(k) not in ("dynamic",)}
@@ -184,14 +202,19 @@ class EventRouter:
 
 
 # ------------------------------------------------------------------ pipeline
-def publish_agreement(bus: EventBus, agreement: dict, set_name: str = "dev") -> None:
+def publish_agreement(bus: EventBus, agreement: dict, set_name: str = "dev", judge_id: str | None = None) -> None:
+    """One AgreementMeasured per type vs Sol, plus one vs the cross-family checker when the entry has it
+    (agreement_vs_cross / n_cross: required for a judge in Sol's family)."""
     from models import CONFIG
+    jid = judge_id or CONFIG["learning_judge"]["id"]
     for k in TYPES:
         a = agreement.get(k)
         if a and a.get("agreement_vs_sol") is not None:
-            bus.publish("AgreementMeasured", type=k, judge_id=CONFIG["learning_judge"]["id"],
-                        reference_id=CONFIG["judge"]["id"], agreement=round(a["agreement_vs_sol"], 4), n=a["n"],
-                        set=set_name)
+            bus.publish("AgreementMeasured", type=k, judge_id=jid, reference_id=CONFIG["judge"]["id"],
+                        agreement=round(a["agreement_vs_sol"], 4), n=a["n"], set=set_name)
+        if a and a.get("agreement_vs_cross") is not None:
+            bus.publish("AgreementMeasured", type=k, judge_id=jid, reference_id=CONFIG["cross_family_check"]["id"],
+                        agreement=round(a["agreement_vs_cross"], 4), n=a.get("n_cross", a["n"]), set=set_name)
 
 
 def run(rows: list[dict], decisions: dict, rec: Recorded, params: Params, static_t: float,
@@ -206,7 +229,7 @@ def run(rows: list[dict], decisions: dict, rec: Recorded, params: Params, static
     router = EventRouter(params, policy_by_type, static_t, bus, random.Random(f"{params.seed}:{rng_key}"),
                          gate["min_agreement"], gate["min_n"], require_agreement=agreement is not None)
     if agreement is not None:
-        publish_agreement(bus, agreement)
+        publish_agreement(bus, agreement, judge_id=rec.lj_id)
     strong = params.strong_tier
     for step, item in enumerate(rows, 1):
         rid = item["id"]

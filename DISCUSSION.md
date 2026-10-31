@@ -360,3 +360,79 @@ with quality ≥ Opus's on that type; judge-dependent policies only where the ga
 procedure with `select_policy.py cv --source v2 --freeze`. It writes `data/policy.frozen.v2.json` (pick, rule, git SHA,
 hash of the dev inputs). Only that file goes to held-out, once. The same applies to a new small candidate: it is
 picked on dev (`candidates.py run`), then frozen.
+
+### 11. Same-family judge gate and joint model selection inside CV (dev only, $0, 2026-10-31 late evening)
+
+Two method changes from Tech-e-lla, accepted by Luca. No model was called; the ledger stays at $27.23.
+
+**Agreement gate for judges in Sol's family.** For any small judge in the same family as the final judge GPT-5.6 Sol
+(OpenAI: GPT-5.6 Luna, GPT-6 Luna, gpt-oss-20b, gpt-oss-120b), agreement is measured on the same answers both vs Sol
+and vs DeepSeek V3.2. The 85% gate per request type then uses **min(agreement vs Sol, agreement vs DeepSeek)**, with
+the smaller n. With no DeepSeek verdicts, the gate stays closed.
+
+- Where it lives:
+  - `learning_judge.gate_value` / `gate_ok`, which are used by `gate()`, `whatif.gate_ok` and `select_policy`.
+  - In the event pipeline, `publish_agreement` emits one `AgreementMeasured` vs Sol and one vs DeepSeek.
+    `EventRouter.on_agreement` waits for both before it opens the gate. The `GateChanged` reason quotes both numbers
+    and the minimum.
+- Judges in other families keep the vs-Sol rule. Today's learning judge (Ministral, Mistral) is unaffected, so every
+  recorded result is unchanged.
+- `candidates.py run --role judge` with an OpenAI-family judge now adds a DeepSeek verdict on **all** answers (Sol's
+  reference-based prompt). That is 720 on dev; it replaces the earlier 100-answer sample in §10.
+  - The verdicts are cached in `data/candidates/cross.deepseek.dev.json`, so DeepSeek is paid once even when several
+    OpenAI judges are run.
+  - The run writes `<key>.<level>.judge.dev.agreement.json`, with vs Sol, vs DeepSeek, the gate value and the gate
+    per type.
+- Updated estimate (`candidates.py matrix`; DeepSeek input = measured Sol judge prompts, output = 66 tokens assumed):
+
+| | dev (720 answers) | held-out (2,700 answers) |
+|---|---|---|
+| DeepSeek cross-check per OpenAI-family judge | $0.244 | $0.916 |
+| was: 100-answer sample | $0.034 | – |
+
+  - Typical judge-pass totals including the cross-check, dev / held-out:
+
+    | judge | dev | held-out |
+    |---|---|---|
+    | gpt-oss-20b low | $0.30 | $1.12 |
+    | gpt-oss-120b low | $0.36 | $1.34 |
+    | GPT-5.6 Luna none | $0.31 | $1.17 |
+    | GPT-5.6 Luna high | $1.61 | $6.03 |
+    | GPT-6 Luna none | $0.28 | $1.04 |
+    | GPT-6 Luna high | $0.82 | $3.06 |
+
+  - Reasoning tokens are still the labelled assumption. Amazon-family judges keep the DeepSeek check on the 360
+    Nova answers ($0.110 dev) and Anthropic-family judges on the 360 Opus answers ($0.134 dev). Those checks are
+    informational, not part of the gate.
+
+**Model selection inside CV.** `select_policy.py cv` now selects the cheap model, its reasoning level and the small
+judge (an "arm") **jointly** with the per-type policy inside each training fold (stratified 5 × 5, seed 20261031),
+and scores the pick on the left-out fold.
+
+- Rule:
+  - `--scope global` (the default) means one arm for every type. Per arm, the same per-type rule applies, with
+    judge-dependent policies only where that arm's judge passes the gate. The arm whose composite is cheapest on the
+    training folds is kept.
+  - `--scope per_type` picks the arm separately for each type.
+- The report gives:
+  - mean ± sd of quality and cost;
+  - paired bootstrap CIs vs static T 0.95 **and** vs always Opus, both in-sample and out-of-fold;
+  - how often each cheap model, reasoning level, judge and policy combination wins across the 25 fold selections.
+- Arms come from `arms_from_disk`:
+  - arm 0 is the recorded Nova Micro + Ministral pipeline;
+  - each complete `candidates.py run --role answerer` pass becomes an arm with that model + Ministral;
+  - each complete `--role judge` pass becomes an arm with Nova Micro + that judge.
+  - A candidate cheap model × candidate judge would need that judge's verdicts on that model's answers. Those are not
+    produced, so such arms are skipped. Incomplete passes are skipped with a note.
+- On today's data there is one arm (Nova Micro + Ministral), so the numbers match §10:
+  - The composite costs $3.047 ± 0.228 at 82.8% ± 3.8%.
+  - Vs always Opus, out-of-fold: quality −0.3 pp [95% CI −1.7, +1.1] and cost −$0.554 [−0.708, −0.412] per 360.
+    In-sample: quality +0.3 pp [−0.8, +1.4] and cost −$0.417 [−0.550, −0.292].
+  - The composite is cheaper than always Opus in 25/25 folds.
+- The joint path is unit-tested on mocked candidates: mocked arms, plus mocked candidate files built from the recorded
+  Nova answers at half the cost. It becomes real once Luca OKs candidate dev passes.
+- **Frozen config.** `--freeze` writes `data/policy.frozen.<source>.json` from the joint full-dev pick. It records the
+  arm, the cheap model and judge per type, the policy per type, the git SHA, a hash of all dev inputs, and the CV
+  summary with wins. `select_policy.load_frozen()` refuses any frozen file not written by `cv_joint`.
+  - Nothing has been frozen yet; that waits until the candidate and prompt-fix dev passes are done.
+

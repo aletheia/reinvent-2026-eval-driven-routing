@@ -115,7 +115,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 0.9822704200000001,
     "per_1k_reasoning": 0.0864,
-    "worst": 1.0131817
+    "worst": 1.0131817,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -125,7 +126,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.6835140749999997,
     "per_1k_reasoning": 0.324,
-    "worst": 3.7994313749999997
+    "worst": 3.7994313749999997,
+    "cross_check": 0.0
    }
   },
   {
@@ -148,7 +150,8 @@
     "eval_overhead": 0.10988866,
     "typical": 0.12895204,
     "per_1k_reasoning": 0.1728,
-    "worst": 0.14794276
+    "worst": 0.14794276,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 2700,
@@ -158,7 +161,8 @@
     "eval_overhead": 0.412082475,
     "typical": 0.48357015000000003,
     "per_1k_reasoning": 0.648,
-    "worst": 0.55478535
+    "worst": 0.55478535,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -179,7 +183,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.0495427000000002,
     "per_1k_reasoning": 0.99,
-    "worst": 1.4037344500000002
+    "worst": 1.4037344500000002,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -189,7 +194,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.9357851249999998,
     "per_1k_reasoning": 3.7125,
-    "worst": 5.264004187499999
+    "worst": 5.264004187499999,
+    "cross_check": 0.0
    }
   },
   {
@@ -212,7 +218,8 @@
     "eval_overhead": 0.10988866,
     "typical": 0.22513621,
     "per_1k_reasoning": 1.98,
-    "worst": 0.44273821
+    "worst": 0.44273821,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 2700,
@@ -222,7 +229,8 @@
     "eval_overhead": 0.412082475,
     "typical": 0.8442607875000001,
     "per_1k_reasoning": 7.425,
-    "worst": 1.6602682875
+    "worst": 1.6602682875,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -243,7 +251,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.3465427,
     "per_1k_reasoning": 0.99,
-    "worst": 2.98773445
+    "worst": 2.98773445,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -253,7 +262,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 5.049535125,
     "per_1k_reasoning": 3.7125,
-    "worst": 11.204004187499999
+    "worst": 11.204004187499999,
+    "cross_check": 0.0
    }
   },
   {
@@ -276,7 +286,8 @@
     "eval_overhead": 0.10988866,
     "typical": 0.52213621,
     "per_1k_reasoning": 1.98,
-    "worst": 2.1851382100000003
+    "worst": 2.1851382100000003,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 2700,
@@ -286,7 +297,8 @@
     "eval_overhead": 0.412082475,
     "typical": 1.9580107875000001,
     "per_1k_reasoning": 7.425,
-    "worst": 8.1942682875
+    "worst": 8.1942682875,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -307,7 +319,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 2.0395427,
     "per_1k_reasoning": 0.99,
-    "worst": 4.96773445
+    "worst": 4.96773445,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -317,7 +330,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 7.648285124999999,
     "per_1k_reasoning": 3.7125,
-    "worst": 18.6290041875
+    "worst": 18.6290041875,
+    "cross_check": 0.0
    }
   },
   {
@@ -340,7 +354,8 @@
     "eval_overhead": 0.10988866,
     "typical": 1.21513621,
     "per_1k_reasoning": 1.98,
-    "worst": 4.16513821
+    "worst": 4.16513821,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 2700,
@@ -350,7 +365,8 @@
     "eval_overhead": 0.412082475,
     "typical": 4.5567607875,
     "per_1k_reasoning": 7.425,
-    "worst": 15.6192682875
+    "worst": 15.6192682875,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -371,7 +387,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 4.019542700000001,
     "per_1k_reasoning": 0.99,
-    "worst": 64.36773445
+    "worst": 64.36773445,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -381,7 +398,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 15.073285125,
     "per_1k_reasoning": 3.7125,
-    "worst": 241.3790041875
+    "worst": 241.3790041875,
+    "cross_check": 0.0
    }
   },
   {
@@ -404,7 +422,8 @@
     "eval_overhead": 0.10988866,
     "typical": 3.1951362100000003,
     "per_1k_reasoning": 1.98,
-    "worst": 126.92513821
+    "worst": 126.92513821,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 2700,
@@ -414,7 +433,8 @@
     "eval_overhead": 0.412082475,
     "typical": 11.981760787499999,
     "per_1k_reasoning": 7.425,
-    "worst": 475.9692682875
+    "worst": 475.9692682875,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -437,7 +457,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 0.9844550000000001,
     "per_1k_reasoning": 0.036,
-    "worst": 0.9973347000000001
+    "worst": 0.9973347000000001,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -447,7 +468,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.6917062499999997,
     "per_1k_reasoning": 0.135,
-    "worst": 3.7400051249999997
+    "worst": 3.7400051249999997,
+    "cross_check": 0.0
    }
   },
   {
@@ -468,7 +490,8 @@
     "eval_overhead": 0.0,
     "typical": 0.029590699999999998,
     "per_1k_reasoning": 0.072,
-    "worst": 0.037503499999999995
+    "worst": 0.037503499999999995,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -478,7 +501,8 @@
     "eval_overhead": 0.0,
     "typical": 0.110965125,
     "per_1k_reasoning": 0.27,
-    "worst": 0.140638125
+    "worst": 0.140638125,
+    "cross_check": 0.0
    }
   },
   {
@@ -501,7 +525,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 0.9906064000000001,
     "per_1k_reasoning": 0.054,
-    "worst": 1.0099259500000002
+    "worst": 1.0099259500000002,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -511,7 +536,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.714774,
     "per_1k_reasoning": 0.2025,
-    "worst": 3.7872223124999995
+    "worst": 3.7872223124999995,
+    "cross_check": 0.0
    }
   },
   {
@@ -532,7 +558,8 @@
     "eval_overhead": 0.0,
     "typical": 0.044386049999999996,
     "per_1k_reasoning": 0.108,
-    "worst": 0.05625525000000001
+    "worst": 0.05625525000000001,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -542,7 +569,8 @@
     "eval_overhead": 0.0,
     "typical": 0.1664476875,
     "per_1k_reasoning": 0.405,
-    "worst": 0.2109571875
+    "worst": 0.2109571875,
+    "cross_check": 0.0
    }
   },
   {
@@ -565,7 +593,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 0.9967578000000001,
     "per_1k_reasoning": 0.072,
-    "worst": 1.0225172000000002
+    "worst": 1.0225172000000002,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -575,7 +604,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.73784175,
     "per_1k_reasoning": 0.27,
-    "worst": 3.8344395
+    "worst": 3.8344395,
+    "cross_check": 0.0
    }
   },
   {
@@ -596,7 +626,8 @@
     "eval_overhead": 0.0,
     "typical": 0.059181399999999995,
     "per_1k_reasoning": 0.144,
-    "worst": 0.07500699999999999
+    "worst": 0.07500699999999999,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -606,7 +637,8 @@
     "eval_overhead": 0.0,
     "typical": 0.22193025,
     "per_1k_reasoning": 0.54,
-    "worst": 0.28127625
+    "worst": 0.28127625,
+    "cross_check": 0.0
    }
   },
   {
@@ -629,7 +661,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.5888692,
     "per_1k_reasoning": 0.54,
-    "worst": 3.1860647
+    "worst": 3.1860647,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -639,7 +672,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 5.9582595,
     "per_1k_reasoning": 2.025,
-    "worst": 11.947742624999998
+    "worst": 11.947742624999998,
+    "cross_check": 0.0
    }
   },
   {
@@ -660,7 +694,8 @@
     "eval_overhead": 0.0,
     "typical": 0.6952255,
     "per_1k_reasoning": 1.08,
-    "worst": 2.3043175
+    "worst": 2.3043175,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -670,7 +705,8 @@
     "eval_overhead": 0.0,
     "typical": 2.6070956250000004,
     "per_1k_reasoning": 4.05,
-    "worst": 8.641190625
+    "worst": 8.641190625,
+    "cross_check": 0.0
    }
   },
   {
@@ -691,7 +727,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 0.9992183600000001,
     "per_1k_reasoning": 0.0792,
-    "worst": 1.0275537000000001
+    "worst": 1.0275537000000001,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -701,7 +738,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.74706885,
     "per_1k_reasoning": 0.297,
-    "worst": 3.8533263749999995
+    "worst": 3.8533263749999995,
+    "cross_check": 0.0
    }
   },
   {
@@ -722,7 +760,8 @@
     "eval_overhead": 0.0,
     "typical": 0.06509954,
     "per_1k_reasoning": 0.1584,
-    "worst": 0.08250769999999999
+    "worst": 0.08250769999999999,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -732,7 +771,8 @@
     "eval_overhead": 0.0,
     "typical": 0.24412327499999997,
     "per_1k_reasoning": 0.594,
-    "worst": 0.309403875
+    "worst": 0.309403875,
+    "cross_check": 0.0
    }
   },
   {
@@ -753,7 +793,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.0005164300000002,
     "per_1k_reasoning": 0.2376,
-    "worst": 1.08552245
+    "worst": 1.08552245,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -763,7 +804,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.7519366124999998,
     "per_1k_reasoning": 0.891,
-    "worst": 4.070709187499999
+    "worst": 4.070709187499999,
+    "cross_check": 0.0
    }
   },
   {
@@ -784,7 +826,8 @@
     "eval_overhead": 0.0,
     "typical": 0.05386746999999999,
     "per_1k_reasoning": 0.4752,
-    "worst": 0.10609195
+    "worst": 0.10609195,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -794,7 +837,8 @@
     "eval_overhead": 0.0,
     "typical": 0.20200301249999997,
     "per_1k_reasoning": 1.782,
-    "worst": 0.3978448125
+    "worst": 0.3978448125,
+    "cross_check": 0.0
    }
   },
   {
@@ -815,7 +859,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 0.9776814400000001,
     "per_1k_reasoning": 0.0288,
-    "worst": 0.9879852000000001
+    "worst": 0.9879852000000001,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -825,7 +870,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.6663053999999997,
     "per_1k_reasoning": 0.108,
-    "worst": 3.7049445
+    "worst": 3.7049445,
+    "cross_check": 0.0
    }
   },
   {
@@ -846,7 +892,8 @@
     "eval_overhead": 0.0,
     "typical": 0.01212716,
     "per_1k_reasoning": 0.0576,
-    "worst": 0.018457400000000002
+    "worst": 0.018457400000000002,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -856,7 +903,8 @@
     "eval_overhead": 0.0,
     "typical": 0.04547685,
     "per_1k_reasoning": 0.216,
-    "worst": 0.06921525
+    "worst": 0.06921525,
+    "cross_check": 0.0
    }
   },
   {
@@ -877,7 +925,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 0.9862653200000001,
     "per_1k_reasoning": 0.1044,
-    "worst": 1.0236164500000002
+    "worst": 1.0236164500000002,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -887,7 +936,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.6984949499999997,
     "per_1k_reasoning": 0.3915,
-    "worst": 3.8385616874999995
+    "worst": 3.8385616874999995,
+    "cross_check": 0.0
    }
   },
   {
@@ -908,7 +958,8 @@
     "eval_overhead": 0.0,
     "typical": 0.028086029999999994,
     "per_1k_reasoning": 0.2088,
-    "worst": 0.051033150000000006
+    "worst": 0.051033150000000006,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -918,7 +969,8 @@
     "eval_overhead": 0.0,
     "typical": 0.1053226125,
     "per_1k_reasoning": 0.783,
-    "worst": 0.19137431249999998
+    "worst": 0.19137431249999998,
+    "cross_check": 0.0
    }
   },
   {
@@ -939,7 +991,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.00272909,
     "per_1k_reasoning": 0.1368,
-    "worst": 1.0516719500000002
+    "worst": 1.0516719500000002,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -949,7 +1002,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.7602340874999998,
     "per_1k_reasoning": 0.513,
-    "worst": 3.9437698125
+    "worst": 3.9437698125,
+    "cross_check": 0.0
    }
   },
   {
@@ -970,7 +1024,8 @@
     "eval_overhead": 0.0,
     "typical": 0.06914941,
     "per_1k_reasoning": 0.2736,
-    "worst": 0.09921805
+    "worst": 0.09921805,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -980,7 +1035,8 @@
     "eval_overhead": 0.0,
     "typical": 0.25931028749999996,
     "per_1k_reasoning": 1.026,
-    "worst": 0.3720676875
+    "worst": 0.3720676875,
+    "cross_check": 0.0
    }
   },
   {
@@ -1001,7 +1057,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.21344775,
     "per_1k_reasoning": 0.216,
-    "worst": 1.85232595
+    "worst": 1.85232595,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -1011,7 +1068,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 4.550429062499999,
     "per_1k_reasoning": 0.81,
-    "worst": 6.9462223125
+    "worst": 6.9462223125,
+    "cross_check": 0.0
    }
   },
   {
@@ -1032,7 +1090,8 @@
     "eval_overhead": 0.0,
     "typical": 0.26365845,
     "per_1k_reasoning": 0.432,
-    "worst": 0.9072952500000001
+    "worst": 0.9072952500000001,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -1042,7 +1101,8 @@
     "eval_overhead": 0.0,
     "typical": 0.9887191875000001,
     "per_1k_reasoning": 1.62,
-    "worst": 3.4023571875
+    "worst": 3.4023571875,
+    "cross_check": 0.0
    }
   },
   {
@@ -1063,7 +1123,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.4374913,
     "per_1k_reasoning": 0.432,
-    "worst": 2.7152477
+    "worst": 2.7152477,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -1073,7 +1134,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 5.390592375,
     "per_1k_reasoning": 1.62,
-    "worst": 10.182178875
+    "worst": 10.182178875,
+    "cross_check": 0.0
    }
   },
   {
@@ -1094,7 +1156,8 @@
     "eval_overhead": 0.0,
     "typical": 0.4811353,
     "per_1k_reasoning": 0.864,
-    "worst": 1.7684089
+    "worst": 1.7684089,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -1104,7 +1167,8 @@
     "eval_overhead": 0.0,
     "typical": 1.8042573750000002,
     "per_1k_reasoning": 3.24,
-    "worst": 6.631533375000001
+    "worst": 6.631533375000001,
+    "cross_check": 0.0
    }
   },
   {
@@ -1127,7 +1191,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.1265495100000003,
     "per_1k_reasoning": 0.108,
-    "worst": 1.3055886100000003
+    "worst": 1.3055886100000003,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -1137,7 +1202,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 4.224560662499999,
     "per_1k_reasoning": 0.405,
-    "worst": 4.895957287499999
+    "worst": 4.895957287499999,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -1148,7 +1214,7 @@
    "role": "judge",
    "availability": "invocable",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -1157,20 +1223,22 @@
     "reasoning_tokens_assumed": 150,
     "max_tokens": 1000,
     "candidate": 0.05478605,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.08871430555555557,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.29906949000000005,
     "per_1k_reasoning": 0.216,
-    "worst": 0.2701327055555556
+    "worst": 0.48048789000000003,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 150,
     "max_tokens": 1000,
     "candidate": 0.2054476875,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.23937594305555557,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 1.1215105875000002,
     "per_1k_reasoning": 0.81,
-    "worst": 0.9196949430555555
+    "worst": 1.8018295875,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -1193,7 +1261,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.2021495100000001,
     "per_1k_reasoning": 0.108,
-    "worst": 1.5215886100000002
+    "worst": 1.5215886100000002,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -1203,7 +1272,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 4.508060662499999,
     "per_1k_reasoning": 0.405,
-    "worst": 5.7059572874999995
+    "worst": 5.7059572874999995,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -1214,7 +1284,7 @@
    "role": "judge",
    "availability": "invocable",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -1223,20 +1293,22 @@
     "reasoning_tokens_assumed": 500,
     "max_tokens": 2000,
     "candidate": 0.13038605,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.16431430555555557,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.37466949000000005,
     "per_1k_reasoning": 0.216,
-    "worst": 0.4861327055555556
+    "worst": 0.69648789,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 500,
     "max_tokens": 2000,
     "candidate": 0.48894768750000006,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.5228759430555556,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 1.4050105875,
     "per_1k_reasoning": 0.81,
-    "worst": 1.7296949430555555
+    "worst": 2.6118295875,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -1259,7 +1331,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.4181495100000001,
     "per_1k_reasoning": 0.108,
-    "worst": 1.9535886100000002
+    "worst": 1.9535886100000002,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -1269,7 +1342,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 5.318060662499999,
     "per_1k_reasoning": 0.405,
-    "worst": 7.3259572875
+    "worst": 7.3259572875,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -1280,7 +1354,7 @@
    "role": "judge",
    "availability": "invocable",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -1289,20 +1363,22 @@
     "reasoning_tokens_assumed": 1500,
     "max_tokens": 4000,
     "candidate": 0.34638605,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.38031430555555557,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.59066949,
     "per_1k_reasoning": 0.216,
-    "worst": 0.9181327055555556
+    "worst": 1.1284878900000002,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 1500,
     "max_tokens": 4000,
     "candidate": 1.2989476875,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 1.3328759430555555,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 2.2150105875,
     "per_1k_reasoning": 0.81,
-    "worst": 3.349694943055556
+    "worst": 4.231829587500001,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -1325,7 +1401,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.1721364100000002,
     "per_1k_reasoning": 0.216,
-    "worst": 1.5302146100000003
+    "worst": 1.5302146100000003,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -1335,7 +1412,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 4.395511537499999,
     "per_1k_reasoning": 0.81,
-    "worst": 5.738304787499999
+    "worst": 5.738304787499999,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -1346,7 +1424,7 @@
    "role": "judge",
    "availability": "invocable",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -1355,20 +1433,22 @@
     "reasoning_tokens_assumed": 150,
     "max_tokens": 1000,
     "candidate": 0.11245845,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.14638670555555555,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.35674189,
     "per_1k_reasoning": 0.432,
-    "worst": 0.5092235055555555
+    "worst": 0.7195786900000001,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 150,
     "max_tokens": 1000,
     "candidate": 0.42171918750000004,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.4556474430555556,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 1.3377820875000002,
     "per_1k_reasoning": 1.62,
-    "worst": 1.8162854430555555
+    "worst": 2.6984200875,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -1391,7 +1471,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.3233364100000002,
     "per_1k_reasoning": 0.216,
-    "worst": 1.9622146100000002
+    "worst": 1.9622146100000002,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -1401,7 +1482,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 4.962511537499999,
     "per_1k_reasoning": 0.81,
-    "worst": 7.3583047875
+    "worst": 7.3583047875,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -1412,7 +1494,7 @@
    "role": "judge",
    "availability": "invocable",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -1421,20 +1503,22 @@
     "reasoning_tokens_assumed": 500,
     "max_tokens": 2000,
     "candidate": 0.26365845,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.29758670555555555,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.50794189,
     "per_1k_reasoning": 0.432,
-    "worst": 0.9412235055555557
+    "worst": 1.15157869,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 500,
     "max_tokens": 2000,
     "candidate": 0.9887191875000001,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 1.0226474430555557,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 1.9047820875,
     "per_1k_reasoning": 1.62,
-    "worst": 3.436285443055555
+    "worst": 4.3184200875,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -1457,7 +1541,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.7553364100000002,
     "per_1k_reasoning": 0.216,
-    "worst": 2.82621461
+    "worst": 2.82621461,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -1467,7 +1552,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 6.582511537499999,
     "per_1k_reasoning": 0.81,
-    "worst": 10.598304787499998
+    "worst": 10.598304787499998,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -1478,7 +1564,7 @@
    "role": "judge",
    "availability": "invocable",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -1487,20 +1573,22 @@
     "reasoning_tokens_assumed": 1500,
     "max_tokens": 4000,
     "candidate": 0.69565845,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.7295867055555556,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.9399418900000001,
     "per_1k_reasoning": 0.432,
-    "worst": 1.8052235055555557
+    "worst": 2.01557869,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 1500,
     "max_tokens": 4000,
     "candidate": 2.6087191875,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 2.6426474430555555,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 3.5247820875,
     "per_1k_reasoning": 1.62,
-    "worst": 6.676285443055555
+    "worst": 7.558420087499999,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -1523,7 +1611,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.0671292500000003,
     "per_1k_reasoning": 0.666,
-    "worst": 1.3054037
+    "worst": 1.3054037,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -1533,7 +1622,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 4.0017346875,
     "per_1k_reasoning": 2.4975,
-    "worst": 4.8952638749999995
+    "worst": 4.8952638749999995,
+    "cross_check": 0.0
    }
   },
   {
@@ -1556,7 +1646,8 @@
     "eval_overhead": 0.0,
     "typical": 0.19240690000000002,
     "per_1k_reasoning": 1.332,
-    "worst": 0.33879370000000003
+    "worst": 0.33879370000000003,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -1566,7 +1657,8 @@
     "eval_overhead": 0.0,
     "typical": 0.721525875,
     "per_1k_reasoning": 4.995,
-    "worst": 1.270476375
+    "worst": 1.270476375,
+    "cross_check": 0.0
    }
   },
   {
@@ -1587,7 +1679,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.1297811500000001,
     "per_1k_reasoning": 0.144,
-    "worst": 1.5556999500000002
+    "worst": 1.5556999500000002,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -1597,7 +1690,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 4.2366793125,
     "per_1k_reasoning": 0.54,
-    "worst": 5.8338748124999995
+    "worst": 5.8338748124999995,
+    "cross_check": 0.0
    }
   },
   {
@@ -1618,7 +1712,8 @@
     "eval_overhead": 0.0,
     "typical": 0.16711325,
     "per_1k_reasoning": 0.288,
-    "worst": 0.59620445
+    "worst": 0.59620445,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 2700,
@@ -1628,7 +1723,8 @@
     "eval_overhead": 0.0,
     "typical": 0.6266746875,
     "per_1k_reasoning": 1.08,
-    "worst": 2.2357666875
+    "worst": 2.2357666875,
+    "cross_check": 0.0
    }
   },
   {
@@ -1649,7 +1745,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.1559922,
     "per_1k_reasoning": 1.8,
-    "worst": 1.7999772000000003
+    "worst": 1.7999772000000003,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -1659,7 +1756,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 4.33497075,
     "per_1k_reasoning": 6.75,
-    "worst": 6.749914499999999
+    "worst": 6.749914499999999,
+    "cross_check": 0.0
    }
   },
   {
@@ -1682,7 +1780,8 @@
     "eval_overhead": 0.13439478000000002,
     "typical": 0.4593897800000001,
     "per_1k_reasoning": 3.6,
-    "worst": 0.8550297800000001
+    "worst": 0.8550297800000001,
+    "cross_check": 0.13439478000000002
    },
    "heldout": {
     "calls": 2700,
@@ -1692,7 +1791,8 @@
     "eval_overhead": 0.5039804250000001,
     "typical": 1.7227116749999998,
     "per_1k_reasoning": 13.5,
-    "worst": 3.2063616749999997
+    "worst": 3.2063616749999997,
+    "cross_check": 0.5039804250000001
    }
   },
   {
@@ -1713,7 +1813,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 2.9991922,
     "per_1k_reasoning": 1.8,
-    "worst": 3.6431772000000002
+    "worst": 3.6431772000000002,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -1723,7 +1824,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 11.24697075,
     "per_1k_reasoning": 6.75,
-    "worst": 13.661914499999998
+    "worst": 13.661914499999998,
+    "cross_check": 0.0
    }
   },
   {
@@ -1746,7 +1848,8 @@
     "eval_overhead": 0.13439478000000002,
     "typical": 4.14578978,
     "per_1k_reasoning": 3.6,
-    "worst": 4.5414297800000005
+    "worst": 4.5414297800000005,
+    "cross_check": 0.13439478000000002
    },
    "heldout": {
     "calls": 2700,
@@ -1756,7 +1859,8 @@
     "eval_overhead": 0.5039804250000001,
     "typical": 15.546711675,
     "per_1k_reasoning": 13.5,
-    "worst": 17.030361675
+    "worst": 17.030361675,
+    "cross_check": 0.5039804250000001
    }
   },
   {
@@ -1777,7 +1881,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 6.5559921999999995,
     "per_1k_reasoning": 1.8,
-    "worst": 9.1727772
+    "worst": 9.1727772,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -1787,7 +1892,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 24.584970750000004,
     "per_1k_reasoning": 6.75,
-    "worst": 34.3979145
+    "worst": 34.3979145,
+    "cross_check": 0.0
    }
   },
   {
@@ -1810,7 +1916,8 @@
     "eval_overhead": 0.13439478000000002,
     "typical": 7.65938978,
     "per_1k_reasoning": 3.6,
-    "worst": 15.600629779999998
+    "worst": 15.600629779999998,
+    "cross_check": 0.13439478000000002
    },
    "heldout": {
     "calls": 2700,
@@ -1820,7 +1927,8 @@
     "eval_overhead": 0.5039804250000001,
     "typical": 28.722711675000003,
     "per_1k_reasoning": 13.5,
-    "worst": 58.502361674999996
+    "worst": 58.502361674999996,
+    "cross_check": 0.5039804250000001
    }
   },
   {
@@ -1841,7 +1949,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 0.9905362000000001,
     "per_1k_reasoning": 0.18,
-    "worst": 1.0549347000000002
+    "worst": 1.0549347000000002,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -1851,7 +1960,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.7145107499999996,
     "per_1k_reasoning": 0.675,
-    "worst": 3.956005125
+    "worst": 3.956005125,
+    "cross_check": 0.0
    }
   },
   {
@@ -1874,7 +1984,8 @@
     "eval_overhead": 0.13439478000000002,
     "typical": 0.16689428,
     "per_1k_reasoning": 0.36,
-    "worst": 0.20645828000000002
+    "worst": 0.20645828000000002,
+    "cross_check": 0.13439478000000002
    },
    "heldout": {
     "calls": 2700,
@@ -1884,7 +1995,8 @@
     "eval_overhead": 0.5039804250000001,
     "typical": 0.6258535500000001,
     "per_1k_reasoning": 1.35,
-    "worst": 0.7742185500000001
+    "worst": 0.7742185500000001,
+    "cross_check": 0.5039804250000001
    }
   },
   {
@@ -1905,7 +2017,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.0445362,
     "per_1k_reasoning": 0.18,
-    "worst": 1.3429347000000003
+    "worst": 1.3429347000000003,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -1915,7 +2028,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 3.9170107499999998,
     "per_1k_reasoning": 0.675,
-    "worst": 5.036005125
+    "worst": 5.036005125,
+    "cross_check": 0.0
    }
   },
   {
@@ -1938,7 +2052,8 @@
     "eval_overhead": 0.13439478000000002,
     "typical": 0.22089428000000003,
     "per_1k_reasoning": 0.36,
-    "worst": 0.52325828
+    "worst": 0.52325828,
+    "cross_check": 0.13439478000000002
    },
    "heldout": {
     "calls": 2700,
@@ -1948,7 +2063,8 @@
     "eval_overhead": 0.5039804250000001,
     "typical": 0.8283535500000001,
     "per_1k_reasoning": 1.35,
-    "worst": 1.9622185500000002
+    "worst": 1.9622185500000002,
+    "cross_check": 0.5039804250000001
    }
   },
   {
@@ -1969,7 +2085,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.1705362000000001,
     "per_1k_reasoning": 0.18,
-    "worst": 1.7029347000000001
+    "worst": 1.7029347000000001,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -1979,7 +2096,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 4.3895107499999995,
     "per_1k_reasoning": 0.675,
-    "worst": 6.386005125
+    "worst": 6.386005125,
+    "cross_check": 0.0
    }
   },
   {
@@ -2002,7 +2120,8 @@
     "eval_overhead": 0.13439478000000002,
     "typical": 0.34689428,
     "per_1k_reasoning": 0.36,
-    "worst": 0.8832582800000001
+    "worst": 0.8832582800000001,
+    "cross_check": 0.13439478000000002
    },
    "heldout": {
     "calls": 2700,
@@ -2012,7 +2131,8 @@
     "eval_overhead": 0.5039804250000001,
     "typical": 1.3008535500000002,
     "per_1k_reasoning": 1.35,
-    "worst": 3.3122185500000003
+    "worst": 3.3122185500000003,
+    "cross_check": 0.5039804250000001
    }
   },
   {
@@ -2033,7 +2153,8 @@
     "eval_overhead": 0.9721522000000001,
     "typical": 1.5305362000000002,
     "per_1k_reasoning": 0.18,
-    "worst": 2.4229347
+    "worst": 2.4229347,
+    "cross_check": 0.0
    },
    "heldout": {
     "calls": 1350,
@@ -2043,7 +2164,8 @@
     "eval_overhead": 3.6455707499999996,
     "typical": 5.73951075,
     "per_1k_reasoning": 0.675,
-    "worst": 9.086005124999998
+    "worst": 9.086005124999998,
+    "cross_check": 0.0
    }
   },
   {
@@ -2066,7 +2188,8 @@
     "eval_overhead": 0.13439478000000002,
     "typical": 0.7068942800000001,
     "per_1k_reasoning": 0.36,
-    "worst": 1.6032582799999997
+    "worst": 1.6032582799999997,
+    "cross_check": 0.13439478000000002
    },
    "heldout": {
     "calls": 2700,
@@ -2076,7 +2199,8 @@
     "eval_overhead": 0.5039804250000001,
     "typical": 2.65085355,
     "per_1k_reasoning": 1.35,
-    "worst": 6.012218549999999
+    "worst": 6.012218549999999,
+    "cross_check": 0.5039804250000001
    }
   },
   {
@@ -2099,7 +2223,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.1218494600000002,
     "per_1k_reasoning": 0.432,
-    "worst": 1.2764058600000001
+    "worst": 1.2764058600000001,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -2109,7 +2234,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 4.206935474999999,
     "per_1k_reasoning": 1.62,
-    "worst": 4.786521974999999
+    "worst": 4.786521974999999,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -2120,7 +2246,7 @@
    "role": "judge",
    "availability": "needs_access",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -2129,20 +2255,22 @@
     "reasoning_tokens_assumed": 0,
     "max_tokens": 120,
     "candidate": 0.06645340000000001,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.10038165555555556,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.31073684,
     "per_1k_reasoning": 0.864,
-    "worst": 0.19533525555555556
+    "worst": 0.40569044,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 0,
     "max_tokens": 120,
     "candidate": 0.24920025,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.2831285055555556,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 1.1652631500000001,
     "per_1k_reasoning": 3.24,
-    "worst": 0.6392045055555555
+    "worst": 1.5213391500000002,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -2165,7 +2293,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.2514494600000003,
     "per_1k_reasoning": 0.432,
-    "worst": 1.9676058600000004
+    "worst": 1.9676058600000004,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -2175,7 +2304,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 4.692935475,
     "per_1k_reasoning": 1.62,
-    "worst": 7.378521974999999
+    "worst": 7.378521974999999,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -2186,7 +2316,7 @@
    "role": "judge",
    "availability": "needs_access",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -2195,20 +2325,22 @@
     "reasoning_tokens_assumed": 150,
     "max_tokens": 1000,
     "candidate": 0.19605340000000002,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.22998165555555558,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.44033684000000006,
     "per_1k_reasoning": 0.864,
-    "worst": 0.9556552555555556
+    "worst": 1.16601044,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 150,
     "max_tokens": 1000,
     "candidate": 0.73520025,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.7691285055555556,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 1.6512631500000001,
     "per_1k_reasoning": 3.24,
-    "worst": 3.490404505555555
+    "worst": 4.37253915,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -2231,7 +2363,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.5538494600000001,
     "per_1k_reasoning": 0.432,
-    "worst": 2.8316058600000003
+    "worst": 2.8316058600000003,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -2241,7 +2374,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 5.826935474999999,
     "per_1k_reasoning": 1.62,
-    "worst": 10.618521975
+    "worst": 10.618521975,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -2252,7 +2386,7 @@
    "role": "judge",
    "availability": "needs_access",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -2261,20 +2395,22 @@
     "reasoning_tokens_assumed": 500,
     "max_tokens": 2000,
     "candidate": 0.49845339999999994,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.5323816555555555,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.74273684,
     "per_1k_reasoning": 0.864,
-    "worst": 1.8196552555555554
+    "worst": 2.03001044,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 500,
     "max_tokens": 2000,
     "candidate": 1.86920025,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 1.9031285055555556,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 2.78526315,
     "per_1k_reasoning": 3.24,
-    "worst": 6.730404505555557
+    "worst": 7.612539150000001,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -2297,7 +2433,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 2.4178494600000002,
     "per_1k_reasoning": 0.432,
-    "worst": 4.55960586
+    "worst": 4.55960586,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -2307,7 +2444,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 9.066935475,
     "per_1k_reasoning": 1.62,
-    "worst": 17.098521974999997
+    "worst": 17.098521974999997,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -2318,7 +2456,7 @@
    "role": "judge",
    "availability": "needs_access",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -2327,20 +2465,22 @@
     "reasoning_tokens_assumed": 1500,
     "max_tokens": 4000,
     "candidate": 1.3624534,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 1.3963816555555555,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 1.60673684,
     "per_1k_reasoning": 0.864,
-    "worst": 3.5476552555555556
+    "worst": 3.7580104400000005,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 1500,
     "max_tokens": 4000,
     "candidate": 5.10920025,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 5.143128505555556,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 6.02526315,
     "per_1k_reasoning": 3.24,
-    "worst": 13.210404505555555
+    "worst": 14.09253915,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -2363,7 +2503,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.1004248600000002,
     "per_1k_reasoning": 0.18,
-    "worst": 1.1648233600000002
+    "worst": 1.1648233600000002,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -2373,7 +2514,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 4.126593225,
     "per_1k_reasoning": 0.675,
-    "worst": 4.368087599999999
+    "worst": 4.368087599999999,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -2384,7 +2526,7 @@
    "role": "judge",
    "availability": "needs_access",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -2393,20 +2535,22 @@
     "reasoning_tokens_assumed": 0,
     "max_tokens": 120,
     "candidate": 0.0324995,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.06642775555555555,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.27678294000000003,
     "per_1k_reasoning": 0.36,
-    "worst": 0.10599175555555557
+    "worst": 0.31634694,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 0,
     "max_tokens": 120,
     "candidate": 0.121873125,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.15580138055555556,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 1.037936025,
     "per_1k_reasoning": 1.35,
-    "worst": 0.30416638055555556
+    "worst": 1.1863010250000001,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -2429,7 +2573,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.1544248600000002,
     "per_1k_reasoning": 0.18,
-    "worst": 1.4528233600000002
+    "worst": 1.4528233600000002,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -2439,7 +2584,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 4.329093224999999,
     "per_1k_reasoning": 0.675,
-    "worst": 5.448087599999999
+    "worst": 5.448087599999999,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -2450,7 +2596,7 @@
    "role": "judge",
    "availability": "needs_access",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -2459,20 +2605,22 @@
     "reasoning_tokens_assumed": 150,
     "max_tokens": 1000,
     "candidate": 0.0864995,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.12042775555555557,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.33078294,
     "per_1k_reasoning": 0.36,
-    "worst": 0.42279175555555554
+    "worst": 0.63314694,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 150,
     "max_tokens": 1000,
     "candidate": 0.324373125,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.35830138055555555,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 1.2404360250000002,
     "per_1k_reasoning": 1.35,
-    "worst": 1.4921663805555556
+    "worst": 2.3743010250000003,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -2495,7 +2643,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.28042486,
     "per_1k_reasoning": 0.18,
-    "worst": 1.8128233600000003
+    "worst": 1.8128233600000003,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -2505,7 +2654,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 4.8015932249999995,
     "per_1k_reasoning": 0.675,
-    "worst": 6.798087599999999
+    "worst": 6.798087599999999,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -2516,7 +2666,7 @@
    "role": "judge",
    "availability": "needs_access",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -2525,20 +2675,22 @@
     "reasoning_tokens_assumed": 500,
     "max_tokens": 2000,
     "candidate": 0.21249949999999995,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.24642775555555552,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.45678293999999997,
     "per_1k_reasoning": 0.36,
-    "worst": 0.7827917555555556
+    "worst": 0.99314694,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 500,
     "max_tokens": 2000,
     "candidate": 0.7968731250000001,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.8308013805555556,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 1.7129360250000003,
     "per_1k_reasoning": 1.35,
-    "worst": 2.8421663805555557
+    "worst": 3.7243010250000004,
+    "cross_check": 0.9160629000000001
    }
   },
   {
@@ -2561,7 +2713,8 @@
     "eval_overhead": 1.0820408600000002,
     "typical": 1.6404248600000002,
     "per_1k_reasoning": 0.18,
-    "worst": 2.53282336
+    "worst": 2.53282336,
+    "cross_check": 0.10988866
    },
    "heldout": {
     "calls": 1350,
@@ -2571,7 +2724,8 @@
     "eval_overhead": 4.057653224999999,
     "typical": 6.151593224999999,
     "per_1k_reasoning": 0.675,
-    "worst": 9.498087599999998
+    "worst": 9.498087599999998,
+    "cross_check": 0.412082475
    }
   },
   {
@@ -2582,7 +2736,7 @@
    "role": "judge",
    "availability": "needs_access",
    "flags": [
-    "same family as Sol: agreement-vs-Sol may be inflated; DeepSeek V3.2 cross-check on 100 answers"
+    "SAME FAMILY AS FINAL JUDGE (Sol, OpenAI): DeepSeek V3.2 verdict on ALL answers; the 85% gate uses min(agreement vs Sol, agreement vs DeepSeek)"
    ],
    "price_is_proxy": false,
    "reasoning_official": true,
@@ -2591,20 +2745,22 @@
     "reasoning_tokens_assumed": 1500,
     "max_tokens": 4000,
     "candidate": 0.5724995,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 0.6064277555555556,
+    "eval_overhead": 0.24428344000000002,
+    "typical": 0.8167829400000001,
     "per_1k_reasoning": 0.36,
-    "worst": 1.5027917555555552
+    "worst": 1.7131469399999997,
+    "cross_check": 0.24428344000000002
    },
    "heldout": {
     "calls": 2700,
     "reasoning_tokens_assumed": 1500,
     "max_tokens": 4000,
     "candidate": 2.146873125,
-    "eval_overhead": 0.03392825555555556,
-    "typical": 2.1808013805555553,
+    "eval_overhead": 0.9160629000000001,
+    "typical": 3.062936025,
     "per_1k_reasoning": 1.35,
-    "worst": 5.542166380555555
+    "worst": 6.424301024999999,
+    "cross_check": 0.9160629000000001
    }
   }
  ]

@@ -210,15 +210,48 @@ def agreement(set_name: str, by: str = "pred") -> dict:
     return res
 
 
-def gate(set_name: str = "dev") -> dict[str, bool]:
-    """type -> True if the dynamic router may learn on it (agreement vs Sol on DEV >= min_agreement, n >= min_n)."""
+def family_of(model_id: str) -> str | None:
+    """Model family from config (learning judge, small candidates, cross-family checker, final judge)."""
+    ms = [CONFIG["learning_judge"], CONFIG["cross_family_check"], CONFIG["judge"],
+          *CONFIG.get("small_candidates", {}).get("models", [])]
+    for m in ms:
+        if model_id in (m.get("id"), m.get("base_model_id")):
+            return m.get("family")
+    return None
+
+
+def needs_cross(judge_id: str) -> bool:
+    """Same family as the final judge (Sol) -> the gate also needs agreement vs the cross-family checker."""
+    return family_of(judge_id) == CONFIG["judge"].get("family", "OpenAI")
+
+
+def gate_value(entry: dict | None, judge_id: str | None = None) -> float | None:
+    """Agreement the 85% gate uses: vs Sol, or min(vs Sol, vs DeepSeek) for a judge in Sol's family (None if the
+    cross-family agreement is missing: the gate stays closed)."""
+    if not entry or entry.get("agreement_vs_sol") is None:
+        return None
+    if needs_cross(judge_id or CONFIG["learning_judge"]["id"]):
+        x = entry.get("agreement_vs_cross")
+        return None if x is None else min(entry["agreement_vs_sol"], x)
+    return entry["agreement_vs_sol"]
+
+
+def gate_ok(entry: dict | None, judge_id: str | None = None) -> bool:
     g = CONFIG["dynamic_router"]["agreement_gate"]
+    v = gate_value(entry, judge_id)
+    n = entry.get("n", 0) if entry else 0
+    if entry and needs_cross(judge_id or CONFIG["learning_judge"]["id"]):
+        n = min(n, entry.get("n_cross", n))
+    return v is not None and n >= g["min_n"] and v >= g["min_agreement"]
+
+
+def gate(set_name: str = "dev", judge_id: str | None = None) -> dict[str, bool]:
+    """type -> True if the dynamic router may learn on it (gate_value on DEV >= min_agreement, n >= min_n)."""
     p = AGREE_OUT[set_name]
     if not p.exists():
         raise SystemExit(f"no {p.name}: run `learning_judge.py agreement --set {set_name}` first")
     a = json.loads(p.read_text())["by_pred"]
-    return {t: (a.get(t, {}).get("n", 0) >= g["min_n"] and (a[t]["agreement_vs_sol"] or 0) >= g["min_agreement"])
-            for t in CONFIG["dynamic_router"]["types"]}
+    return {t: gate_ok(a.get(t), judge_id) for t in CONFIG["dynamic_router"]["types"]}
 
 
 def print_agreement(title: str, res: dict) -> None:

@@ -162,10 +162,21 @@ uv run python select_policy.py cv --source v2 --freeze  # after prompt_fix.py ru
 uv run python candidates.py matrix                      # model x reasoning level cost matrix, $0
 uv run python candidates.py run --role answerer --candidates gemma-3-12b:none,gpt-oss-20b:low --confirm-paid   # PAID, dev only
 uv run python candidates.py run --role judge --candidates gemma-3-4b:none,gpt-6-luna:none --confirm-paid       # PAID, dev only
+uv run python select_policy.py cv --scope per_type      # joint arm (cheap model:level + judge) chosen per type instead of globally
 ```
 `candidates.py run` refuses without `--confirm-paid`, on any set other than dev, for models whose Bedrock agreement is not
 accepted (checked in config and again on the free control plane), for unknown levels, and over budget. Answers and
 verdicts go to `data/candidates/<key>.<level>.<role>.dev.json`; the spend goes to the ledger.
+
+Same-family judges: an OpenAI-family judge (GPT-5.6 Luna, GPT-6 Luna, gpt-oss) also gets a DeepSeek V3.2 verdict on
+every answer (cached in `data/candidates/cross.deepseek.dev.json`). Its per-type gate is
+min(agreement vs Sol, agreement vs DeepSeek), written to `<key>.<level>.judge.dev.agreement.json`. The same rule holds
+in the event pipeline: two `AgreementMeasured` events are needed, and `GateChanged` takes the minimum.
+
+`select_policy.py cv` selects the arm (cheap model + reasoning level + small judge, discovered from complete candidate
+passes in `data/candidates/`) jointly with the per-type policy inside each training fold. It reports wins per model,
+level, judge and policy, and bootstrap CIs vs static and vs always Opus. `--freeze` writes the frozen held-out config
+from that procedure, and `load_frozen()` refuses any other file.
 
 ## Commands
 Real-run sequence (2026-10-31; each paid step checks the $65 budget against the ledger):

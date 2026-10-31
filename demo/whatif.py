@@ -112,10 +112,10 @@ def per_type_candidates(c) -> dict:
     return out
 
 
-def gate_ok(agr) -> dict[str, bool]:
-    from models import CONFIG
-    g = CONFIG["dynamic_router"]["agreement_gate"]
-    return {k: agr[k]["n"] >= g["min_n"] and agr[k]["agreement_vs_sol"] >= g["min_agreement"] for k in TYPES}
+def gate_ok(agr, judge_id: str | None = None) -> dict[str, bool]:
+    """Per type: the 85% gate (learning_judge.gate_ok: min(vs Sol, vs DeepSeek) for a judge in Sol's family)."""
+    import learning_judge
+    return {k: learning_judge.gate_ok(agr.get(k), judge_id) for k in TYPES}
 
 
 def composite(c, cands: dict, rel: float, gated: bool = True) -> dict:
