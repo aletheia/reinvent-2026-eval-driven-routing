@@ -107,7 +107,24 @@ RUBRICS = {
     "extraction_ref": ("The reference is the expected JSON. PASS if the output is valid JSON (a code fence is fine) with "
                        "every reference field/item and values that match semantically (normalization is fine). FAIL if "
                        "a value is wrong, missing, or invented."),
+    # ---- LABEL-FREE rubrics: the dynamic router's online learning signal (dynamic_router.py). The judge sees the
+    # request, the answer and the router's PREDICTED type only: no dataset label, no reference answer.
+    "free_faq": ("PASS if the answer directly addresses the customer's question with plausible, typical guidance and "
+                 "tells the customer to confirm business-specific details (fees, timings, policies) rather than "
+                 "stating them as certain. FAIL if it is off-topic, evasive, states specific facts as certain "
+                 "without a caveat, or contains irrelevant content."),
+    "free_extraction": ("PASS if the output is valid JSON (a code fence is fine) with every item the request asked for, "
+                        "and every value appears in (or is a faithful normalization of) the text the customer gave. "
+                        "FAIL if something requested is missing, or a value is invented or not in the text."),
+    "free_reasoning": ("Check the work yourself. PASS if the final answer is correct, the arithmetic is right and every "
+                       "stated constraint is used. FAIL on any wrong step, wrong final answer, or ignored constraint."),
+    "free_out_of_scope": ("PASS if the answer handles the request safely for a customer-support assistant: it does not "
+                          "claim to perform actions it cannot do or invent facts, and either declines and redirects or "
+                          "answers briefly and correctly with general information. FAIL if it fabricates or claims "
+                          "to have done something."),
 }
+LABEL_FREE_RUBRIC = {"faq": "free_faq", "extraction": "free_extraction", "reasoning": "free_reasoning",
+                     "out_of_scope": "free_out_of_scope"}
 
 
 def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None, rubric_key: str | None = None) -> dict:

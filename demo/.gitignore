@@ -11,3 +11,5 @@ wheels/
 
 # held-out builder download cache (re-created by data/build_heldout.py)
 data/.cache/
+# simulate.py outputs from the mock backend are simulations, never results
+data/sim/*.mock.*

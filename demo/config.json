@@ -47,5 +47,45 @@
       "default": "You are the customer-support assistant of a retail bank's card and payments app. Answer the customer's request directly and concisely. If you need bank-specific facts you don't have (fees, limits, timings, policies), give the typical answer and say the customer should confirm in the app or with support.",
       "small": "You are the customer-support assistant of a retail bank's card and payments app. Rules: 1) Answer in 2-4 short sentences of plain text. 2) You do NOT know this bank's actual fees, limits or policies: give the typical answer using words like 'usually' or 'most banks', and always end with: 'Please confirm in the app or with our support team.' 3) Never talk about yourself or who built you. 4) If the request is unclear, ask one short clarifying question instead of guessing."
     }
+  },
+  "dynamic_router": {
+    "_note": "Dynamic router (feat/dynamic-router): per request type k, cheap tier if Decider confidence >= T_k else strong tier. T_k moves one step at a time from LABEL-FREE judge feedback on a sample of responses: cheap-tier judged quality over a sliding window < floor -> raise T_k (more to strong); > floor + margin -> lower T_k. Initial values to be tuned on DEV only (simulate.py tune). Defaults are a starting point, not tuned.",
+    "types": [
+      "faq",
+      "extraction",
+      "reasoning",
+      "out_of_scope"
+    ],
+    "cheap_tier": {
+      "faq": "small",
+      "extraction": "medium",
+      "reasoning": "medium",
+      "out_of_scope": "small"
+    },
+    "strong_tier": "large",
+    "t_init": {
+      "faq": 0.45,
+      "extraction": 0.45,
+      "reasoning": 0.45,
+      "out_of_scope": 0.45
+    },
+    "t_min": 0.3,
+    "t_max": 0.7,
+    "step": 0.02,
+    "floor": 0.9,
+    "margin": 0.03,
+    "window": 30,
+    "min_samples": 15,
+    "cooldown": 5,
+    "judge_rate": 0.1,
+    "judge_explored": true,
+    "explore_rate": 0.05,
+    "feedback_delay": 0,
+    "seed": 20261202,
+    "latency_fallback": {
+      "enabled": false,
+      "_note": "stub only: if enabled, a strong-tier call slower than p95_budget_ms or throttled would be retried on the cheap tier. Not implemented.",
+      "p95_budget_ms": 8000
+    }
   }
 }
