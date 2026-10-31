@@ -1,12 +1,28 @@
 # Dynamic router (cost vs quality, minimum-quality floor): design and harness
 
-Status: implemented and unit-tested with a mocked judge and simulated backend. **No real results yet**: every
-number produced by `--backend mock` is a simulation. Figures are stamped "SIMULATED" and mock outputs are gitignored.
-Parameters stay at the untuned defaults until `simulate.py tune --backend replay` is run on DEV.
+Status: real run done on 2026-10-31 (Bedrock, hero-main). Results, spend and the per-type agreement are in
+[`../DISCUSSION.md`](../DISCUSSION.md) §8. `--backend replay` replays the cached real answers ($0). `--backend mock`
+output is still a simulation: it is stamped "SIMULATED" and gitignored. Tuned parameters (dev):
+`data/dynamic_params.dev_calib_v1.json`.
+
+**Learning signal (DECISIONS.md 18–19):**
+- `learning_judge.py` runs a second small judge from another family. It sees question and answer, never the reference.
+  Proposed, pending Luca: Ministral 3 14B on Bedrock, configurable as `config.json learning_judge`, with
+  `backend: openai_compat` for a local model on the Mac.
+- GPT-5.6 Sol is the final vote only.
+- `learning_judge.py agreement` measures the small judge vs Sol and vs label gold per type. A type below
+  `agreement_gate.min_agreement` (0.85) on DEV is routed by the static rule inside the dynamic strategies (`--no-gate`
+  turns this off, for sensitivity runs).
+- The Decider-uncertainty filter (`dynamic_router.filter`) judges every answer with confidence < `uncertain_below`, plus
+  a uniform `random_rate` (5%) sample of the rest. The window mean is Hajek / Horvitz–Thompson, with weights 1/π.
+  `simulate.py` runs it as the `dynamic_filter` strategy next to `dynamic` (uniform judge_rate).
+- Stress scenario: `--scenario stress` sends a burst of GSM8K items the Decider classifies confidently and that Nova Micro
+  fails. Result: the filter should be dropped (DISCUSSION.md §8).
+- Spend guard: `models.check_budget` / `data/spend_ledger.jsonl`. `estimate_plan.py` gives the whole-run estimate.
 
 **Models (Luca's decision, 2026-10-31 15:21; not a proposal):** cheap tier = **Amazon Nova Micro** for every
 request type; strong tier = **Claude Opus 5.5**; judge = GPT-5.6 sol. Prices and sources: `PRICING.md`.
-AWS profile `hero-main` (account 012889498144, us-east-1). Branch decision notes: `DECISIONS-dynamic-router.md`.
+AWS profile `hero-main` (account 012889498144, us-east-1). Decisions: `../DECISIONS.md` 15–21; reasoning and real results: `../DISCUSSION.md`.
 
 ## Mechanism (`dynamic_router.py`)
 1. Router features per request: the local Strands Decider answers a 4-type question (`router.CRITERIA_DYNAMIC`:
@@ -113,7 +129,7 @@ What the simulation says about the *mechanism* (to be confirmed on real dev data
   more than half of its running cost (SIMULATED held-out stream).
 - In the mock, **no config reaches the 90% floor**, because the clamp t_max = 0.70 keeps most confident traffic on Nova
   Micro. This is the guard-rail working as designed, but it is a decision for Luca (raise t_max, set a per-type t_max,
-  or say on stage that the floor is approached, not guaranteed). See `DECISIONS-dynamic-router.md`.
+  or say on stage that the floor is approached, not guaranteed). Confirmed by the real run: `../DISCUSSION.md` §8.
 
 ## Paid-run estimate (no calls made; `--estimate` scripts, prices from `PRICING.md`)
 | step | calls | typical | worst case (max_tokens caps) |
@@ -128,6 +144,20 @@ Without a held-out benchmark (cold), the sequential run would cost ~$44.18. Judg
 tokens (+300) are assumptions; replace them after the first paid calls.
 
 ## Commands
+Real-run sequence (2026-10-31; each paid step checks the $65 budget against the ledger):
+```bash
+uv run python estimate_plan.py                                   # whole-run estimate, no calls
+uv run python judge_agreement.py                                 # Sol vs CUAD annotations (paid)
+uv run python benchmark.py --set dev                             # paid; then --set heldout
+uv run python learning_judge.py run --set dev                    # paid (cents); needs router_decisions.dynamic.dev.json
+uv run python learning_judge.py agreement --set dev              # free; writes data/agreement.dev.json (gate)
+uv run python simulate.py calibrate-static --backend replay --set dev
+uv run python simulate.py tune --backend replay --set dev
+uv run python simulate.py --backend replay --set heldout --scenario stream|shift|stress [--no-gate] [--t-max 0.95 --tag x]
+```
+Decider decisions (`simulate.py decide`) need the Decider server. On 2026-10-31 it ran on Luca's Mac, in a
+separate temp dir on port 8766.
+
 ```bash
 cd demo
 uv run --group dev pytest -q tests                               # unit tests, no calls

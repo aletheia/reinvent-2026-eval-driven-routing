@@ -6,7 +6,12 @@ Opus 5.5 (config.json models.small / models.large, dynamic_router.cheap_tier / s
   always_small   cheap_tier[predicted type] for every request (= always Nova Micro)
   always_large   strong tier for every request (= always Opus 5.5)
   static         cheap tier if Decider confidence >= T (dev threshold file, else config 0.45), else strong
-  dynamic        dynamic_router.DynamicRouter: per-type T_k learned online from a sampled label-free judge
+  dynamic        dynamic_router.DynamicRouter: per-type T_k learned online from the LEARNING JUDGE (learning_judge.py,
+                 Ministral 3 14B, label-free), uniform judge_rate sample (filter OFF)
+  dynamic_filter the same with the Decider-uncertainty filter ON (+ random_rate uniform sample, inverse-probability
+                 weights; DECISIONS.md 19)
+Agreement gate (DECISIONS.md 18): replay runs load data/agreement.dev.json; a type below 85% agreement with
+GPT-5.6 Sol on DEV is routed by the static rule inside the dynamic strategies (`--no-gate` to ignore).
 
 Every strategy sees the SAME requests in the SAME fixed order (seeded permutation) and decides before any
 feedback for that request exists. Final scoring uses the reference-based verdicts (benchmark.<set>.json); the
@@ -22,7 +27,10 @@ COST ACCOUNTING (all USD, config.json prices)
              judge calls made while tuning; always_* = 0
   total      shown two ways: setup as a fixed offset (setup + running) and amortised (running + setup*step/N)
 
-Scenarios: stream (whole set, seeded order) · shift (Banking77 FAQ -> GSM8K burst -> Banking77 FAQ).
+Scenarios: stream (whole set, seeded order) · shift (Banking77 FAQ -> GSM8K burst -> Banking77 FAQ) ·
+           stress (Banking77 FAQ -> burst of GSM8K items the Decider classifies CONFIDENTLY (conf >= the filter's
+           uncertain_below, so they go to Nova Micro and the filter skips them) and that Nova Micro gets WRONG per the
+           final vote -> Banking77 FAQ). The labels/final vote only pick the scenario's items (harness side).
 Backends:  mock (deterministic SIMULATION, no network) · replay (cached answers + reference verdicts from
            benchmark.<set>.json; label-free verdicts cached in data/judge_free.<set>.json, fetched from the
            judge only with --allow-calls, PAID).
@@ -54,7 +62,9 @@ TYPES = ["faq", "extraction", "reasoning", "out_of_scope"]
 DYN_DECISIONS = {k: evalsets.DATA_DIR / f"router_decisions.dynamic.{k}.json" for k in ("dev", "heldout")}
 JUDGE_FREE = {k: evalsets.DATA_DIR / f"judge_free.{k}.json" for k in ("dev", "heldout")}
 TUNED = evalsets.DATA_DIR / "dynamic_params.dev_calib_v1.json"
-STRATEGIES = ("always_small", "always_large", "static", "dynamic")
+STRATEGIES = ("always_small", "always_large", "static", "dynamic", "dynamic_filter")
+DYNAMIC = ("dynamic", "dynamic_filter")
+STATIC_T_FILE = evalsets.DATA_DIR / "threshold.static4.dev.json"   # simulate.py calibrate-static (dev only)
 OUT_TOK = {"faq": 70, "out_of_scope": 70, "extraction": 120, "reasoning": 300, "ambiguous": 60}
 
 
@@ -88,8 +98,9 @@ def est_reference_judge_cost(item: dict) -> float:
 
 
 def est_free_judge_cost(prompt: str, answer_chars: int, type_: str) -> float:
-    from models import LABEL_FREE_RUBRIC, judge_cost_estimate
-    return judge_cost_estimate(len(prompt), answer_chars, LABEL_FREE_RUBRIC.get(type_, "free_faq"))
+    """Estimated cost of one LEARNING-judge call (learning_judge.py; config learning_judge prices)."""
+    import learning_judge
+    return learning_judge.est_cost(len(prompt), answer_chars, type_)
 
 
 # ------------------------------------------------------------------ backends
@@ -133,8 +144,9 @@ class ReplayBackend:
     kind = "replay"
 
     def __init__(self, set_name: str, allow_calls: bool):
+        import learning_judge
         self.bench = json.loads(evalsets.BENCHMARK_OUT[set_name].read_text())
-        self.jf_path = JUDGE_FREE[set_name]
+        self.jf_path = learning_judge.LJ_OUT[set_name]
         self.jf = json.loads(self.jf_path.read_text()) if self.jf_path.exists() else {}
         self.allow = allow_calls
         self.judge_calls = 0
@@ -150,22 +162,22 @@ class ReplayBackend:
         return bool(self.bench[f"{item['id']}:{tier}"]["pass"])
 
     def judge_free(self, prompt: str, resp: Resp, type_: str) -> tuple[bool, float]:
-        from models import LABEL_FREE_RUBRIC
-        k = f"{resp.key}:{type_}"
+        """Learning-judge verdict for (request, tier), cached by learning_judge.py run (keyed id:tier; it judged with
+        the Decider's predicted type, the same type_ the router passes here)."""
+        k = resp.key
         self.judged.add(k)
-        if k not in self.jf:
+        e = self.jf.get(k)
+        if e is None or e.get("type") != type_:
             if not self.allow:
-                raise SystemExit(f"label-free verdict {k} not cached; re-run with --allow-calls (paid judge call)")
-            from models import judge
-            v = judge(prompt, resp.text, type_, expected=None, rubric_key=LABEL_FREE_RUBRIC[type_])
-            self.jf[k] = {"pass": v["pass"], "judge_cost_usd": v.get("judge_cost_usd")}
+                raise SystemExit(f"learning-judge verdict {k} ({type_}) not cached; run learning_judge.py run "
+                                 "--set <set> or re-run with --allow-calls (PAID)")
+            import learning_judge
+            e = {**learning_judge.judge(prompt, resp.text, type_), "type": type_}
+            self.jf[k] = e
             self.judge_calls += 1
             self.jf_path.write_text(json.dumps(self.jf, indent=0))
-        e = self.jf[k]
-        e = e if isinstance(e, dict) else {"pass": e}
-        c = e.get("judge_cost_usd")
-        # the judge is billed for every call the strategy makes, cached or not
-        return bool(e["pass"]), c if c is not None else est_free_judge_cost(prompt, len(resp.text), type_)
+        # the strategy is billed for every judgement it asks for, cached or not; unparseable verdict = fail
+        return bool(e["pass"]), float(e.get("cost_usd") or est_free_judge_cost(prompt, len(resp.text), type_))
 
 
 # ------------------------------------------------------------------ router decisions
@@ -223,6 +235,26 @@ def order(rows: list[dict], scenario: str, seed: int) -> list[dict]:
     raise SystemExit(f"unknown scenario {scenario}")
 
 
+def stress_order(rows: list[dict], decisions: dict, backend, seed: int, conf_min: float, cheap: str = "small",
+                 max_burst: int | None = None) -> tuple[list[dict], dict]:
+    """Banking77 half -> burst of 'confident errors' -> Banking77 half. Burst = GSM8K items with Decider confidence
+    >= conf_min (routed to the cheap tier at any T <= t_max, skipped by the uncertainty filter) whose cheap-tier
+    answer FAILS the final vote. Harness-side selection; the router never sees why an item is in the burst."""
+    rng = random.Random(f"{seed}:order:stress")
+    faq = sorted((r for r in rows if r["source"] == "banking77"), key=lambda r: r["id"])
+    gsm = sorted((r for r in rows if r["source"] == "gsm8k"), key=lambda r: r["id"])
+    rng.shuffle(faq)
+    rng.shuffle(gsm)
+    conf = [r for r in gsm if decisions[r["id"]]["conf"] >= conf_min]
+    hard = [r for r in conf if not backend.final_pass(r, cheap)]
+    burst = hard[:max_burst] if max_burst else hard
+    half = len(faq) // 2
+    info = {"gsm8k": len(gsm), "confident": len(conf), "confident_and_wrong_on_cheap": len(hard), "burst": len(burst),
+            "burst_pred_types": {t: sum(decisions[r["id"]]["pred"] == t for r in burst) for t in TYPES},
+            "conf_min": conf_min}
+    return faq[:half] + burst + faq[half:], info
+
+
 # ------------------------------------------------------------------ strategies
 def static_tier(pred: str, conf: float, t: float, cheap: dict, strong: str) -> str:
     """demo.route rule on the eval models: confident -> the type's cheap tier; below T or unknown type -> strong."""
@@ -236,9 +268,13 @@ def run(rows: list[dict], decisions: dict, backend, params: Params, static_t: fl
     log: list[dict] = []
     summary: dict = {}
     for strat in strategies:
-        dyn = DynamicRouter(params, random.Random(f"{params.seed}:dynamic")) if strat == "dynamic" else None
+        dyn = None
+        if strat in DYNAMIC:
+            # same RNG stream for both variants: only the sampling rule differs
+            dyn = DynamicRouter(replace(params, filter_enabled=(strat == "dynamic_filter")),
+                                random.Random(f"{params.seed}:dynamic"))
         fixed = setup.get(strat, {}).get("total", 0.0)
-        pending: list[tuple[int, str, str, bool]] = []
+        pending: list[tuple[int, str, str, bool, float]] = []
         cand = jcost = 0.0
         npass = 0
         tiers: dict[str, int] = {}
@@ -267,14 +303,14 @@ def run(rows: list[dict], decisions: dict, backend, params: Params, static_t: fl
                 if dec.judge:
                     judged += 1
                     verdict, step_judge = backend.judge_free(item["prompt"], resp, dec.type)
-                    pending.append((step + params.feedback_delay, dec.type, tier, verdict))
+                    pending.append((step + params.feedback_delay, dec.type, tier, verdict, dec.weight))
                 still = []
                 before = dict(dyn.t)
-                for due, ty, ti, v in pending:
+                for due, ty, ti, v, w in pending:
                     if due <= step:
-                        dyn.feedback(ty, ti, v)        # after the decision for this step was made
+                        dyn.feedback(ty, ti, v, w)     # after the decision for this step was made
                     else:
-                        still.append((due, ty, ti, v))
+                        still.append((due, ty, ti, v, w))
                 pending = still
                 for k in dyn.t:
                     if dyn.t[k] != before[k] and k not in first_move:
@@ -324,7 +360,10 @@ def load_params(use_tuned: bool, **over) -> Params:
 
 
 def static_threshold() -> float:
+    """Static router T: simulate.py calibrate-static (dev, 4-type Decider question) > calibrate.py file > config."""
     from models import CONFIG
+    if STATIC_T_FILE.exists():
+        return json.loads(STATIC_T_FILE.read_text())["threshold"]
     if evalsets.THRESHOLD_FILE.exists():
         return json.loads(evalsets.THRESHOLD_FILE.read_text())["threshold"]
     return CONFIG["policy"]["confidence_threshold"]
@@ -371,7 +410,13 @@ def setup_costs(kind: str) -> dict:
     dev = dev_benchmark_cost(kind)
     bench_total = dev["candidate"] + dev["judge"]
     tune_cost, tune_src = 0.0, "tuning not run (no dynamic_params file): 0"
-    if TUNED.exists():
+    import learning_judge
+    ljp = learning_judge.LJ_OUT["dev"]
+    if kind == "replay" and ljp.exists():
+        # real run: the learning judge scored every dev answer once (agreement gate + tuning reuse the cache)
+        tune_cost = sum(v.get("cost_usd") or 0 for v in json.loads(ljp.read_text()).values())
+        tune_src = f"{ljp.name}: learning-judge pass over all dev answers (agreement + tuning)"
+    elif TUNED.exists():
         t = json.loads(TUNED.read_text())
         tune_cost, tune_src = t.get("tuning_judge_cost_usd", 0.0), f"{TUNED.name} ({t.get('backend')})"
     elif (SIM_DIR / "tune.dev.mock.json").exists() and kind == "mock":
@@ -379,14 +424,53 @@ def setup_costs(kind: str) -> dict:
         tune_src = "SIMULATED tune.dev.mock.json"
     base = {"dev_benchmark_candidate": dev["candidate"], "dev_benchmark_judge": dev["judge"],
             "dev_benchmark_calls": dev["calls"], "dev_benchmark_recorded_share": dev["recorded_share"]}
-    return {"static": {**base, "threshold_calibration": 0.0, "total": bench_total},
-            "dynamic": {**base, "tuning_label_free_judge": tune_cost, "tuning_source": tune_src,
-                        "total": bench_total + tune_cost}}
+    dyn = {**base, "tuning_label_free_judge": tune_cost, "tuning_source": tune_src, "total": bench_total + tune_cost}
+    return {"static": {**base, "threshold_calibration": 0.0, "total": bench_total}, "dynamic": dyn,
+            "dynamic_filter": dict(dyn)}
+
+
+def calibrate_static(args) -> dict:
+    """Static router T on DEV (replay): cheapest T in a grid whose dev quality (final vote) >= floor; no t_max clamp
+    (the static router never had one). Writes data/threshold.static4.dev.json. Refuses held-out."""
+    if args.set != "dev":
+        raise SystemExit("refused: the static threshold is calibrated on the dev set only")
+    p = Params.from_config(seed=args.seed)
+    rows = evalsets.load("dev")
+    dec = get_decisions(args.backend, "dev", rows, args.seed)
+    be = make_backend(args.backend, "dev", args.seed)
+    grid = [round(0.30 + 0.05 * i, 2) for i in range(14)] + [1.01]
+    res = []
+    for t in grid:
+        _, sm = run(rows, dec, be, p, t, ("static",))
+        res.append({"T": t, "quality": sm["static"]["quality"], "cost": sm["static"]["cost_running"],
+                    "cheap_share": sm["static"]["tiers"].get(p.cheap_tier["faq"], 0) / len(rows)})
+    ok = [r for r in res if r["quality"] >= p.floor and r["T"] <= 1.0]
+    best = min(ok, key=lambda r: r["cost"]) if ok else max((r for r in res if r["T"] <= 1.0), key=lambda r: r["quality"])
+    print(f"static T on DEV ({args.backend}); floor {p.floor:.0%}")
+    for r in res:
+        print(f"  T={r['T']:.2f}  quality {r['quality']:.1%}  cost ${r['cost']:.4f}  cheap share {r['cheap_share']:.0%}"
+              + ("  <- chosen" if r is best else ""))
+    rec = {"threshold": best["T"], "feasible": bool(ok), "floor": p.floor, "set": "dev", "backend": args.backend,
+           "grid": res, "note": "simulate.py calibrate-static: min dev cost s.t. dev final-vote quality >= floor; "
+                                "if none, highest-quality T < 1"}
+    if args.backend == "replay":
+        STATIC_T_FILE.write_text(json.dumps(rec, indent=1) + "\n")
+        print(f"written {STATIC_T_FILE.name}")
+    return rec
+
+
+def apply_gate(p: Params, static_t: float, use_gate: bool) -> tuple[Params, dict]:
+    """DECISIONS.md 18: types whose learning judge agrees < min_agreement with Sol on DEV -> static rule."""
+    import learning_judge
+    if not use_gate or not learning_judge.AGREE_OUT["dev"].exists():
+        return p, {}
+    g = learning_judge.gate("dev")
+    return replace(p, static_types={t: static_t for t, ok in g.items() if not ok}), g
 
 
 # ------------------------------------------------------------------ tuning (dev only)
 GRID = {"judge_rate": [0.1, 0.2, 0.3], "window_min": [(10, 5), (10, 10), (20, 5), (20, 10), (20, 15), (30, 5), (30, 10), (30, 15)],
-        "step": [0.02, 0.05], "t0": [0.40, 0.45, 0.55]}
+        "step": [0.02, 0.05], "t0": [0.40, 0.45, 0.55], "filter": [False, True]}
 
 
 def burst_reaction(rows_shift: list[dict], log: list[dict]) -> int | None:
@@ -399,32 +483,53 @@ def burst_reaction(rows_shift: list[dict], log: list[dict]) -> int | None:
     return None
 
 
+def burst_report(stream: list[dict], log: list[dict], info: dict) -> dict:
+    """Stress burst: for the burst's dominant predicted type, T at burst start, max T during the burst, steps from the
+    burst start to the first rise (None = never), judged burst items, and the burst's cheap-tier share."""
+    start = next(i for i, r in enumerate(stream) if r["source"] == "gsm8k")
+    end = start + info["burst"]
+    typ = max(info["burst_pred_types"], key=info["burst_pred_types"].get)
+    t0 = log[start - 1][f"T_{typ}"] if start else log[0][f"T_{typ}"]
+    rise = next((r["step"] - (start + 1) for r in log[start:end] if r[f"T_{typ}"] > t0), None)
+    br = log[start:end]
+    return {"type": typ, "T_start": t0, "T_max_in_burst": max(r[f"T_{typ}"] for r in br), "steps_to_first_rise": rise,
+            "judged_in_burst": sum(r["judged"] for r in br), "cheap_share_in_burst":
+            sum(r["tier"] != "large" for r in br) / len(br), "burst_quality": sum(r["pass"] for r in br) / len(br),
+            "T_end": log[-1][f"T_{typ}"]}
+
+
 def tune(args) -> dict:
     if args.set != "dev":
         raise SystemExit("refused: dynamic-router parameters may only be tuned on the dev set")
     from models import require_prices
     base = Params.from_config(seed=args.seed)
     require_prices(set(base.cheap_tier.values()) | {base.strong_tier})
+    base, gate = apply_gate(base, static_threshold(), args.backend == "replay" and not getattr(args, "no_gate", False))
+    if gate:
+        print(f"agreement gate (dev): {gate}")
     rows = evalsets.load("dev")
     decisions = get_decisions(args.backend, "dev", rows, args.seed)
     stream, shift = order(rows, "stream", args.seed), order(rows, "shift", args.seed)
     results, judged_keys, judged_cost = [], {}, 0.0
-    for jr, (window, min_s), step, t0 in itertools.product(*GRID.values()):
+    for jr, (window, min_s), step, t0, filt in itertools.product(*GRID.values()):
+        if filt and jr != GRID["judge_rate"][0]:
+            continue   # filter ON ignores judge_rate (random_rate + uncertainty); one copy is enough
         p = replace(base, judge_rate=jr, window=window, min_samples=min_s, step=step,
                     t_init={k: t0 for k in base.types})
+        strat = ("dynamic_filter",) if filt else ("dynamic",)
         be = make_backend(args.backend, "dev", args.seed, getattr(args, "allow_calls", False))
-        log, s = run(stream, decisions, be, p, static_threshold(), ("dynamic",))
+        log, s = run(stream, decisions, be, p, static_threshold(), strat)
         for r in log:
             if r["judged"]:
                 judged_keys[f"{r['id']}:{r['tier']}:{r['pred']}"] = r["cost_judge"]
         be2 = make_backend(args.backend, "dev", args.seed, getattr(args, "allow_calls", False))
-        log2, _ = run(shift, decisions, be2, p, static_threshold(), ("dynamic",))
+        log2, _ = run(shift, decisions, be2, p, static_threshold(), strat)
         for r in log2:
             if r["judged"]:
                 judged_keys[f"{r['id']}:{r['tier']}:{r['pred']}"] = r["cost_judge"]
-        d = s["dynamic"]
+        d = s[strat[0]]
         jq = [v for v in d["judged_quality"].values() if v is not None]
-        results.append({"judge_rate": jr, "window": window, "min_samples": min_s, "step": step, "t0": t0,
+        results.append({"filter": filt, "judge_rate": None if filt else jr, "window": window, "min_samples": min_s, "step": step, "t0": t0,
                         "total_cost": d["cost_running"], "candidate_cost": d["cost_candidate"],
                         "judge_cost": d["cost_judge"], "quality": d["quality"],
                         "judged_quality_min": min(jq) if jq else None, "judged": d["judged"],
@@ -441,8 +546,9 @@ def tune(args) -> dict:
     print(f"{len(ok)}/{len(results)} configurations meet the floor; "
           + ("chosen: " if ok else "NONE meets the floor; highest-quality fallback: ") + json.dumps(best))
     print(f"distinct label-free judge calls for the whole grid: {len(judged_keys)} (~${judged_cost:.2f})")
-    params = {"judge_rate": best["judge_rate"], "window": best["window"], "min_samples": best["min_samples"],
-              "step": best["step"], "t_init": {k: best["t0"] for k in base.types}}
+    params = {"judge_rate": best["judge_rate"] or base.judge_rate, "window": best["window"],
+              "min_samples": best["min_samples"], "step": best["step"], "t_init": {k: best["t0"] for k in base.types},
+              "filter_enabled": best["filter"]}
     record = {"tuned_on": "dev", "backend": args.backend, "floor": base.floor, "feasible": bool(ok),
               "objective": "min total running cost (candidate + judge) s.t. reference-judged dev quality >= floor",
               "params": params, "best": best, "tuning_label_free_judge_calls": len(judged_keys),
@@ -467,17 +573,19 @@ def print_tradeoff(results: list[dict], floor: float, kind: str) -> None:
           f"(min total cost among configs meeting the floor, else max quality).")
     print(f"{'judge':>5} {'win':>4} {'min':>4} {'step':>5} {'t0':>5} {'cand $':>8} {'judge $':>8} {'total $':>8} "
           f"{'quality':>8} {'judged':>7} {'1st move':>8} {'burst→move':>10}")
-    keyf = lambda r: (r["judge_rate"], r["window"], r["min_samples"])
+    keyf = lambda r: (r["filter"], r["judge_rate"] or 0, r["window"], r["min_samples"])
     for key in sorted({keyf(r) for r in results}):
         grp = [r for r in results if keyf(r) == key]
         ok = [r for r in grp if r["quality"] >= floor]
         b = min(ok, key=lambda r: r["total_cost"]) if ok else max(grp, key=lambda r: r["quality"])
         fm = "-" if b["first_move"] is None else b["first_move"]
         br = "none" if b["burst_reaction"] is None else b["burst_reaction"]
-        print(f"{b['judge_rate']:>5.1f} {b['window']:>4} {b['min_samples']:>4} {b['step']:>5.2f} {b['t0']:>5.2f} "
+        jr = "filt" if b["filter"] else f"{b['judge_rate']:.1f}"
+        print(f"{jr:>5} {b['window']:>4} {b['min_samples']:>4} {b['step']:>5.2f} {b['t0']:>5.2f} "
               f"{b['candidate_cost']:>8.4f} {b['judge_cost']:>8.4f} {b['total_cost']:>8.4f} {b['quality']:>8.1%}"
               f"{'' if ok else '*':1} {b['judged']:>6} {fm!s:>8} {br!s:>10}")
-    print("* = no configuration in this row meets the floor (highest quality shown). '1st move' = request # of the "
+    print("judge 'filt' = uncertainty filter ON (+5% random, inverse-probability weights). "
+          "* = no configuration in this row meets the floor (highest quality shown). '1st move' = request # of the "
           "first T_k change on the dev stream; 'burst→move' = requests after the GSM8K burst starts (dev shift "
           "scenario) until T_reasoning rises.")
 
@@ -521,9 +629,10 @@ def estimate(args) -> None:
 def main() -> None:
     from models import CONFIG
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", default="run", choices=["run", "tune", "decide"])
+    ap.add_argument("cmd", nargs="?", default="run", choices=["run", "tune", "decide", "calibrate-static"])
     ap.add_argument("--set", choices=["dev", "heldout"])
-    ap.add_argument("--scenario", choices=["stream", "shift"], default="stream")
+    ap.add_argument("--scenario", choices=["stream", "shift", "stress"], default="stream")
+    ap.add_argument("--no-gate", action="store_true", help="ignore the per-type agreement gate (DECISIONS.md 18)")
     ap.add_argument("--backend", choices=["mock", "replay"], default="mock")
     ap.add_argument("--allow-calls", action="store_true", help="replay: fetch missing label-free verdicts (PAID judge)")
     ap.add_argument("--static-t", type=float, help="static router threshold (default: dev threshold file, else config 0.45)")
@@ -531,10 +640,15 @@ def main() -> None:
     ap.add_argument("--no-setup", action="store_true", help="do not add one-off dev setup costs")
     ap.add_argument("--seed", type=int, default=CONFIG["dynamic_router"]["seed"])
     ap.add_argument("--estimate", action="store_true")
+    ap.add_argument("--t-max", type=float, help="sensitivity only: override the dynamic clamp t_max (default config 0.70)")
+    ap.add_argument("--tag", default="", help="suffix for the output files (e.g. nogate, tmax095)")
     a = ap.parse_args()
     a.set = a.set or ("dev" if a.cmd == "tune" else "heldout")
     if a.cmd == "tune":
         tune(a)
+        return
+    if a.cmd == "calibrate-static":
+        calibrate_static(a)
         return
     if a.cmd == "decide":
         decider_decisions(a.set, evalsets.load(a.set))
@@ -543,17 +657,33 @@ def main() -> None:
         return estimate(a)
     from models import require_prices
     params = load_params(not a.no_tuned, seed=a.seed)
+    if a.t_max is not None:
+        params = replace(params, t_max=a.t_max)
     require_prices(set(params.cheap_tier.values()) | {params.strong_tier})
     rows = evalsets.load(a.set)
-    stream = order(rows, a.scenario, a.seed)
+    decisions = get_decisions(a.backend, a.set, rows, a.seed)
+    backend = make_backend(a.backend, a.set, a.seed, a.allow_calls)
     st = a.static_t if a.static_t is not None else static_threshold()
+    params, gate = apply_gate(params, st, a.backend == "replay" and not a.no_gate)
+    stress = None
+    if a.scenario == "stress":
+        stream, stress = stress_order(rows, decisions, backend, a.seed, params.uncertain_below,
+                                      next(iter(params.cheap_tier.values())))
+        print(f"stress burst: {json.dumps(stress)}")
+    else:
+        stream = order(rows, a.scenario, a.seed)
     setup = {} if a.no_setup else setup_costs(a.backend)
-    log, summary = run(stream, get_decisions(a.backend, a.set, rows, a.seed),
-                       make_backend(a.backend, a.set, a.seed, a.allow_calls), params, st, setup=setup)
-    stem = f"{a.scenario}.{a.set}.{a.backend}"
+    log, summary = run(stream, decisions, backend, params, st, setup=setup)
+    if stress:
+        for strat in DYNAMIC:
+            summary[strat]["burst"] = burst_report(stream, [r for r in log if r["strategy"] == strat], stress)
+    stem = f"{a.scenario}.{a.set}.{a.backend}" + (f".{a.tag}" if a.tag else "")
     write_csv(log, SIM_DIR / f"{stem}.csv")
-    (SIM_DIR / f"{stem}.summary.json").write_text(json.dumps({"static_T": st, "params": params.__dict__,
-                                                               "summary": summary}, indent=1, default=str))
+    (SIM_DIR / f"{stem}.summary.json").write_text(json.dumps({"static_T": st, "gate": gate, "stress": stress,
+                                                               "params": params.__dict__, "summary": summary},
+                                                              indent=1, default=str))
+    if gate:
+        print(f"agreement gate (dev): {gate}  (False = static rule inside the dynamic strategies)")
     tag = "SIMULATED (mock backend)" if a.backend == "mock" else "replay of cached benchmark answers"
     print(f"{stem}: {len(stream)} requests · {tag} · static T = {st}")
     print(f"{'strategy':<13}{'cand $':>9}{'judge $':>9}{'run $':>9}{'setup $':>9}{'total $':>9}{'$/req am.':>10}"
@@ -565,6 +695,8 @@ def main() -> None:
         if v["final_T"]:
             print(f"{'':<13}judged {v['judged']} explored {v['explored']} first move @{v['first_move_step']} "
                   f"final T {v['final_T']}")
+        if v.get("burst"):
+            print(f"{'':<13}burst: {json.dumps(v['burst'])}")
     print(f"-> {SIM_DIR / (stem + '.csv')}  (plot: uv run --group plot python plot_curves.py {stem})")
 
 

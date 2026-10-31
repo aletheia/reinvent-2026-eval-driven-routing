@@ -74,3 +74,114 @@ because the same questions will come from the bar raisers and from the audience.
    its evaluation cost is the price of that safety. Weaker story, but true.
 
 Option 1 is the current plan. The run decides which story the data supports.
+
+### 8. Real run on Bedrock (branch `feat/dynamic-router`, 2026-10-31 17:25–18:10)
+These numbers are **real**: model answers from Bedrock (hero-main, us-east-1), scored by GPT-5.6 Sol. The
+sequential strategy curves are **replays** of those cached answers in the fixed order of decision 10, so they cost $0
+and are reproducible (`demo/DYNAMIC_ROUTER.md`). Nothing here is on a slide yet; slide numbers are unchanged.
+
+**Spend.** $27.23 in total, against a recomputed estimate of $55.14 and a stop at ~$65. Source: `demo/PRICING.md`
+and `demo/data/spend_ledger.jsonl`, where every call's cost comes from its token usage.
+| step | $ |
+|---|---|
+| smoke (1 Opus 5.5 + 2 Ministral calls) | 0.002 |
+| GPT-5.6 Sol vs CUAD annotations (100 calls) | 0.36 |
+| dev benchmark (720 answers + 720 Sol votes) | 5.61 |
+| held-out benchmark (2,700 + 2,700) | 20.96 |
+| learning judge, dev + held-out (3,420 verdicts) | 0.28 |
+
+About $0.2 of the held-out spend was lost on answers that were never cached: I restarted the run once to add workers.
+
+**Settings checks.**
+- Opus 5.5 accepts calls without `temperature`, with maxTokens 2000. The smoke answer had 55 output tokens and no
+  visible thinking overhead.
+- GPT-5.6 Sol agreed with the CUAD annotations on **100/100** constructed answers (kappa 1.0, 95% CI 96–100%).
+
+**Learning judge (proposed, pending Luca): Ministral 3 14B** (`mistral.ministral-3-14b-instruct`, $0.20 / $0.20 per 1M).
+- It is from the Mistral family: unrelated to the Decider (Qwen), Nova Micro, Opus and Sol.
+- It is on-demand in us-east-1 on hero-main.
+- It cost **$0.000083 per verdict, ~1/32 of Sol's $0.00265** on held-out.
+- Its weights are open (Apache-2.0), so the same model can later run on Luca's Mac through `learning_judge.backend =
+  openai_compat`.
+- It sees question and answer, never the reference (Tech-e-lla condition 1). Runner-up: Gemma 3 12B.
+
+**Agreement per request type.** Agreement is measured against Sol and against label-derived gold.
+- Gold exists only for GSM8K (final number) and CUAD (annotated clause quoted). Banking77 and CLINC labels are intents,
+  not answers.
+- Types are those predicted by the Decider. The gate uses dev.
+
+| type | dev LJ vs Sol | held-out LJ vs Sol | held-out LJ vs gold | held-out Sol vs gold | cheap tier only (held-out, LJ vs Sol) |
+|---|---|---|---|---|---|
+| faq (Banking77) | 81.8% (n 154) | 82.1% (610) | n/a | n/a | 73.8% |
+| extraction (CUAD) | 61.9% (160) | 67.9% (598) | 69.1% | 85.5% | 60.9% |
+| reasoning (GSM8K) | **86.7%** (166) | **88.4%** (628) | 86.1% | 93.5% | 85.4% |
+| out_of_scope (CLINC) | 60.0% (240) | 68.5% (864) | n/a | n/a | 62.5% |
+
+- Gate at 85% (decision 18): **only reasoning passes**. faq, extraction and out_of_scope fall back to the static rule.
+- The small judge is lenient. It passes 91% of out_of_scope answers where Sol passes 68%, and 79% of Nova Micro's
+  CUAD answers where Sol passes 51%.
+- Caveat for the slide: T only learns from cheap-tier verdicts. On dev, reasoning on the cheap tier alone is 81.9%,
+  below the gate (85.4% on held-out). The gate as defined uses both tiers together.
+- The CUAD gold check is strict (normalised 80-character clause prefix), so "vs gold" is a lower bound.
+
+**Benchmark (Sol pass rate per slice).**
+| slice | dev Nova Micro | dev Opus 5.5 | held-out Nova Micro | held-out Opus 5.5 |
+|---|---|---|---|---|
+| Banking77 FAQ | 80% | 88% | 77% | 91% |
+| CUAD extraction | 52% | 82% | 51% | 83% |
+| GSM8K reasoning | 30% | 99% | 20% | 98% |
+| CLINC out-of-scope | 41% | 61% | 52% | 70% |
+
+- Nova Micro's GSM8K answers average 36 tokens. With the support-assistant system prompt it often explains how to
+  compute instead of giving the number.
+- Opus 5.5 is weak on out-of-scope: it tends to help with the request instead of declining.
+
+**Static threshold (dev).** Rule: the cheapest T whose dev quality reaches 90%, else the highest-quality T below 1.
+- No T reaches 90%; always Opus is 83.3% on dev.
+- The rule therefore picks **T = 0.95**, which in practice is "almost always Opus" (99% of traffic).
+
+**Per-strategy results on the full held-out order (1,350 requests).**
+- Learning judge in the cost. Setup = the dev benchmark ($5.61), plus the dev learning-judge pass ($0.06) for dynamic.
+- Dynamic parameters were tuned on dev (judge_rate 0.10, window 10, min_samples 5, step 0.05, T0 0.55).
+
+| strategy | quality | answers $ | judge $ | run $ | + setup $ |
+|---|---|---|---|---|---|
+| always Nova Micro | 53.0% | 0.02 | 0 | 0.02 | 0.02 |
+| always Opus 5.5 | **86.1%** | 13.59 | 0 | 13.59 | 13.59 |
+| static (T 0.95) | 85.6% | 13.16 | 0 | 13.16 | 18.78 |
+| dynamic, gate on | 70.9% | 12.08 | 0.002 | 12.08 | 17.75 |
+| dynamic + filter, gate on | 72.1% | 12.14 | 0.010 | 12.15 | 17.82 |
+| dynamic, gate off (sensitivity) | 58.2% | 3.83 | 0.015 | 3.84 | 9.51 |
+
+- Dev, same order of magnitude: static 83.3% for $3.54; dynamic (gate on) 68.9% for $3.25; always Nova Micro 54.2%.
+- **No configuration reaches the 90% floor on dev or held-out**, not even always Opus. Every tune configuration (192)
+  also misses it.
+- On the FAQ→GSM8K→FAQ shift order, always Opus and static reach 93.0% because that mix favours Opus. Dynamic reaches
+  74.8% (filter 76.7%).
+
+**Why dynamic loses quality: the cap again (section 2).**
+- Sol fails Nova Micro on 80% of GSM8K items, yet reasoning's T can only rise to 0.70.
+- 96 of 300 held-out GSM8K items have Decider confidence ≥ 0.80. They stay on Nova Micro whatever T does.
+- Sensitivity with t_max 0.95 (open question, not a decision): dynamic + filter reaches 79.5% on held-out (T_reasoning
+  → 0.90), and 83.2% on the shift order. It is still below always Opus.
+
+**Judge cost no longer dominates (section 1).**
+- With the small judge, run-time judging costs $0.002–0.06 per strategy on held-out, against answer costs of $3–13.
+- The open question is now quality, not judge cost.
+
+**Stress test (decision 19).**
+- Held-out order: Banking77 half, then **78 GSM8K items the Decider classified as reasoning with confidence ≥ 0.80 and
+  that Sol fails on Nova Micro**, then Banking77 half. The labels and Sol choose these items on the harness side only;
+  the router never sees why they are in the burst.
+- Filter **off** (uniform 10%): 9 burst items judged. T_reasoning rises 0.55 → 0.60 after 68 burst requests.
+- Filter **on** (uncertainty < 0.80 + 5% random, inverse-probability weights): 5 burst items judged. **T does not move.**
+- In both cases 96% of the burst still goes to Nova Micro, and burst quality is 3.8%. Those items sit above any T
+  allowed by the 0.70 cap.
+- Dev has the same outcome, with 13 burst items: neither variant moves.
+- By decision 19's own rule, **the filter should be removed**. The result holds with the gate on, the gate off and
+  t_max 0.95.
+
+**What this means for the story (section 7).**
+- With this data, the honest message is option 3, robustness over saving, or a narrower claim: dynamic routing only
+  for reasoning, where the small judge agrees ≥ 85%.
+- "Cheaper at the same quality" is not supported. Never call the floor "guaranteed" (decision 21).

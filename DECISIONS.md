@@ -30,6 +30,9 @@ Decisions taken in the project room. Newest last. Times are Europe/Rome.
 - Exact DR1 and DR2 times (Monday 2 Nov and Friday 6 Nov), handled by TalksBot; then the email to Veliswa (cc Paxton Hall, Olivier, Sandhya Subramani).
 - Bedrock access is settled (decision 15); the Decider and the small judge run on Luca's Mac.
 - Threshold cap: raise it, or set one per request type (Tech-e-lla's recommendation).
-- Which small model is the learning judge.
+- Which small model is the learning judge. Proposed (pending Luca): Ministral 3 14B on Bedrock, Gemma 3 12B as runner-up; reasons and real agreement in [DISCUSSION.md](DISCUSSION.md) §8.
+- Decision 19's stress test did not move the threshold with the filter on (DISCUSSION.md §8): by that rule the filter should be removed. Needs Luca's confirmation.
+- Agreement gate as run: only reasoning passes 85% vs GPT-5.6 Sol; faq, extraction, out_of_scope stay static. No strategy, including always Opus 5.5, reaches the 90% floor on the new sets (DISCUSSION.md §8).
+- Phase-1 values still marked proposed: Banking77 FAQ prompt wording, CUAD max_tokens.
 - Stage demo recordings were made with Sonnet / Haiku: redo them with Opus 5.5 or keep them.
 - Outline, storyboard and script still name Sonnet as the strong model.

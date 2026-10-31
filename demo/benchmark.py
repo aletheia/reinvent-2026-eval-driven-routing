@@ -142,7 +142,17 @@ def main() -> None:
         return
     todo = [(r, t) for r in rows for t in TIERS if f"{r['id']}:{t}" not in cache]
     print(f"{len(todo)} calls to run ({len(cache)} cached)", flush=True)
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    if todo and set_name != "live50":
+        # budget stop (Luca 2026-10-31: ~$65): refuse to START unless spent + typical estimate fits; per-call checks
+        # in models.ask/judge stop it mid-run if the real cost runs ahead of the estimate
+        from estimate_plan import bench_todo
+        from models import check_budget
+        _, c, j, _, _ = bench_todo(todo)
+        reserve = float(sys.argv[sys.argv.index("--reserve") + 1]) if "--reserve" in sys.argv else c + j
+        check_budget(reserve, f"benchmark {set_name} ({len(todo)} answers)")
+    import os
+    os.environ.setdefault("DEMO_STEP", f"benchmark.{set_name}")
+    with ThreadPoolExecutor(max_workers=int(os.environ.get("DEMO_WORKERS", "6"))) as pool:
         futs = {pool.submit(run_one, r, t): (r, t) for r, t in todo}
         for i, f in enumerate(as_completed(futs), 1):
             r, t = futs[f]
@@ -151,6 +161,12 @@ def main() -> None:
                 res["rubric"] = RUBRIC_VERSION
                 cache[f"{r['id']}:{t}"] = res
                 print(f"[{i}/{len(todo)}] #{r['id']!s:>2} {t:<6} pass={res['pass']}", flush=True)
+            except SystemExit as e:  # budget stop: save what we have, cancel the rest
+                OUT.write_text(json.dumps(cache, indent=1))
+                for g in futs:
+                    g.cancel()
+                print(f"STOP: {e}", flush=True)
+                raise
             except Exception as e:  # keep going; re-run fills the gaps
                 print(f"[{i}/{len(todo)}] #{r['id']!s:>2} {t:<6} ERROR {e}", flush=True)
             if i % 10 == 0:

@@ -168,21 +168,102 @@ def test_poisoned_labels_do_not_change_routing():
     assert sa["dynamic"]["final_T"] == sb["dynamic"]["final_T"]
 
 
-def test_label_free_judge_gets_no_reference(monkeypatch, tmp_path):
+def test_learning_judge_gets_no_reference(monkeypatch, tmp_path):
     calls = []
-
-    def fake_judge(prompt, answer, slice_name, expected=None, rubric_key=None):
-        calls.append((expected, rubric_key))
-        return {"pass": True}
-
-    import models
-    monkeypatch.setattr(models, "judge", fake_judge)
+    import learning_judge
+    monkeypatch.setattr(learning_judge, "judge", lambda req, ans, t: calls.append((req, ans, t)) or
+                        {"pass": True, "raw": '{"correct": true}', "in": 10, "out": 5, "cost_usd": 3e-6})
     b = simulate.ReplayBackend.__new__(simulate.ReplayBackend)
-    b.jf, b.jf_path, b.allow, b.judge_calls, b.judged = {}, tmp_path / "jf.json", True, 0, set()
+    b.jf, b.jf_path, b.allow, b.judge_calls, b.judged = {}, tmp_path / "lj.json", True, 0, set()
     v, c = b.judge_free("p", simulate.Resp("answer", 0.0, 0.0, "x:small"), "extraction")
-    assert calls == [(None, "free_extraction")] and v is True and c > 0
+    assert calls == [("p", "answer", "extraction")] and v is True and c == 3e-6
+    assert b.jf["x:small"]["type"] == "extraction"
+    text = learning_judge.prompt_for("req", "ans", "extraction")
+    assert "Reference" not in text and "req" in text and "ans" in text
+    import models
     assert models.LABEL_FREE_RUBRIC.keys() == set(simulate.TYPES)
     assert all("Reference" not in models.RUBRICS[v] for v in models.LABEL_FREE_RUBRIC.values())
+
+
+def test_learning_judge_config_is_another_family():
+    from models import CONFIG
+    lj = CONFIG["learning_judge"]
+    assert lj["family"] not in ("Qwen", "Amazon", "Anthropic", "OpenAI")
+    assert lj["id"] not in {CONFIG["judge"]["id"], *(m["id"] for m in CONFIG["models"].values())}
+    assert float(lj["in"]) > 0 and float(lj["out"]) > 0 and "Price List" in lj["price_source"]
+
+
+def test_learning_judge_parse():
+    import learning_judge as lj
+    assert lj.parse('{"correct": true}') is True
+    assert lj.parse('blah {"correct": false} trailing') is False
+    assert lj.parse("no json here") is None
+
+
+def test_gold_pass_gsm8k_and_cuad():
+    import learning_judge as lj
+    g = {"source": "gsm8k", "expected": "1900"}
+    assert lj.gold_pass(g, "so the answer is 1,900") is True
+    assert lj.gold_pass(g, "1900 then 12") is False
+    c = {"source": "cuad", "expected": '{"clauses": ["The Licensee shall pay royalties."]}'}
+    assert lj.gold_pass(c, '{"clauses": ["the licensee shall pay royalties"]}') is True
+    assert lj.gold_pass(c, '{"clauses": []}') is False
+    e = {"source": "cuad", "expected": '{"clauses": []}'}
+    assert lj.gold_pass(e, '{"clauses": []}') is True and lj.gold_pass(e, '{"clauses": ["x"]}') is False
+    assert lj.gold_pass({"source": "banking77", "expected": "card_arrival"}, "anything") is None
+
+
+def test_filter_judges_uncertain_and_weights_random_sample():
+    r = DynamicRouter(params(filter_enabled=True, uncertain_below=0.8, random_rate=0.05, judge_rate=1.0),
+                      random.Random(1))
+    unc = [r.decide("faq", 0.6) for _ in range(200)]
+    assert all(d.judge and d.weight == 1.0 for d in unc)
+    conf = [r.decide("faq", 0.95) for _ in range(4000)]
+    judged = [d for d in conf if d.judge]
+    assert 0.03 < len(judged) / len(conf) < 0.07          # ~5% uniform sample, not judge_rate
+    assert all(abs(d.weight - 20.0) < 1e-9 for d in judged)
+
+
+def test_hajek_mean_reweights_window():
+    r = DynamicRouter(params(window=10, min_samples=100))
+    for _ in range(4):
+        r.feedback("faq", "small", True, 1.0)       # uncertain items, judged with pi = 1
+    r.feedback("faq", "small", False, 20.0)         # one random-sample failure stands for 20 confident items
+    assert abs(r.quality("faq") - 4 / 24) < 1e-9
+    with pytest.raises(TypeError):
+        r.feedback("faq", "small", True, 0.0)
+
+
+def test_static_types_gate_bypasses_learning():
+    r = DynamicRouter(params(static_types={"faq": 0.6}, window=5, min_samples=5, cooldown=1))
+    d = r.decide("faq", 0.65)
+    assert d.static and d.tier == "small" and not d.judge and not d.explored
+    assert r.decide("faq", 0.55).tier == "large"
+    for _ in range(20):
+        r.feedback("faq", "small", False)
+    assert r.t["faq"] == 0.45 and not r.moves
+
+
+def test_budget_ledger_refuses(monkeypatch, tmp_path):
+    import models
+    monkeypatch.setenv("DEMO_SPEND_LEDGER", str(tmp_path / "ledger.jsonl"))
+    monkeypatch.setenv("DEMO_BUDGET_USD", "1.0")
+    models.record_spend("m", 0.7, "test", 1, 1)
+    models.check_budget(0.2)
+    with pytest.raises(SystemExit):
+        models.check_budget(0.4)
+    assert abs(models.spent_usd() - 0.7) < 1e-12 and models.spend_by()["test"] == 0.7
+
+
+def test_stress_burst_is_confident_and_wrong_on_cheap():
+    rows = evalsets.load("dev")
+    dec = simulate.get_decisions("mock", "dev", rows, 7)
+    be = simulate.make_backend("mock", "dev", 7)
+    order, info = simulate.stress_order(rows, dec, be, 7, 0.8)
+    burst = [r for r in order if r["source"] == "gsm8k"]
+    assert len(burst) == info["burst"] > 0
+    assert all(dec[r["id"]]["conf"] >= 0.8 and not be.final_pass(r, "small") for r in burst)
+    assert order[0]["source"] == "banking77" and order[-1]["source"] == "banking77"
 
 
 def test_replay_without_allow_calls_refuses_to_call(tmp_path):
@@ -281,7 +362,8 @@ def test_mock_tune_tradeoff_grid(capsys):
     class A:
         set, backend, seed = "dev", "mock", 20261202
     rec = simulate.tune(A())
-    assert {r["judge_rate"] for r in rec["grid"]} == {0.1, 0.2, 0.3}
+    assert {r["judge_rate"] for r in rec["grid"] if not r["filter"]} == {0.1, 0.2, 0.3}
+    assert {r["judge_rate"] for r in rec["grid"] if r["filter"]} == {None}
     assert {r["min_samples"] for r in rec["grid"]} >= {5, 10, 15}
     assert all(r["total_cost"] == pytest.approx(r["candidate_cost"] + r["judge_cost"]) for r in rec["grid"])
     assert not simulate.TUNED.exists() or "mock" not in simulate.TUNED.read_text()  # mock never writes params

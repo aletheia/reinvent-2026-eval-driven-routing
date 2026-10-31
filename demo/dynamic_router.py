@@ -5,11 +5,20 @@ Per request:
   2. Route to cheap_tier[k] if confidence >= T_k, else to strong_tier (Opus 5.5).
   3. With probability explore_rate, send the request to the OTHER tier instead (exploration), so the
      controller keeps seeing the cheap tier on low-confidence traffic and can detect recovery.
-  4. After answering, a judge scores a sample of responses (judge_rate, plus every explored response if
-     judge_explored). The judge is LABEL-FREE: it sees the request, the answer and the predicted type only.
+  4. After answering, the LEARNING JUDGE (learning_judge.py: a second small model from another family, not the
+     Decider) scores a sample of responses. It is LABEL-FREE: it sees the request, the answer and the predicted
+     type only. Sampling (DECISIONS.md 19):
+       filter OFF: uniform judge_rate sample (inclusion probability pi = judge_rate);
+       filter ON : every response with Decider confidence < uncertain_below (pi = 1) plus a uniform random_rate
+                   sample of the confident rest (pi = random_rate), so confident errors are still seen;
+       explored responses are always judged (pi = 1) when judge_explored.
+     Each verdict carries weight 1/pi (inverse inclusion probability).
   5. Cheap-tier verdicts for type k go into a sliding window. Once the window has min_samples and at least
-     cooldown new verdicts since the last move: quality < floor -> T_k += step; quality > floor + margin ->
-     T_k -= step. T_k is clamped to [t_min, t_max].
+     cooldown new verdicts since the last move, the window quality is the weighted (Hajek / Horvitz-Thompson)
+     mean sum(w*v)/sum(w): quality < floor -> T_k += step; quality > floor + margin -> T_k -= step.
+     T_k is clamped to [t_min, t_max].
+  6. Agreement gate (DECISIONS.md 18): a type whose learning judge agrees < 85% with GPT-5.6 Sol on DEV is listed
+     in `static_types` {type: T}: it is routed by the static rule with that fixed T, never explored, never judged.
 
 The controller never receives a dataset item: only (type, confidence) to decide and (type, tier, verdict) as
 feedback. Dataset labels are used by the evaluation harness (simulate.py) for final scoring only.
@@ -42,6 +51,10 @@ class Params:
     feedback_delay: int = 0
     seed: int = 20261202
     latency_fallback: dict = field(default_factory=lambda: {"enabled": False})
+    filter_enabled: bool = False
+    uncertain_below: float = 0.80
+    random_rate: float = 0.05
+    static_types: dict = field(default_factory=dict)   # agreement-gated types -> fixed static T
 
     @classmethod
     def from_config(cls, cfg: dict | None = None, **overrides) -> "Params":
@@ -50,6 +63,9 @@ class Params:
             cfg = CONFIG["dynamic_router"]
         known = cls.__dataclass_fields__
         kw = {k: v for k, v in cfg.items() if k in known}
+        f = cfg.get("filter", {})
+        kw.update({"filter_enabled": f.get("enabled", False), "uncertain_below": f.get("uncertain_below", 0.80),
+                   "random_rate": f.get("random_rate", 0.05)})
         kw.update(overrides)
         return cls(**kw)
 
@@ -69,6 +85,8 @@ class Decision:
     judge: bool        # whether this response will be sent to the label-free judge
     type: str
     confidence: float
+    weight: float = 1.0  # 1 / inclusion probability of the judgement (used only if judge)
+    static: bool = False  # agreement-gated type: static rule, no learning
 
 
 class DynamicRouter:
@@ -92,26 +110,41 @@ class DynamicRouter:
         # an unknown type has no threshold: it goes to the strong tier and is never explored
         cheap, strong = self.p.cheap_tier.get(type_, self.p.strong_tier), self.p.strong_tier
         r_explore, r_judge = self.rng.random(), self.rng.random()
+        if type_ in self.p.static_types:
+            tier = cheap if confidence >= self.p.static_types[type_] else strong
+            return Decision(tier, tier, False, False, type_, confidence, 1.0, True)
         chosen = cheap if (type_ in self.t and confidence >= self.t[type_]) else strong
         explored = cheap != strong and r_explore < self.p.explore_rate
         tier = (strong if chosen == cheap else cheap) if explored else chosen
-        judge = r_judge < self.p.judge_rate or (explored and self.p.judge_explored)
-        return Decision(tier, chosen, explored, judge, type_, confidence)
+        if explored and self.p.judge_explored:
+            judge, pi = True, 1.0
+        elif self.p.filter_enabled and confidence < self.p.uncertain_below:
+            judge, pi = True, 1.0
+        elif self.p.filter_enabled:
+            judge, pi = r_judge < self.p.random_rate, self.p.random_rate
+        else:
+            judge, pi = r_judge < self.p.judge_rate, self.p.judge_rate
+        return Decision(tier, chosen, explored, judge, type_, confidence, 1.0 / pi if pi > 0 else 0.0)
 
-    def feedback(self, type_: str, tier: str, passed: bool) -> None:
-        """A label-free judge verdict on one response. Only cheap-tier verdicts move T_k."""
+    def feedback(self, type_: str, tier: str, passed: bool, weight: float = 1.0) -> None:
+        """A label-free judge verdict on one response, weighted by 1/inclusion probability.
+        Only cheap-tier verdicts move T_k."""
         if not isinstance(passed, bool) or not isinstance(tier, str):
-            raise TypeError("feedback takes (type, tier, judge verdict: bool) only")
+            raise TypeError("feedback takes (type, tier, judge verdict: bool, weight: float) only")
+        if isinstance(weight, bool) or not isinstance(weight, (int, float)) or weight <= 0:
+            raise TypeError("weight must be a positive float (1 / inclusion probability)")
         _features_only(type_, 0.0)
         self.n_feedback += 1
         if type_ not in self.t or tier != self.p.cheap_tier.get(type_) or tier == self.p.strong_tier:
             return
+        if type_ in self.p.static_types:
+            return
         w = self.win[type_]
-        w.append(bool(passed))
+        w.append((bool(passed), float(weight)))
         self.since[type_] += 1
         if len(w) < self.p.min_samples or self.since[type_] < self.p.cooldown:
             return
-        q = sum(w) / len(w)
+        q = self._q(w)
         old = self.t[type_]
         if q < self.p.floor:
             new = self._clamp(old + self.p.step)
@@ -124,6 +157,12 @@ class DynamicRouter:
             self.t[type_] = new
             self.moves.append((self.n_feedback, type_, old, new))
 
+    @staticmethod
+    def _q(w) -> float:
+        """Hajek (normalised Horvitz-Thompson) estimate of the cheap tier's pass rate from weighted verdicts."""
+        tw = sum(x for _, x in w)
+        return sum(x for v, x in w if v) / tw if tw else 0.0
+
     def quality(self, type_: str) -> float | None:
         w = self.win.get(type_)
-        return sum(w) / len(w) if w else None
+        return self._q(w) if w else None

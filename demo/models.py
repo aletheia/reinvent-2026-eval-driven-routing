@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import threading
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -47,6 +48,58 @@ def require_prices(tiers) -> None:
     judge_price()
 
 
+# ------------------------------------------------------------------ spend ledger + budget stop
+# Every paid Bedrock call appends its real cost (from the response's token usage) to data/spend_ledger.jsonl.
+# Before each paid call: if the ledger total + `reserve` would exceed the budget, refuse (SystemExit). The budget is
+# Luca's ~$65 stop for the 2026-10-31 real run (env DEMO_BUDGET_USD overrides; tests point DEMO_SPEND_LEDGER elsewhere).
+_LEDGER_LOCK = threading.Lock()
+DEFAULT_BUDGET_USD = 65.0
+
+
+def ledger_path() -> pathlib.Path:
+    return pathlib.Path(os.environ.get("DEMO_SPEND_LEDGER") or ROOT / "data" / "spend_ledger.jsonl")
+
+
+def budget_usd() -> float:
+    return float(os.environ.get("DEMO_BUDGET_USD") or CONFIG.get("budget_usd", DEFAULT_BUDGET_USD))
+
+
+def spent_usd() -> float:
+    p = ledger_path()
+    if not p.exists():
+        return 0.0
+    return sum(json.loads(l)["usd"] for l in p.read_text().splitlines() if l.strip())
+
+
+def spend_by(key: str = "what") -> dict[str, float]:
+    p = ledger_path()
+    out: dict[str, float] = {}
+    if p.exists():
+        for l in p.read_text().splitlines():
+            if l.strip():
+                e = json.loads(l)
+                out[e.get(key, "?")] = out.get(e.get(key, "?"), 0.0) + e["usd"]
+    return out
+
+
+def check_budget(reserve: float = 0.0, what: str = "") -> None:
+    """Refuse a paid step if ledger + reserve would exceed the budget."""
+    s, b = spent_usd(), budget_usd()
+    if s + reserve > b:
+        raise SystemExit(f"refused (budget): spent ${s:.2f} + next {what or 'step'} ~${reserve:.2f} > budget ${b:.2f}. "
+                         "STOP and report (set DEMO_BUDGET_USD only with Luca's OK).")
+
+
+def record_spend(model_id: str, usd: float, what: str, input_tokens: int, output_tokens: int) -> None:
+    e = {"t": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "model": model_id, "what": what or os.environ.get("DEMO_STEP", "?"),
+         "in": input_tokens, "out": output_tokens, "usd": round(usd, 8)}
+    with _LEDGER_LOCK:
+        p = ledger_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("a") as f:
+            f.write(json.dumps(e) + "\n")
+
+
 @lru_cache(maxsize=1)
 def client():
     session = boto3.Session(profile_name=aws_profile())
@@ -74,6 +127,7 @@ def system_prompt(tier: str, domain: str | None = None) -> str:
 def ask(tier: str, prompt: str, domain: str | None = None) -> Answer:
     m = CONFIG["models"][tier]
     model_price(tier)  # no price -> no paid call
+    check_budget(what=f"call to {m['id']}")
     inf = {"maxTokens": m.get("max_tokens", CONFIG["max_tokens"])}
     if m.get("temperature", 0) is not None:  # null = omit (e.g. Opus 5.5: adaptive thinking always on)
         inf["temperature"] = m.get("temperature", 0)
@@ -87,8 +141,9 @@ def ask(tier: str, prompt: str, domain: str | None = None) -> Answer:
     latency_ms = (time.perf_counter() - t0) * 1000
     u = r["usage"]
     text = "".join(c.get("text", "") for c in r["output"]["message"]["content"])
-    return Answer(tier, m["id"], text, u["inputTokens"], u["outputTokens"], latency_ms,
-                  cost(tier, u["inputTokens"], u["outputTokens"]))
+    c = cost(tier, u["inputTokens"], u["outputTokens"])
+    record_spend(m["id"], c, os.environ.get("DEMO_STEP", "candidate"), u["inputTokens"], u["outputTokens"])
+    return Answer(tier, m["id"], text, u["inputTokens"], u["outputTokens"], latency_ms, c)
 
 
 RUBRIC_VERSION = "v2"
@@ -189,6 +244,7 @@ def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None
     The 50 live-demo requests have no reference answer (expected=None, rubric = slice). Held-out/dev rows carry
     a dataset reference and their own rubric key; both are passed through unchanged."""
     judge_price()  # no price -> no paid call
+    check_budget(what="reference judge call")
     rubric = RUBRICS[rubric_key or slice_name]
     ref = f"Reference (from the dataset's labels; treat it as correct):\n{expected}\n\n" if expected is not None else ""
     instr = (
@@ -206,6 +262,8 @@ def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None
     usage = {"judge_input_tokens": u.get("inputTokens"), "judge_output_tokens": u.get("outputTokens")}
     if usage["judge_input_tokens"] is not None:
         usage["judge_cost_usd"] = judge_cost(usage["judge_input_tokens"], usage["judge_output_tokens"] or 0)
+        record_spend(CONFIG["judge"]["id"], usage["judge_cost_usd"], os.environ.get("DEMO_STEP", "reference_judge"),
+                     usage["judge_input_tokens"], usage["judge_output_tokens"] or 0)
     start, end = raw.find("{"), raw.rfind("}")
     try:
         out = json.loads(raw[start:end + 1])

@@ -13,3 +13,6 @@ wheels/
 data/.cache/
 # simulate.py outputs from the mock backend are simulations, never results
 data/sim/*.mock.*
+
+# simulate.py replay CSV logs are large and reproducible for $0 from the cached answers
+data/sim/*.csv

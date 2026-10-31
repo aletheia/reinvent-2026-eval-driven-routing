@@ -111,11 +111,44 @@
       "_note": "One-off DEV costs, shown by simulate.py as a fixed offset AND amortised over the run. static: dev benchmark on eval_tiers (candidate + reference judge) used to validate the policy and calibrate T (T calibration itself = local Decider, $0). dynamic: the same dev benchmark + label-free judge calls made while tuning. always_*: none.",
       "include": true
     },
-    "_tiers_note": "Luca's decision 2026-10-31: cheap tier = Nova Micro for every type, strong tier = Claude Opus 5.5. 'always_small' (always Nova Micro) and 'always_large' (always Opus 5.5) baselines in simulate.py; static router: Nova Micro if confidence >= T else Opus 5.5."
+    "_tiers_note": "Luca's decision 2026-10-31: cheap tier = Nova Micro for every type, strong tier = Claude Opus 5.5. 'always_small' (always Nova Micro) and 'always_large' (always Opus 5.5) baselines in simulate.py; static router: Nova Micro if confidence >= T else Opus 5.5.",
+    "filter": {
+      "_note": "DECISIONS.md 19: optional Decider-uncertainty filter. ON: every cheap-tier answer with Decider confidence < uncertain_below is judged (inclusion prob 1) plus a uniform random_rate sample of the rest (inclusion prob random_rate); controller quality = inverse-inclusion-probability (Hajek / Horvitz-Thompson) weighted mean. OFF: uniform judge_rate sample, all weights equal. Explored answers are always judged (prob 1).",
+      "enabled": false,
+      "uncertain_below": 0.8,
+      "random_rate": 0.05
+    },
+    "agreement_gate": {
+      "_note": "DECISIONS.md 18: per request type, agreement of the learning judge with GPT-5.6 Sol on DEV must be >= min_agreement, else that type is not routed dynamically (falls back to the static rule, no learning, no judging). Computed by learning_judge.py agreement --set dev -> data/agreement.dev.json.",
+      "min_agreement": 0.85,
+      "min_n": 20
+    }
   },
   "_models_note": "Luca's decision 2026-10-31: the held-out / dev / dynamic-router pipeline uses Nova Micro (cheap tier for ALL request types) and Claude Opus 5.5 (strong tier; replaces Sonnet 4.5). No Haiku. 'medium' is kept only for the legacy live50 stage demo policy and its recorded runs (see policy._luca_note); eval_tiers lists the tiers the held-out/dev benchmark runs.",
   "eval_tiers": [
     "small",
     "large"
-  ]
+  ],
+  "budget_usd": 65.0,
+  "_budget_note": "Luca 2026-10-31 17:20: real run approved; STOP if cumulative spend would exceed ~$65. models.check_budget() enforces it from data/spend_ledger.jsonl (actual cost of every paid call).",
+  "learning_judge": {
+    "_status": "PROPOSED, pending Luca (DECISIONS.md open item 'which small model is the learning judge').",
+    "_role": "The dynamic router's learning signal (DECISIONS.md 18): sees the request AND the answer, outputs correct/incorrect. No dataset label, no reference answer. Separate from the routing Decider (Qwen 3.5 based) and from both candidates (Amazon Nova, Anthropic Opus) and from the final-vote judge (OpenAI GPT-5.6 Sol).",
+    "backend": "bedrock",
+    "id": "mistral.ministral-3-14b-instruct",
+    "label": "Ministral 3 14B (Mistral AI)",
+    "family": "Mistral",
+    "in": 0.2,
+    "out": 0.2,
+    "price_source": "AWS Price List API (service AmazonBedrock, us-east-1), usage types USE1-Ministral-3-14b-Instruct-input-tokens / -output-tokens: $0.0002 per 1K tokens each, on-demand Standard; same rows as https://aws.amazon.com/bedrock/pricing/ -> Mistral AI. Retrieved 2026-10-31.",
+    "price_retrieved": "2026-10-31",
+    "max_tokens": 120,
+    "est_output_tokens": 30,
+    "_why": "Different family from Decider (Qwen), Nova Micro, Opus 5.5 and GPT-5.6 Sol; small (14B) and cheap ($0.20/$0.20 per 1M, ~1/50 of Sol per verdict); on-demand in us-east-1 on hero-main; open weights (Apache-2.0), so the same model can later run locally on the Mac through the openai_compat backend. Runner-up: google.gemma-3-12b-it (Google, $0.09/$0.29).",
+    "openai_compat": {
+      "_note": "Local plug-in for later (e.g. Ollama / LM Studio / mlx server on the Mac): set backend=openai_compat. Cost counted as 0 unless in/out are set.",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "model": "ministral-3:14b"
+    }
+  }
 }

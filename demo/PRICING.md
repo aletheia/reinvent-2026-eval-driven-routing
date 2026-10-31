@@ -8,7 +8,8 @@ Model choice (Opus 5.5 strong, Nova Micro cheap for every type) is **Luca's deci
 |---|---|---|---|---|---|---|
 | cheap tier (all types) | `models.small` | `us.amazon.nova-micro-v1:0` | 0.035 | 0.14 | US (cross-Region `us.` profile) | [Bedrock pricing](https://aws.amazon.com/bedrock/pricing/) → Amazon Nova |
 | strong tier | `models.large` | `us.anthropic.claude-opus-5-5` | 4.40 | 22.00 | Geo / In-region (`us.` profile) | [Bedrock pricing](https://aws.amazon.com/bedrock/pricing/) → Anthropic; [model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-5-5.html) defers to the pricing page |
-| judge (reference + label-free) | `judge` | `global.openai.gpt-5.6-sol` | 4.00 | 20.00 | **Global** cross-Region inference | [model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-56-sol.html) (linked from the pricing page) |
+| final-vote judge (reference-based) | `judge` | `global.openai.gpt-5.6-sol` | 4.00 | 20.00 | **Global** cross-Region inference | [model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-56-sol.html) (linked from the pricing page) |
+| learning judge (router signal, label-free) — **proposed, pending Luca** | `learning_judge` | `mistral.ministral-3-14b-instruct` | 0.20 | 0.20 | on-demand Standard, in-region | AWS Price List API, service `AmazonBedrock`, us-east-1, usage types `USE1-Ministral-3-14b-Instruct-input-tokens` / `-output-tokens` ($0.0002 per 1K each); same rows as the [pricing page](https://aws.amazon.com/bedrock/pricing/) → Mistral AI |
 
 Notes
 - How the numbers were read: the pricing page renders prices client-side from AWS's public price files
@@ -37,3 +38,41 @@ Notes
   `est_output_tokens_extra = 300` per answer. `temperature: null` (omitted) and `max_tokens: 2000` are an **engineering
   proposal, not verified and not a Luca decision**. Check them with one call in preflight before the run.
 - Worst cases (every answer at its `max_tokens` cap) are printed by `benchmark.py --estimate`.
+
+## Real-run estimate (new design, 2026-10-31 17:30 Rome; `uv run python estimate_plan.py`, no calls)
+Design (DECISIONS.md 18–20): the learning judge (Ministral 3 14B) is the router's signal; GPT-5.6 Sol gives the final
+vote on every benchmark answer, and the per-type agreement check reuses those verdicts (no extra Sol calls). The
+learning judge scores every dev and held-out answer once, which costs cents. That cache feeds the agreement gate,
+tuning, the 5% random sample, filter on/off and the stress test. All sequential runs replay the caches: 0 new calls.
+
+| step | calls | typical $ | worst $ |
+|---|---|---|---|
+| 0 smoke: 1 Opus 5.5 call + 1 learning-judge call | 2 | 0.01 | 0.05 |
+| 1 GPT-5.6 Sol vs CUAD annotations (`judge_agreement.py`, 50 items × 2) | 100 | 1.29 | 2.89 |
+| 2 dev benchmark: 720 answers (Nova Micro + Opus 5.5) + 720 Sol final votes | 1,440 | 11.25 | 35.20 |
+| 3 learning judge on all 720 dev answers | 720 | 0.07 | 0.24 |
+| 4 held-out benchmark: 2,700 answers + 2,700 Sol final votes | 5,400 | 42.26 | 132.07 |
+| 5 learning judge on all 2,700 held-out answers | 2,700 | 0.26 | 0.89 |
+| 6 sequential runs (stream / shift / stress × dev / held-out, filter on/off, tuning, static T) | 0 | 0.00 | 0.00 |
+| **total** | 10,362 | **55.14** | 171.33 |
+
+Typical total $55.14 is within Luca's ~$65 stop, so the run proceeds. The worst case assumes every output hits its cap.
+Two guards stop the run before it can cross the budget:
+- `models.check_budget()` refuses any paid call once `data/spend_ledger.jsonl` (the real cost of every call, from
+  token usage) plus the next step would exceed $65.
+- After the dev benchmark, the held-out estimate is recomputed from the measured dev token counts and is
+  started only if spent + projected ≤ $65.
+
+### Actual spend (2026-10-31, `data/spend_ledger.jsonl`)
+| step | estimate $ | actual $ |
+|---|---|---|
+| smoke | 0.01 | 0.002 |
+| Sol vs CUAD | 1.29 | 0.36 |
+| dev benchmark | 11.25 | 5.61 |
+| learning judge dev | 0.07 | 0.06 |
+| held-out benchmark | 42.26 | 20.96 (re-estimated from dev tokens before the start: 22.14) |
+| learning judge held-out | 0.26 | 0.22 |
+| replays | 0 | 0 |
+| **total** | **55.14** | **27.23** |
+
+Measured per verdict on held-out: GPT-5.6 Sol $0.00265, Ministral 3 14B $0.000083 (~1/32).
