@@ -1,10 +1,15 @@
 """Pre-talk benchmark: run every request on all 3 tiers, judge every answer, cache it.
 
-This is Step 4 of the talk ("benchmark candidates") on the demo's 50 requests.
-Output: data/benchmark.json  (per request x tier: answer, tokens, latency, cost, judge verdict)
+This is Step 4 of the talk ("benchmark candidates").
+Output: data/benchmark.json for the 50 live-demo requests, data/benchmark.<set>.json for the others
+         (per request x tier: answer, tokens, latency, cost, judge verdict)
          + a per-slice pass-rate table with 95% one-sided Wilson lower bounds.
 
-Run:  uv run python benchmark.py            (skips entries already cached; safe to re-run)
+Run:  uv run python benchmark.py                    (live50: the 50 stage requests; skips cached entries)
+      uv run python benchmark.py --set dev          (dev/calibration set, TRAIN splits: tune here)
+      uv run python benchmark.py --set heldout      (held-out, TEST splits: run ONCE, with prompts/rubric/T frozen)
+      uv run python benchmark.py --set heldout --estimate   (print call counts and a cost estimate, no calls)
+Sets are defined in evalsets.py.
 """
 from __future__ import annotations
 
@@ -13,11 +18,11 @@ import math
 import pathlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+import evalsets
 from models import CONFIG, ask, judge
 
 ROOT = pathlib.Path(__file__).parent
-DATA = ROOT / "data" / "final_test_50.jsonl"
-OUT = ROOT / "data" / "benchmark.json"
+OUT = evalsets.BENCHMARK_OUT["live50"]  # re-pointed in main() from --set
 TIERS = list(CONFIG["models"])
 
 
@@ -32,8 +37,8 @@ def wilson_lower(passes: int, n: int, z: float = 1.645) -> float:
 
 
 def run_one(row: dict, tier: str) -> dict:
-    a = ask(tier, row["prompt"])
-    v = judge(row["prompt"], a.text, row["slice"])
+    a = ask(tier, row["prompt"], row.get("domain"))
+    v = judge(row["prompt"], a.text, row["slice"], row.get("expected"), row.get("rubric"))
     return {"id": row["id"], "tier": tier, "slice": row["slice"], "text": a.text,
             "input_tokens": a.input_tokens, "output_tokens": a.output_tokens,
             "latency_ms": round(a.latency_ms, 1), "cost_usd": a.cost_usd,
@@ -46,7 +51,8 @@ def rejudge(cache: dict, rows: dict) -> None:
     keys = [k for k, v in cache.items() if v.get("rubric") != RUBRIC_VERSION]
     print(f"re-judging {len(keys)} answers with rubric {RUBRIC_VERSION}")
     with ThreadPoolExecutor(max_workers=6) as pool:
-        futs = {pool.submit(judge, rows[cache[k]["id"]]["prompt"], cache[k]["text"], cache[k]["slice"]): k for k in keys}
+        futs = {pool.submit(judge, rows[cache[k]["id"]]["prompt"], cache[k]["text"], cache[k]["slice"],
+                            rows[cache[k]["id"]].get("expected"), rows[cache[k]["id"]].get("rubric")): k for k in keys}
         for i, f in enumerate(as_completed(futs), 1):
             k = futs[f]
             try:
@@ -62,20 +68,41 @@ def rejudge(cache: dict, rows: dict) -> None:
 
 def report(cache: dict) -> None:
     print("\nslice        tier    pass/n   rate   LCB95(one-sided)")
-    for s in ["faq", "extraction", "reasoning", "ambiguous"]:
+    for s in evalsets.ALL_SLICES:
         for t in TIERS:
             items = [v for v in cache.values() if v["slice"] == s and v["tier"] == t]
             k = sum(v["pass"] for v in items)
             n = len(items)
             if n:
                 print(f"{s:<12} {t:<7} {k:>2}/{n:<4} {k/n:6.0%}   {wilson_lower(k, n):.0%}")
+    print("(Wilson bounds treat items as independent; for clustered CIs run: uv run python bootstrap.py --set <set> --tier <tier>)")
+
+
+def estimate(rows: list[dict], cache: dict) -> None:
+    """Call counts + a rough cost estimate (chars/4 tokens in; output tokens from the live50 benchmark per slice)."""
+    todo = [(r, t) for r in rows for t in TIERS if f"{r['id']}:{t}" not in cache]
+    sys_tok = 90
+    out_tok = {"faq": 70, "out_of_scope": 70, "extraction": 120, "reasoning": 300, "ambiguous": 60}
+    tot = 0.0
+    for r, t in todo:
+        m = CONFIG["models"][t]
+        tot += ((len(r["prompt"]) / 4 + sys_tok) * m["in"] + out_tok.get(r["slice"], 150) * m["out"]) / 1e6
+    print(f"{len(todo)} candidate calls (Bedrock) + {len(todo)} judge calls ({CONFIG['judge']['id']}); "
+          f"candidate cost ~${tot:.2f} at config.json prices (judge cost not included: no price in config.json)")
 
 
 def main() -> None:
     import sys
+    global OUT
     from models import RUBRIC_VERSION
-    rows = [json.loads(l) for l in DATA.read_text().splitlines() if l.strip()]
+    set_name = sys.argv[sys.argv.index("--set") + 1] if "--set" in sys.argv else "live50"
+    rows = evalsets.load(set_name)
+    OUT = evalsets.BENCHMARK_OUT[set_name]
+    print(f"set = {set_name} ({len(rows)} requests) -> {OUT.name}")
     cache = json.loads(OUT.read_text()) if OUT.exists() else {}
+    if "--estimate" in sys.argv:
+        estimate(rows, cache)
+        return
     if "--rejudge" in sys.argv:
         rejudge(cache, {r["id"]: r for r in rows})
         report(cache)
@@ -93,9 +120,9 @@ def main() -> None:
                 res = f.result()
                 res["rubric"] = RUBRIC_VERSION
                 cache[f"{r['id']}:{t}"] = res
-                print(f"[{i}/{len(todo)}] #{r['id']:>2} {t:<6} pass={res['pass']}", flush=True)
+                print(f"[{i}/{len(todo)}] #{r['id']!s:>2} {t:<6} pass={res['pass']}", flush=True)
             except Exception as e:  # keep going; re-run fills the gaps
-                print(f"[{i}/{len(todo)}] #{r['id']:>2} {t:<6} ERROR {e}", flush=True)
+                print(f"[{i}/{len(todo)}] #{r['id']!s:>2} {t:<6} ERROR {e}", flush=True)
             if i % 10 == 0:
                 OUT.write_text(json.dumps(cache, indent=1))
     OUT.write_text(json.dumps(cache, indent=1))

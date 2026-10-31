@@ -8,3 +8,6 @@ wheels/
 
 # Virtual environments
 .venv
+
+# held-out builder download cache (re-created by data/build_heldout.py)
+data/.cache/

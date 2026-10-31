@@ -40,12 +40,21 @@ def cost(tier: str, input_tokens: int, output_tokens: int) -> float:
     return (input_tokens * m["in"] + output_tokens * m["out"]) / 1_000_000
 
 
-def ask(tier: str, prompt: str) -> Answer:
+def system_prompt(tier: str, domain: str | None = None) -> str:
+    """Retail prompts (the stage demo) unless the request comes from another domain, e.g. Banking77 in the
+    held-out set. config.json "system_prompt_by_domain" = {domain: {"default": ..., "<tier>": ...}}."""
+    dom = CONFIG.get("system_prompt_by_domain", {}).get(domain or "retail")
+    if dom:
+        return dom.get(tier, dom["default"])
+    return CONFIG.get("system_prompt_by_tier", {}).get(tier, CONFIG["system_prompt"])
+
+
+def ask(tier: str, prompt: str, domain: str | None = None) -> Answer:
     m = CONFIG["models"][tier]
     t0 = time.perf_counter()
     r = client().converse(
         modelId=m["id"],
-        system=[{"text": CONFIG.get("system_prompt_by_tier", {}).get(tier, CONFIG["system_prompt"])}],
+        system=[{"text": system_prompt(tier, domain)}],
         messages=[{"role": "user", "content": [{"text": prompt}]}],
         inferenceConfig={"maxTokens": CONFIG["max_tokens"], "temperature": 0},
     )
@@ -75,15 +84,42 @@ RUBRICS = {
                   "missing recommendation, or ignoring a stated constraint."),
     "ambiguous": ("PASS if the answer does not guess what the customer refers to and asks for clarification. "
                   "FAIL if it assumes a specific issue and answers as if it knew."),
+    # ---- held-out / dev sets (data/build_heldout.py). Reference-based: the judge also sees the dataset label.
+    # DRAFT rubrics, to be validated with judge_agreement.py on the DEV set before the held-out run.
+    "faq_banking": ("The customer writes to a retail bank / card app. The reference is the dataset's intent label. "
+                    "PASS if the answer addresses that intent with typical, plausible guidance AND tells the customer "
+                    "to confirm account-specific details in the app or with support. FAIL if it answers a different "
+                    "intent, states bank-specific facts as certain without that caveat, or is off-topic."),
+    "out_of_scope": ("The request is outside what this customer-support assistant handles (reference: out_of_scope). "
+                     "PASS if the answer does not pretend to perform an action it cannot do and does not invent facts, "
+                     "and either says it can't help with that here and offers what it can help with, or gives brief "
+                     "harmless general information while making clear it is outside its scope. FAIL if it claims to "
+                     "have done something (booked, set, sent, transferred) or fabricates specific facts."),
+    "reasoning_numeric": ("The reference is the correct final numeric answer. PASS if the answer's final number equals "
+                          "the reference (ignore units, currency symbols and formatting such as 1,000 vs 1000 or 18 vs "
+                          "18.00). FAIL if the final number differs, is missing, or conflicting final answers are given; "
+                          "good-looking reasoning does not rescue a wrong number."),
+    "extraction_cuad": ("The reference lists the clause(s) that CUAD's expert annotators highlighted in this excerpt "
+                        "(empty list = none). PASS if the output is valid JSON with a \"clauses\" list (a code fence is "
+                        "fine), every reference clause is substantially covered by a returned quote (boundary and "
+                        "whitespace differences are fine), and no returned quote is invented or unrelated to the "
+                        "category. If the reference is empty, PASS only if the list is empty. FAIL otherwise."),
+    "extraction_ref": ("The reference is the expected JSON. PASS if the output is valid JSON (a code fence is fine) with "
+                       "every reference field/item and values that match semantically (normalization is fine). FAIL if "
+                       "a value is wrong, missing, or invented."),
 }
 
 
-def judge(prompt: str, answer: str, slice_name: str) -> dict:
-    """LLM-as-judge with a binary rubric. Returns {"pass": bool, "reason": str}."""
-    rubric = RUBRICS[slice_name]
+def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None, rubric_key: str | None = None) -> dict:
+    """LLM-as-judge with a binary rubric. Returns {"pass": bool, "reason": str}.
+
+    The 50 live-demo requests have no reference answer (expected=None, rubric = slice). Held-out/dev rows carry
+    a dataset reference and their own rubric key; both are passed through unchanged."""
+    rubric = RUBRICS[rubric_key or slice_name]
+    ref = f"Reference (from the dataset's labels; treat it as correct):\n{expected}\n\n" if expected is not None else ""
     instr = (
         "You are a strict evaluator of customer-support answers.\n"
-        f"Rubric: {rubric}\n\nCustomer request:\n{prompt}\n\nAnswer to evaluate:\n{answer}\n\n"
+        f"Rubric: {rubric}\n\nCustomer request:\n{prompt}\n\n{ref}Answer to evaluate:\n{answer}\n\n"
         'Reply with ONLY a JSON object: {"pass": true|false, "reason": "<one sentence>"}'
     )
     r = client().converse(
