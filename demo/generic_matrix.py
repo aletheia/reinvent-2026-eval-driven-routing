@@ -350,10 +350,141 @@ def apply_latency(key: str, lv: str, d: dict) -> tuple[dict, set]:
     return {r: e["latency_ms"] for r, e in d.items()}, warmup_ids(d)
 
 
+# ------------------------------------------------------------------ symmetric DeepSeek check (PAID, capped; Luca 2026-11-01 00:51)
+SYM_DIR = DIR / "cross_sym"
+
+
+def sym_path(m: dict, lv: str):
+    return SYM_DIR / f"{m['key']}.{lv}.dev.json"
+
+
+def sym_cells() -> list:
+    """Non-OpenAI cells: their dev answers had only a Sol verdict."""
+    return [(m, lv) for m, lv in cells() if m["family"] != OPENAI]
+
+
+def sym_calibration() -> float:
+    """Measured DeepSeek cost / (Sol judge input tokens x DeepSeek input price + est output) on the OpenAI cells."""
+    xc = CONFIG["cross_family_check"]
+    num = den = 0.0
+    for m, lv in cells():
+        if m["family"] != OPENAI:
+            continue
+        for e in (load_cell(m, lv) or {}).values():
+            if e.get("cross_cost_usd") is not None and e.get("judge_in"):
+                num += e["cross_cost_usd"]
+                den += (e["judge_in"] * xc["in"] + xc.get("est_output_tokens", 66) * xc["out"]) / 1e6
+    return num / den if den else 1.0
+
+
+def sym_estimate() -> dict:
+    """$0. Per cell: sum over answers still lacking a DeepSeek verdict of (Sol judge input tokens x DeepSeek price +
+    est output), x the calibration ratio measured on the OpenAI cells. Worst case = 1200 output tokens per call."""
+    xc = CONFIG["cross_family_check"]
+    k = sym_calibration()
+    rows, typ, worst = {}, 0.0, 0.0
+    for m, lv in sym_cells():
+        d = load_cell(m, lv) or {}
+        have = json.loads(sym_path(m, lv).read_text()) if sym_path(m, lv).exists() else {}
+        todo = [e for r, e in d.items() if r not in have]
+        t = sum((e["judge_in"] * xc["in"] + xc.get("est_output_tokens", 66) * xc["out"]) / 1e6 for e in todo) * k
+        w = sum((e["judge_in"] * xc["in"] + xc["max_tokens"] * xc["out"]) / 1e6 for e in todo)
+        rows[cell_name(m, lv)] = {"todo": len(todo), "typical": t, "worst": w}
+        typ += t
+        worst += w
+    return {"calibration": k, "rows": rows, "typical": typ, "worst": worst}
+
+
+def sym_pass(confirm: bool, workers: int, cap_usd: float) -> None:
+    if not confirm:
+        raise SystemExit("refused: PAID DeepSeek pass; needs --confirm-paid")
+    est = sym_estimate()
+    print(f"symmetric DeepSeek pass: {sum(r['todo'] for r in est['rows'].values())} answers, expected "
+          f"${est['typical']:.2f} (calibration x{est['calibration']:.2f}; worst ${est['worst']:.2f}); cap ${cap_usd:.2f}",
+          flush=True)
+    if est["typical"] * 1.3 > cap_usd:
+        raise SystemExit("refused: expected x 1.3 exceeds the step cap")
+    if models.spent_usd() + est["typical"] * 1.3 + HARD_MARGIN > models.budget_usd():
+        raise SystemExit("refused: would not fit the ledger cap")
+    xc = CONFIG["cross_family_check"]
+    rows = {r["id"]: r for r in dev_rows()}
+    SYM_DIR.mkdir(exist_ok=True)
+    start = models.spent_usd()
+    for m, lv in sym_cells():
+        p = sym_path(m, lv)
+        have = json.loads(p.read_text()) if p.exists() else {}
+        d = load_cell(m, lv) or {}
+        todo = [r for r in d if r not in have]
+        os.environ["DEMO_STEP"] = f"generic.crosssym.{m['key']}.{lv}.dev"
+
+        def one(rid):
+            r = rows[rid]
+            x = models.judge(r["prompt"], d[rid]["text"], r["slice"], r.get("expected"), r.get("rubric"), model=xc)
+            return rid, {"cross_pass": x["pass"], "cross_cost_usd": x.get("judge_cost_usd"), "cross_reason": x.get("reason")}
+
+        errors = 0
+        try:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                futs = [pool.submit(one, r) for r in todo]
+                for f in as_completed(futs):
+                    if models.spent_usd() - start > cap_usd:
+                        for g in futs:
+                            g.cancel()
+                        raise SystemExit(f"stopped: symmetric pass spent more than ${cap_usd:.2f}")
+                    try:
+                        k, v = f.result()
+                        have[k] = v
+                    except SystemExit:
+                        raise
+                    except Exception as ex:   # noqa: BLE001
+                        errors += 1
+                        print(f"  {cell_name(m, lv)} error: {type(ex).__name__}: {str(ex)[:200]}", flush=True)
+                        if errors > 25:
+                            raise SystemExit("stopped: too many errors")
+        finally:
+            p.write_text(json.dumps(have, indent=1))
+        print(f"  {cell_name(m, lv)} {len(have)}/{len(d)} DeepSeek pass {sum(v['cross_pass'] for v in have.values()) / max(1, len(have)):.1%} "
+              f"pass spend ${models.spent_usd() - start:.2f} ledger ${models.spent_usd():.2f}", flush=True)
+
+
+def sym_merge(m: dict, lv: str, d: dict) -> dict:
+    p = sym_path(m, lv)
+    if not p.exists():
+        return d
+    x = json.loads(p.read_text())
+    return {r: ({**e, **x[r]} if r in x else e) for r, e in d.items()}
+
+
+# ------------------------------------------------------------------ Opus 5.5 as second judge: ESTIMATE only ($0)
+def opus_judge_estimate(thinking=(0, 150, 300), per_cell: int | None = None) -> dict:
+    """Re-judging the cached dev answers with Opus 5.5 (us. profile, config models.large price). Input tokens = the
+    Sol judge's recorded input tokens (tokenizer difference not measured); output = Sol's recorded verdict output
+    tokens + an ASSUMED thinking overhead; worst = input x 1.3 and 1,200 output tokens per verdict."""
+    op = CONFIG["models"]["large"]
+    j = CONFIG["judge"]
+    ins, outs = [], []
+    for m, lv in cells():
+        es = list((load_cell(m, lv) or {}).values())
+        for e in es:
+            ins.append(e["judge_in"])
+            outs.append(max(0.0, (e["judge_cost_usd"] - e["judge_in"] * j["in"] / 1e6) / (j["out"] / 1e6)))
+    n = len(ins)
+    f = (per_cell * len(cells()) / n) if per_cell else 1.0
+    I, O = sum(ins), sum(outs)
+    res = {"_label": "ESTIMATE ($0), not run", "answers": n, "scale": f, "price": [op["in"], op["out"]],
+           "sol_judge_in_mean": I / n, "sol_judge_out_mean": O / n,
+           "typical_by_thinking": {t: f * (I * op["in"] + (O + t * n) * op["out"]) / 1e6 for t in thinking},
+           "worst": f * (I * 1.3 * op["in"] + 1200 * n * op["out"]) / 1e6}
+    return res
+
+
 # ------------------------------------------------------------------ analysis ($0)
 def load_cell(m: dict, lv: str) -> dict | None:
     p = out_path(m, lv)
-    return json.loads(p.read_text()) if p.exists() else None
+    d = json.loads(p.read_text()) if p.exists() else None
+    if d is not None and VERDICT == "symmetric" and m["family"] != OPENAI:
+        d = sym_merge(m, lv, d)   # symmetric SENSITIVITY view only; the frozen (final) view never sees these
+    return d
 
 
 def pct(xs, q):
@@ -380,13 +511,15 @@ def lat_stats(xs: list) -> dict:
     return {"p50_ms": pct(xs, .5), "p95_ms": pct(xs, .95), "n_latency": len(xs)}
 
 
-VERDICT = "final"   # "sol" = sensitivity view only (Sol verdict for every answer, no DeepSeek AND-rule); never frozen
+VERDICT = "final"   # "symmetric" = every answer Sol AND DeepSeek (sensitivity, Luca 2026-11-01); "sol" = sensitivity view only (Sol verdict for every answer, no DeepSeek AND-rule); never frozen
 
 
 def final_verdict(e: dict, family: str) -> bool:
     """Lower-value rule for Sol's own family: an OpenAI-family answer passes only if Sol AND DeepSeek pass it."""
     if VERDICT == "sol":
         return bool(e["pass"])
+    if VERDICT == "symmetric":   # every answer must pass Sol AND DeepSeek; missing DeepSeek verdict -> error
+        return bool(e["pass"]) and bool(e["cross_pass"])
     if family == OPENAI and "cross_pass" in e:
         return bool(e["pass"]) and bool(e["cross_pass"])
     return bool(e["pass"])
@@ -576,7 +709,7 @@ def report_md(res: dict) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["smoke", "estimate", "run", "report", "latency"])
+    ap.add_argument("cmd", choices=["smoke", "estimate", "run", "report", "latency", "sym-estimate", "sym", "opus-judge-estimate"])
     ap.add_argument("--cap-usd", type=float, default=10.0)
     ap.add_argument("--cells", default="all")
     ap.add_argument("--set", default="dev")
@@ -593,6 +726,14 @@ def main() -> None:
         estimate()
     elif a.cmd == "run":
         run(a.cells, a.confirm_paid, a.workers, a.set)
+    elif a.cmd == "opus-judge-estimate":
+        r = {"all": opus_judge_estimate(), "80_per_cell": opus_judge_estimate(per_cell=80)}
+        (DIR / "opus_judge.estimate.json").write_text(json.dumps(r, indent=1) + "\n")
+        print(json.dumps(r, indent=1))
+    elif a.cmd == "sym-estimate":
+        print(json.dumps(sym_estimate(), indent=1))
+    elif a.cmd == "sym":
+        sym_pass(a.confirm_paid, a.workers, a.cap_usd)
     elif a.cmd == "latency":
         latency_pass(a.confirm_paid, a.workers, a.cap_usd, a.cells)
     else:

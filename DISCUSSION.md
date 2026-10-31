@@ -572,3 +572,39 @@ Dynamic routing and cascade add learning-judge cost and no quality. Example: the
 Old tuned files keep a `filter_enabled` key, which is ignored. Every strategy used to override it, so the recorded dynamic numbers are unchanged (the tests reproduce them).
 
 **Held-out (prepared, not run).** `frontier.heldout_curve()` measures every frozen point once, with a paired-bootstrap 95% CI per point. It is a pure function and is unit-tested on synthetic data. `frontier.py heldout` refuses without Luca's explicit authorisation and opens no held-out file. Answer collection for the 15 cells the curve needs (`cells_needed_on_heldout`) is still to be wired. It is paid and needs Luca's OK.
+
+### 14. Judge cross-checks and the held-out cost estimate (2026-11-01 00:51–01:10 Rome)
+
+**Talk config.** Luca (00:51) chose per-type@0.92 for the talk, recorded in DECISIONS.md Open items.
+
+**Symmetric DeepSeek check: stopped.** Luca approved it at 00:51 with a $5 step cap, then changed the plan at 00:53: "Usiamo Sol e Opus per giudicare e poi confrontiamo quando sono concordi e quando discordi".
+- The run (`generic_matrix.py sym`, estimate $1.38, calibrated on the OpenAI cells' real DeepSeek cost) was killed after 48 calls ($0.009).
+- The process was killed before its file write, so those verdicts were not saved; the ledger keeps the calls as audit trail.
+- The code stays for reference: `sym`, `VERDICT = "symmetric"` and `frontier.py dev --verdict symmetric` are sensitivity-only and never frozen.
+
+**Opus 5.5 as second judge: estimate only, not run** (`generic_matrix.py opus-judge-estimate`, $0). Re-judge the 9,360 dev answers (26 cells × 360) with Opus alongside the cached Sol verdicts. No new answers.
+- Real token counts: the Sol judge saw a mean of 328 input tokens per verdict and wrote a mean of 67 output tokens (median 38, p90 137). Sol's actual judge spend on these answers was $24.76.
+- Opus rate (PRICING.md, `us.` profile): $4.40 / $22.00 per 1M.
+- Opus always thinks, and thinking bills as output. Opus's dev answers were 340–430 output tokens on average, including the visible text. The judge's thinking overhead is not measured, so it is an assumption below.
+
+| Scope | No thinking | +150 thinking tokens | +300 thinking tokens (PRICING.md assumption) | Worst case |
+|---|---|---|---|---|
+| All 9,360 answers | $27.24 | $58.13 | $89.01 | $264.68 |
+| 80 per cell (2,080, the latency sample) | $6.05 | $12.92 | $19.78 | $58.82 |
+
+The no-thinking column assumes the same input and output tokens as Sol. The worst case assumes every verdict at 1,200 output tokens with input × 1.3. A 10-call dev smoke (about $0.3) would measure the real Opus judge output before choosing.
+
+**Held-out estimate** (`heldout_plan.py estimate`, $0). No held-out file or manifest was opened.
+- Held-out size comes from the `build_heldout.py` defaults: 450 faq, 300 extraction, 300 reasoning and 300 out-of-scope, 1,350 in total.
+- Per-item cost is the dev mean for the same cell and slice: answer + Sol verdict, plus DeepSeek for OpenAI-family answers (final rule).
+- Latency is measured during the collection itself: one cell at a time, answers first, then judges, 6 workers, 10 warm-up calls on dev items discarded.
+
+| Scope | Typical | Typical × 1.3 | Worst-case bound |
+|---|---|---|---|
+| (a) per-type@0.92 + always-Opus | $25.33 | $32.93 | $566.51 |
+| (b) whole frozen curve, 15 cells | $101.21 | $131.58 | $1,107.98 |
+
+- **Scope (a) item counts.** Items per type come from the dev Decider confusion applied to the held-out slices. Of the $25.33, always-Opus is $18.69.
+- **Worst-case bounds.** Every answer hits its max_tokens cap and every verdict hits 1,200 output tokens; this is not a forecast. The run would refuse unless the ×1.3 figure fits both the step cap and the $200 ledger, and it hard-stops at the step cap.
+- **Room left.** The ledger is at $88.13, so (b) at typical × 1.3 ($131.58) would not fit; (a) fits.
+- **Opus as a second judge on held-out.** This is not in the totals above. It would add $7.9 to $25.7 for (a) (2,700 answers) and $59 to $193 for (b) (20,250 answers), from no thinking to +300 thinking tokens. These figures are scaled from the dev per-answer estimate and are an assumption.
