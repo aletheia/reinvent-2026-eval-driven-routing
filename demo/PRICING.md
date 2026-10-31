@@ -135,3 +135,15 @@ Notes
 - Reasoning / thinking tokens bill as output tokens. Their count is not measured: `reasoning_tokens_assumption` in config
   is an ASSUMPTION. `candidates.py matrix` prints the slope (+$ per +1k reasoning tokens per call) and the worst case at
   the max_tokens cap. Matrix: `data/estimate.small_candidates.md`; summary in DISCUSSION.md §10.
+
+## Generic-prompt matrix: medium / large answerers (retrieved 2026-10-31 22:55–23:00 Rome; ESTIMATE use only)
+
+| model | Bedrock id used | input / output per 1M | source | access on hero-main |
+|---|---|---|---|---|
+| Claude Sonnet 5.5 | `global.anthropic.claude-sonnet-5-5` | $2.00 / $10.00 (geo `us.`: $2.20 / $11.00) | AWS Price List API, AmazonBedrockFoundationModels, "Claude Sonnet 5.5 (Amazon Bedrock Edition)", usage types USE1-MP:USE1_input/output_tokens_global_standard | agreement NOT_AVAILABLE (offer-5fu2rhus3byrs) |
+| GPT-5.6 Terra | `global.openai.gpt-5.6-terra` | $2.00 / $12.00 (Geo / In-Region: $2.20 / $13.20), short context ≤272K | AWS model card `model-card-openai-gpt-56-terra.html` | agreement NOT_AVAILABLE (offer-3dvyrx3okd4lq) |
+| GPT-5.6 Sol (as answerer) | `global.openai.gpt-5.6-sol` | $4.00 / $20.00 (promotional, at least through 2026-11-21) | AWS model card (same as the judge row) | available |
+| Claude Opus 5.5 | `us.anthropic.claude-opus-5-5` | $4.40 / $22.00 | as above | available |
+
+Reasoning-token lengths per level are ASSUMPTIONS (`config.json generic_matrix.reasoning_tokens_assumption`). Per-cell costs are in `data/estimate.generic_matrix.md`.
+

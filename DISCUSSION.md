@@ -436,3 +436,17 @@ and scores the pick on the left-out fold.
   summary with wins. `select_policy.load_frozen()` refuses any frozen file not written by `cv_joint`.
   - Nothing has been frozen yet; that waits until the candidate and prompt-fix dev passes are done.
 
+### 12. Aborted prompt-fix pass, plan change to one generic prompt (dev only, 2026-10-31 22:52–23:30 Rome)
+
+**What ran.** The approved prompt-fix v2 dev pass started at 22:52:33 and was stopped at 22:52:49 (Luca, via the parent: per-case prompt fixes are rejected). 98 paid calls were recorded (Sol 32, Ministral 31, Nova Micro 19, Opus 16) for **$0.18282**. Only 20 answers were saved; they are in `demo/data/aborted/` and are not used anywhere (`prompt_fix.merged()` no longer sees them). Ledger total: **$27.41** of $65.00 (10,506 entries). No Bedrock Marketplace agreement was accepted at any point.
+
+**New plan (PROPOSED, not run).** One generic system prompt, the same string for every model, tier and request type (`config.json generic_matrix.system_prompt`, DRAFT). The matrix is small (Nova Micro, GPT-5.6 Luna, GPT-6 Luna, Haiku 4.5), medium (Claude Sonnet 5.5, GPT-5.6 Terra) and large (Opus 5.5, GPT-5.6 Sol as answerer), each at several reasoning levels: 26 cells. Latency p50 / p95 comes from the answer calls. Dynamic routing is evaluated on the reasoning type only (a $0 replay). The judges are Ministral 3 14B (small) and Sol (reference). DeepSeek V3.2 also judges every answer from Sol, the Lunas and Terra (min rule). Dev only.
+
+**Bedrock ids (checked, not guessed).** The latest Sonnet is Claude Sonnet 5.5: `anthropic.claude-sonnet-5-5`, profiles `us.` / `global.`. The "GPT Terra" is GPT-5.6 Terra: `openai.gpt-5.6-terra`, profiles `us.` / `global.`. GPT-6.1 Terra (`openai.gpt-6.1-terra`) also exists but is not in the matrix. Both need the Marketplace agreement (NOT_AVAILABLE on hero-main), as do Luna 5.6, Luna 6 and Haiku 4.5. Nova Micro, Opus 5.5, Sol, Ministral and DeepSeek are invocable today.
+
+**Cost (ESTIMATE, $0; `uv run python estimate_generic.py`, `data/estimate.generic_matrix.md`).** The full 26 cells on all 360 dev items cost about $149 typical ($402 worst), well over the $37.59 left. Grading is about $1 per cell, whatever the model. Reasoning levels are the cost driver (+$7 to $8 per extra 1k reasoning tokens per answer for Opus and Sol). The options that fit (typical) are:
+- A: every cell on the 80 dev reasoning items only, $25.25.
+- C: each model at its base level on all 360 items, plus the other levels on the reasoning items, without Opus high and Sol high, $33.66.
+
+The reasoning-token lengths are assumptions. Visible lengths are proxied by Nova Micro (small models) and Opus 5.5 (medium and large) under the old prompts.
+
