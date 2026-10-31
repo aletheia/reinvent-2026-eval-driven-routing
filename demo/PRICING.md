@@ -95,3 +95,43 @@ Typical takes the larger of two figures: the formula estimate, and what the same
 ($1.55 candidates, $0.97 Sol, $0.02 learning judge). The Sol formula assumes 400 output tokens, but the dev run measured
 66, so the typical total is conservative (about $2.56 on recorded costs). If the pass is run, spend goes from $27.23 to
 about $33.3 typical, or $47.1 worst case, both under the $65 budget.
+
+## Small candidates (PROPOSED, not run; `config.json small_candidates`, retrieved 2026-10-31)
+USD per 1M tokens, on-demand Standard, short context. Price List API values are USD per 1K tokens (AmazonBedrock) or
+per 1M tokens (AmazonBedrockFoundationModels, Marketplace) and are converted here. Anything not found there is marked.
+
+| model | invoke id | input | output | access on hero-main | source |
+|---|---|---|---|---|---|
+| Amazon Nova Lite | `us.amazon.nova-lite-v1:0` | 0.06 | 0.24 | invocable | Price List API, USE1-NovaLite-input-tokens / -output-tokens |
+| Amazon Nova 2 Lite | `us.amazon.nova-2-lite-v1:0` | 0.33 | 2.75 | invocable | Price List API, USE1-Nova2.0Lite-input-tokens / -output-tokens (geo 'us.' profile; global profile: -cross-region-global 0.30 / 2.50) |
+| Ministral 3 3B | `mistral.ministral-3-3b-instruct` | 0.10 | 0.10 | invocable | Price List API, USE1-Ministral-3-3b-Instruct-input-tokens / -output-tokens |
+| Ministral 3 8B | `mistral.ministral-3-8b-instruct` | 0.15 | 0.15 | invocable | Price List API, USE1-Ministral-3-8b-Instruct-input-tokens / -output-tokens |
+| Ministral 3 14B (today's learning judge) | `mistral.ministral-3-14b-instruct` | 0.20 | 0.20 | invocable | Price List API, USE1-Ministral-3-14b-Instruct-input-tokens / -output-tokens |
+| Magistral Small 1.2 (2509) | `mistral.magistral-small-2509` | 0.50 | 1.50 | invocable | Price List API, USE1-Magistral-Small-2509-input-tokens / -output-tokens |
+| Llama 3.1 8B Instruct | `us.meta.llama3-1-8b-instruct-v1:0` | 0.22 | 0.22 | invocable | Price List API, USE1-Llama3-1-8B-input-tokens / -output-tokens |
+| Llama 4 Scout 17B | `us.meta.llama4-scout-17b-instruct-v1:0` | 0.17 | 0.66 | invocable | Price List API, USE1-Llama4-Scout-17B-input-tokens / -output-tokens |
+| Gemma 3 4B IT | `google.gemma-3-4b-it` | 0.04 | 0.08 | invocable | Price List API, USE1-Gemma-3-4B-IT-input-tokens / -output-tokens |
+| Gemma 3 12B IT | `google.gemma-3-12b-it` | 0.09 | 0.29 | invocable | Price List API, USE1-Gemma-3-12B-IT-input-tokens / -output-tokens |
+| Gemma 3 27B IT | `google.gemma-3-27b-it` | 0.23 | 0.38 | invocable | Price List API, USE1-Gemma-3-27B-IT-input-tokens / -output-tokens |
+| Qwen3 32B | `qwen.qwen3-32b-v1:0` | 0.15 | 0.60 | invocable | Price List API, USE1-Qwen3-32B-input-tokens / -output-tokens |
+| Qwen3 Next 80B A3B | `qwen.qwen3-next-80b-a3b` | 0.14 | 1.20 | invocable | AWS Price List API, AmazonBedrock us-east-1: no bedrock-runtime on-demand Standard usage type found; the bedrock-mantle Standard usage types USE1-qwen.qwen3-next-80b-a3b-instruct-mantle-input-tokens-standard / -output-tokens-standard (0.00014 / 0.0012 per 1K) are used as a LABELLED PROXY |
+| gpt-oss-20b | `openai.gpt-oss-20b-1:0` | 0.07 | 0.30 | invocable | Price List API, USE1-gpt-oss-20b-input-tokens / -output-tokens |
+| gpt-oss-120b | `openai.gpt-oss-120b-1:0` | 0.15 | 0.60 | invocable | Price List API, USE1-gpt-oss-120b-input-tokens / -output-tokens |
+| DeepSeek V3.2 (today's cross-family checker) | `deepseek.v3.2` | 0.62 | 1.85 | invocable | Price List API, USE1-deepseek.v3.2-input-tokens / -output-tokens |
+| GLM 4.7 Flash | `zai.glm-4.7-flash` | 0.07 | 0.40 | invocable | Price List API, USE1-zai.glm-4.7-flash-input-tokens / -output-tokens |
+| Claude Haiku 4.5 | `global.anthropic.claude-haiku-4-5-20251001-v1:0` | 1.00 | 5.00 | needs access | Price List API (Marketplace), USE1-MP:USE1_InputTokenCount_Global-Units / USE1_OutputTokenCount_Global-Units (geo 'us.': 1.10 / 5.50) |
+| Claude Haiku 5.5 | `global.anthropic.claude-haiku-5-5` | 0.10 | 0.50 | needs access | Price List API (Marketplace), USE1-MP:USE1_input_tokens_global_standard-Units / USE1_output_tokens_global_standard-Units (geo: 0.11 / 0.55) |
+| GPT-5.6 Luna | `global.openai.gpt-5.6-luna` | 0.20 | 1.20 | needs access | AWS Bedrock model card 'GPT-5.6 Luna' -> Pricing, Global CRIS, short context, Standard: $0.20 in / $1.20 out per 1M (Geo/In-Region 0.22 / 1.32); matches OpenAI list price (developers.openai.com/api/docs/models/gpt-5.6-luna). Not found in the Price List API dump |
+| GPT-6 Luna | `global.openai.gpt-6-luna` | 0.10 | 0.50 | needs access | AWS Bedrock model card 'GPT-6 Luna' -> Pricing, Global CRIS, short context, Standard: $0.10 in / $0.50 out per 1M (US Geo 0.11 / 0.55) |
+
+Notes
+- GPT-5.6 Luna and GPT-6 Luna are not in the Price List API dump; their prices come from the Pricing tables on the AWS
+  model cards (`model-card-openai-gpt-56-luna.html`, `model-card-openai-gpt-6-luna.html`). The GPT-5.6 Luna price matches
+  OpenAI's list price ($0.20 / $1.20).
+- Qwen3 Next 80B A3B: no bedrock-runtime Standard usage type was found. The bedrock-mantle Standard price is a **labelled
+  proxy** (`price_is_proxy: true`).
+- Haiku 5.5's Marketplace usage types read $0.10 / $0.50 per 1M (global) and $0.11 / $0.55 (geo). Re-check the console
+  price when the agreement is accepted.
+- Reasoning / thinking tokens bill as output tokens. Their count is not measured: `reasoning_tokens_assumption` in config
+  is an ASSUMPTION. `candidates.py matrix` prints the slope (+$ per +1k reasoning tokens per call) and the worst case at
+  the max_tokens cap. Matrix: `data/estimate.small_candidates.md`; summary in DISCUSSION.md §10.

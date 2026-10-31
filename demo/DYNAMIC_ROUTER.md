@@ -155,6 +155,18 @@ uv run python prompt_fix.py run --confirm-paid       # PAID, needs Luca's OK
 uv run python prompt_fix.py replay                   # after the paid pass, $0
 ```
 
+Policy selection and new small candidates (DISCUSSION.md §10):
+```bash
+uv run python select_policy.py cv                       # stratified 5-fold x 5 CV + bootstrap on recorded dev, $0
+uv run python select_policy.py cv --source v2 --freeze  # after prompt_fix.py run: same procedure, writes data/policy.frozen.v2.json
+uv run python candidates.py matrix                      # model x reasoning level cost matrix, $0
+uv run python candidates.py run --role answerer --candidates gemma-3-12b:none,gpt-oss-20b:low --confirm-paid   # PAID, dev only
+uv run python candidates.py run --role judge --candidates gemma-3-4b:none,gpt-6-luna:none --confirm-paid       # PAID, dev only
+```
+`candidates.py run` refuses without `--confirm-paid`, on any set other than dev, for models whose Bedrock agreement is not
+accepted (checked in config and again on the free control plane), for unknown levels, and over budget. Answers and
+verdicts go to `data/candidates/<key>.<level>.<role>.dev.json`; the spend goes to the ledger.
+
 ## Commands
 Real-run sequence (2026-10-31; each paid step checks the $65 budget against the ledger):
 ```bash

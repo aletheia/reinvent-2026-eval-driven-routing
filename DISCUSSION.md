@@ -272,3 +272,91 @@ everything frozen.
 - Small-judge agreement on the new answers, since the 85% gate could change.
 - DeepSeek-vs-Sol agreement.
 - Whether any dev pick holds on held-out.
+
+### 10. New small candidates and cross-validated policy selection (dev only, $0, 2026-10-31 23:00–23:59)
+
+No model was called: total spend is still $27.23 (ledger 27.22715). Only free Bedrock control-plane calls were made
+(`list-foundation-models`, `list-inference-profiles`, `get-foundation-model-availability`,
+`list-foundation-model-agreement-offers`; profile hero-main, account 012889498144, us-east-1). Held-out was not opened.
+
+**Availability (Luca's request).** "GPT Luna" is `openai.gpt-5.6-luna`: the Luna tier of the GPT-5.6 generation, the
+same generation as the final judge Sol. `openai.gpt-6-luna` also exists.
+
+| model | Bedrock id (invoke via) | status |
+|---|---|---|
+| Claude Haiku 4.5 | `anthropic.claude-haiku-4-5-20251001-v1:0` (`us.` / `global.`) | **needs access**: agreement not accepted (offer-fudwqb) |
+| Claude Haiku 5.5 | `anthropic.claude-haiku-5-5` (`us.` / `global.`) | **needs access** (offer-u3aih6) |
+| GPT-5.6 Luna | `openai.gpt-5.6-luna` (`us.` / `global.`) | **needs access** (offer-bklbyf) |
+| GPT-6 Luna | `openai.gpt-6-luna` (`us.` / `global.`) | **needs access** (offer-gmo53n) |
+| Nova Lite, Nova 2 Lite | `amazon.nova-lite-v1:0`, `amazon.nova-2-lite-v1:0` (profile only) | invocable |
+| Ministral 3 3B / 8B / 14B, Magistral Small 1.2 | `mistral.ministral-3-{3b,8b,14b}-instruct`, `mistral.magistral-small-2509` | invocable |
+| Llama 3.1 8B, Llama 4 Scout 17B | `meta.llama3-1-8b-instruct-v1:0`, `meta.llama4-scout-17b-instruct-v1:0` (`us.`) | invocable |
+| Gemma 3 4B / 12B / 27B | `google.gemma-3-{4b,12b,27b}-it` | invocable |
+| Qwen3 32B, Qwen3 Next 80B A3B | `qwen.qwen3-32b-v1:0`, `qwen.qwen3-next-80b-a3b` | invocable |
+| gpt-oss-20b / 120b | `openai.gpt-oss-20b-1:0`, `openai.gpt-oss-120b-1:0` | invocable |
+| DeepSeek V3.2, GLM 4.7 Flash | `deepseek.v3.2`, `zai.glm-4.7-flash` | invocable |
+
+"Needs access" means: authorized, entitled and in region, but the Marketplace agreement is NOT_AVAILABLE (not
+accepted). Accepting it is a billing/legal step for Luca; it was not done. Gemma 4 is mantle-only (not in
+`list-foundation-models`) and was left out.
+
+**Reasoning level** (from the AWS model cards and docs; config `small_candidates.models[].reasoning`):
+- Nova 2 Lite: off by default; `additionalModelRequestFields.reasoningConfig = {type: enabled, maxReasoningEffort:
+  low|medium|high}`. At high, maxTokens / temperature must not be set (no output cap).
+- Claude Haiku 4.5: extended thinking off by default; `thinking = {type: enabled, budget_tokens >= 1024}`; no temperature.
+- Claude Haiku 5.5: adaptive thinking on by default, can be turned off; effort low / medium (default) / high / xhigh /
+  max, capped at high with thinking off. The Converse field path is not on the card (unverified).
+- GPT-5.6 Luna, GPT-6 Luna: `reasoning.effort` none / low / medium (default) / high / xhigh / max. The cards document
+  `additionalModelRequestFields.reasoning.summary` on Converse; `reasoning.effort` there is inferred (unverified).
+- gpt-oss-20b / 120b: on by default, `reasoning_effort` low / medium / high; cannot be switched off. Converse path
+  unverified.
+- Magistral Small: always reasoning, no knob. Qwen3 32B: "hybrid thinking" but no documented switch (a
+  `reasoning_effort` mapping exists only in LiteLLM, unofficial, not used). Qwen3 Next, GLM 4.7 Flash: unknown.
+- Nova Lite, Ministral 3, Llama, Gemma 3, DeepSeek V3.2: no reasoning control documented.
+Unverified paths are exercised by the first call of a paid run; nothing is retried with a different shape.
+
+**Cost matrix** (`candidates.py matrix`, full table in `demo/data/estimate.small_candidates.md`). Prices are from the
+AWS Price List API, except the Lunas (AWS model-card pricing tables) and Qwen3 Next (mantle usage type as a labelled
+proxy); see PRICING.md. Token lengths are measured dev means; reasoning tokens are an **assumption** (answerer: low 300,
+medium 1,000, high 3,000; judge: 150 / 500 / 1,500), so each row also has the slope per +1k reasoning tokens and the
+worst case at the max_tokens cap.
+- **As answerer** (replaces Nova Micro on 360 dev items; each answer also gets Sol + Ministral, ≈ $0.97 dev / $3.6
+  held-out of eval overhead): model-only cost is cents to a few dollars. Examples, dev typical total / held-out typical
+  total: Gemma 3 12B $0.99 / $3.70; Nova Lite $0.98 / $3.68; gpt-oss-20b low $1.13 / $4.22; GPT-6 Luna none $1.10 /
+  $4.13, medium $1.28 / $4.80; GPT-5.6 Luna none $1.12 / $4.21, medium $1.55 / $5.83; Haiku 5.5 off $0.99 / $3.71,
+  medium $1.17 / $4.39; Haiku 4.5 off $1.16 / $4.33, thinking 4,096 $6.56 / $24.58; Nova 2 Lite high $4.02 / $15.07
+  (worst $64 / $241: no cap at high).
+- **As small judge** (grades the 720 recorded dev answers / 2,700 held-out; agreement vs Sol on disk is free): Gemma 3
+  4B $0.01 / $0.05, Gemma 3 12B $0.03 / $0.11, Ministral 3 14B $0.06 / $0.22, GPT-6 Luna none $0.07 / $0.16, GPT-5.6
+  Luna none $0.10 / $0.28, Haiku 5.5 off $0.17 / $0.63, Haiku 4.5 off $0.46 / $1.72.
+- **Same-family flags.** As answerers, OpenAI models (both Lunas, gpt-oss) share Sol's family: every answer gets the
+  DeepSeek V3.2 cross-family verdict (included in the cost). Mistral answerers share the learning judge's family.
+  As judges, Amazon models grade Nova Micro and Anthropic models grade Opus, so they need a DeepSeek cross-check on
+  those answers; OpenAI judges may agree with Sol for family reasons (100-answer DeepSeek sample). DeepSeek itself
+  cannot be both judge and cross-checker.
+
+**Cross-validated policy selection (Tech-e-lla).** `select_policy.py cv` reruns the per-type rule (cheapest policy
+with quality ≥ Opus's on that type; judge-dependent policies only where the gate passes) with stratified 5-fold CV ×
+5 repeats (stratified by routed type, seed 20261031): select on 4 folds, score the fifth.
+
+| policy | quality on held-out folds (mean ± sd) | cost per 360 requests (mean ± sd) |
+|---|---|---|
+| composite (re-selected per fold) | 82.8% ± 3.8% | $3.047 ± 0.228 |
+| static T 0.95 | 83.3% ± 3.3% | $3.544 ± 0.188 |
+| always Opus 5.5 | 83.3% ± 3.1% | $3.582 ± 0.184 |
+
+- Per fold, composite − static: quality −0.5 pp ± 1.6 pp; cost −$0.50 ± 0.18. The composite is cheaper in 25/25 folds.
+- Pick stability across the 25 selections: extraction always Opus 100%; reasoning static T 0.85 100%; out_of_scope
+  static T 0.95 84% (always Opus 16%); faq static T 0.65 64%, T 0.45 28%, always Nova 8%. FAQ is the unstable type.
+- Paired bootstrap (10,000 resamples), composite − static. In-sample (full-dev pick): quality +0.3 pp [95% CI −0.6,
+  +1.1], cost −$0.378 [−0.508, −0.258] per 360. Out-of-fold: quality −0.3 pp [−1.4, +0.8] (83.1% vs 83.3%), cost
+  −$0.516 [−0.668, −0.375].
+- **Wording:** 83.6% vs 83.3% is one answer out of 360, which is noise. Say "**same quality, ~11% lower cost**"
+  (in-sample), or ~14% out-of-fold. Do not say "better quality".
+- Caveats: dynamic policies' per-item outcomes come from one full-stream replay (small leakage; dynamic is never
+  picked); the 85% gate is measured on all of dev.
+
+**Procedure for the frozen held-out run.** After the prompt-fix v2 dev pass (paid, pending Luca), rerun the same
+procedure with `select_policy.py cv --source v2 --freeze`. It writes `data/policy.frozen.v2.json` (pick, rule, git SHA,
+hash of the dev inputs). Only that file goes to held-out, once. The same applies to a new small candidate: it is
+picked on dev (`candidates.py run`), then frozen.
