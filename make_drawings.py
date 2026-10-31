@@ -1,22 +1,29 @@
 """Generate whiteboard-style board drawings for the chalk talk as SVG, then PNG (via headless Chrome).
 
   python3 make_drawings.py          -> board/*.svg and board/*.png
+  python3 make_drawings.py d7b board -> only the named drawings (function names)
 
 Marker colors match the talk: black = structure, green = quality, red = cost, blue = human decisions.
 """
 from __future__ import annotations
 
+import os
 import pathlib
+import shutil
 import subprocess
+import sys
 from html import escape
 
 OUT = pathlib.Path(__file__).parent / "board"
 OUT.mkdir(exist_ok=True)
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+CHROME = os.environ.get("CHROME") or next(
+    (c for c in ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                 shutil.which("google-chrome") or "", shutil.which("chromium") or ""] if c and os.path.exists(c)),
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
 K, R, G, B = "#1f1f1f", "#d62828", "#2a9d3a", "#1d4ed8"   # black, red, green, blue markers
 GREY = "#8a8a8a"
-FONT = "'Chalkboard SE', 'Marker Felt', 'Bradley Hand', sans-serif"
+FONT = "'Chalkboard SE', 'Marker Felt', 'Bradley Hand', 'Comic Neue', 'Comic Relief', sans-serif"  # last two: Linux fallback
 
 
 class Svg:
@@ -281,12 +288,53 @@ def d8():
     return s.save("d8-aws-offline")
 
 
+# ------------------------------------------------------------------ D7b who judges the judge (Part 9)
+def d7b():
+    s = Svg(1600, 900, "Drawing 7b — Who judges the judge? What does judging cost? (Part 9, B draws, A asks; column 3 under Drawing 5)")
+    # row 1: the router
+    s.text(95, 180, "request", 30); s.arrow(160, 170, 210, 170)
+    s.box(210, 120, 190, 100, "Decider", K, 32); s.step(215, 115, 1)
+    s.arrow(400, 160, 500, 115); s.arrow(400, 180, 500, 225)
+    s.box(500, 75, 230, 80, "Nova Micro", K, 28); s.text(745, 128, "$", 30, R, "start", weight="bold")
+    s.box(500, 185, 230, 80, "Opus 5.5", K, 28); s.text(745, 238, "$$$", 30, R, "start", weight="bold")
+    s.arrow(775, 115, 870, 160); s.arrow(810, 225, 870, 180)
+    s.box(870, 120, 170, 100, "answer", K, 30)
+    # which answers get judged
+    s.arrow(955, 220, 955, 300)
+    s.box(820, 300, 270, 90, "judge which?", K, 28); s.step(825, 295, 2)
+    s.text(1110, 330, "low confidence (Decider as filter)", 23, K, "start")
+    s.text(1110, 365, "+ ~5% at random, weighted", 23, K, "start")
+    s.text(1110, 405, "random share: confident-and-wrong", 20, GREY, "start", italic=True)
+    s.text(1110, 430, "requests are never judged without it", 20, GREY, "start", italic=True)
+    s.arrow(955, 390, 955, 470)
+    # cheap independent judge -> threshold -> back to the Decider
+    s.box(780, 470, 350, 110, "cheap judge\nother family · sees Q + A", G, 28, sw=5); s.step(785, 465, 3)
+    s.arrow(780, 525, 545, 525, G, 5)
+    s.text(662, 505, "learning signal", 24, G)
+    s.box(255, 475, 290, 100, "threshold\nper request type", K, 28)
+    s.arrow(305, 475, 305, 220, G, 5)
+    s.text(40, 300, "Decider can't", 24, R, "start"); s.text(40, 330, "judge itself:", 24, R, "start")
+    s.text(40, 360, "circular ✗", 24, R, "start")
+    # reference grader + agreement check on a sample
+    s.box(780, 700, 350, 100, "GPT-5.6 Sol\nreference grader", K, 28, dash=True); s.step(785, 695, 4)
+    s.line(955, 580, 955, 700, K, 4, dash=True)
+    s.text(970, 645, "agreement per type, on a sample", 22, K, "start")
+    s.text(1150, 735, "below a bar fixed in advance →", 24, B, "start")
+    s.text(1150, 770, "no dynamic routing for that type", 24, B, "start")
+    # cost callout
+    s.box(60, 660, 600, 140, "", R, sw=5, fill="#fde2e2"); s.step(65, 655, 5)
+    s.text(360, 718, "judge cost counts in total cost", 32, R, weight="bold")
+    s.text(360, 765, "total = $ answers + $ judging", 28, R)
+    s.text(800, 865, "green = learning signal · dashed = sample only · blue = decided before the run", 22, GREY)
+    return s.save("d7b-judge")
+
+
 # ------------------------------------------------------------------ board map
 def board():
     s = Svg(1500, 700, "Board plan — where each drawing goes (pre-draw: title, 4 column lines, empty grid of D5)")
     s.text(750, 95, "Eval-Driven LLM Routing", 38, K, weight="bold")
     cols = [(40, 300, ["D1  problem", "D2  idea"]), (360, 400, ["D3  evidence", "D4  floor + proof"]),
-            (780, 300, ["D5  decision table"]), (1100, 360, ["D6  runtime", "D7  day 90"])]
+            (780, 300, ["D5  decision table", "D7b  who judges\n the judge?"]), (1100, 360, ["D6  runtime", "D7  day 90"])]
     for x, w, items in cols:
         s.box(x, 130, w, 480, "", K, sw=3)
         for i, it in enumerate(items):
@@ -298,5 +346,8 @@ def board():
 
 
 if __name__ == "__main__":
-    for f in [d1, d2, d3, d4, d5, d6, d7, d8, board]:
-        print(f())
+    fns = [d1, d2, d3, d4, d5, d6, d7, d7b, d8, board]
+    only = set(sys.argv[1:])
+    for f in fns:
+        if not only or f.__name__ in only:
+            print(f())

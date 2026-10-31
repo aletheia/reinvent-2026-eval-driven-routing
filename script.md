@@ -2,7 +2,7 @@
 
 AWS re:Invent 2026 · chalk talk · 60 min · **Luca** and **Olivier**
 
-Based on `outline-v5.md` (plan, timings, drawings) and `demo/RUNBOOK.md` (demo commands). Numbers on the board are an illustrative example; demo numbers are from the rehearsal of 2026-10-15, at prices verified 2026-10-27.
+Based on `outline-v5.md` (plan, timings, drawings; the Part 9 judge segment follows `outline-v6.md` and `DISCUSSION.md`) and `demo/RUNBOOK.md` (demo commands). Numbers on the board are an illustrative example; demo numbers are from the rehearsal of 2026-10-15, at prices verified 2026-10-27.
 
 ## How to read this script
 
@@ -446,6 +446,56 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ❓ **ROOM**: take answers. Write the good ones on the parking lot.
 
+### Who judges the judge? What does judging cost? (≈ 3 min, inside Part 9)
+
+> 🎬 **ACTION**: if short on time, skip the failure-mode question above and go straight here. Olivier takes the black and green markers and goes to column 3, under Drawing 5. Luca stays in the room and asks the questions the audience is about to ask.
+>
+> ✏️ **DRAW** (Olivier), Drawing 7b: Decider → Nova Micro $ / Opus 5.5 $$$ → answer → "judge which?" → cheap judge (green) → threshold per request type → back to the Decider. Then the dashed GPT-5.6 Sol box, the blue line, and the red box last.
+>
+> ![Drawing 7b](board/d7b-judge.png)
+
+**LUCA:** "Sample live traffic and judge it." That's easy to say. The router we're building goes further: it learns its threshold per request type from those judgements. So, Olivier, two questions. Who judges the judge? And who pays for all that judging?
+
+**OLIVIER:** Start with the second one, because it hurt. Every judgement is a model call. In our first simulation, with a fake judge, judging cost more than answering.
+
+**LUCA:** So the router saved money on answers and spent it on checking them.
+
+**OLIVIER:** In that simulation, yes. It's not a result, but it changed the design. Rule one: judge cost counts in total cost.
+
+> ✏️ **DRAW** (Olivier, red): box "judge cost counts in total cost".
+
+**OLIVIER:** Every strategy pays for its own judgements. The static router pays for its calibration once. And the charts show answer cost and judge cost separately, so you can see what the checking costs.
+
+**LUCA:** Fine. Then why not make it free: let the Decider judge its own answers? It's already running.
+
+**OLIVIER:** Because it's circular. The Decider decides *before* there's an answer. If it also judged, it would learn from its own predictions. When it wrongly calls a request easy, it would also wrongly accept the cheap answer, and the threshold would never move. So the learning signal comes from a second, cheap model. It sees the question *and* the answer, and it comes from a different base, ideally a different family, so its mistakes don't line up with the Decider's.
+
+> ✏️ **DRAW** (Olivier, green): "cheap judge, other family, sees Q + A" → "learning signal" → threshold per request type → arrow up to the Decider.
+
+**LUCA:** And how do you know the cheap judge is right?
+
+**OLIVIER:** We don't assume it. GPT-5.6 Sol is the reference grader, from a different family than both Nova Micro and Opus 5.5. On a sample, per request type, we measure how often the cheap judge agrees with it.
+
+> ✏️ **DRAW** (Olivier): dashed box "GPT-5.6 Sol, reference grader", dashed line "agreement per type, on a sample".
+
+**LUCA:** And if they disagree?
+
+**OLIVIER:** We fix the bar before the run, say 85% agreement. Below it, that request type isn't routed dynamically. And we tell you which types those are.
+
+> ✏️ **DRAW** (Luca, **blue**): "below a bar fixed in advance → no dynamic routing for that type". Blue, because like the floor, it's a human decision.
+
+**LUCA:** Last one. You can't judge everything. Who picks what gets judged?
+
+**OLIVIER:** The Decider can, by sending its least confident answers. But that has a blind spot: if it's *confidently* wrong, nobody ever looks. Imagine a burst of hard math questions classified as easy and sent to Nova Micro. No judgement, no signal, no change. So on top of that, about 5% of answers are judged at random, and weighted by their chance of being drawn. If our test with exactly that burst doesn't move the threshold, the filter goes.
+
+**LUCA:** Question for you all: in your system, what costs more per day, answering or checking the answers?
+
+> ❓ **ROOM**: take 2–3 answers. Then: "If you don't know, you have the same problem we had."
+
+**LUCA:** We'll be honest about which story the data supports. Best case: a cheap judge for learning and an expensive one to grade it, and the saving stands. Second: fewer judgements and a slower reaction. Third: this router isn't about saving money, it's about holding up when traffic shifts, and the judging is the price of that safety. The real run decides, not us. And in every case the floor is a target we measure against. It's not a guarantee.
+
+> 🎬 **ACTION**: never quote simulated numbers on stage or write them on the board. The answer-vs-judge cost split and the agreement rates per request type come from the real run **[YOUR DATA]**. Prepared answers 15–20 in `outline-v6.md` cover the follow-ups.
+
 > 🎬 **ACTION**: Luca takes the blue marker and goes to column 2 (Drawing 4).
 
 ---
@@ -484,5 +534,5 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 | 0:34 | 6 Runtime | Olivier | — |
 | 0:40 | 7 Live demo | Olivier types, Luca narrates | **Never cut** |
 | 0:47 | 8 AWS architecture | Olivier | Cut to 2 min |
-| 0:50 | 9 Day 90 | Luca | Cut to 3 min |
+| 0:50 | 9 Day 90 + who judges the judge | Luca (Olivier draws D7b) | Cut to 3 min: skip the failure-mode question, keep D7b short |
 | 0:55 | 10 Close and Q&A | Luca + Olivier | **Never cut** |
