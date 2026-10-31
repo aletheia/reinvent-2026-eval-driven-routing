@@ -55,6 +55,7 @@ class Params:
     uncertain_below: float = 0.80
     random_rate: float = 0.05
     static_types: dict = field(default_factory=dict)   # agreement-gated types -> fixed static T
+    floor_by_type: dict = field(default_factory=dict)  # optional per-type floor (learning-judge units); else floor
 
     @classmethod
     def from_config(cls, cfg: dict | None = None, **overrides) -> "Params":
@@ -146,9 +147,10 @@ class DynamicRouter:
             return
         q = self._q(w)
         old = self.t[type_]
-        if q < self.p.floor:
+        floor = self.p.floor_by_type.get(type_, self.p.floor)
+        if q < floor:
             new = self._clamp(old + self.p.step)
-        elif q > self.p.floor + self.p.margin:
+        elif q > floor + self.p.margin:
             new = self._clamp(old - self.p.step)
         else:
             return

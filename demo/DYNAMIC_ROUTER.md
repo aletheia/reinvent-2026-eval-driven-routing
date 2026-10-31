@@ -143,6 +143,18 @@ What the simulation says about the *mechanism* (to be confirmed on real dev data
 Without a held-out benchmark (cold), the sequential run would cost ~$44.18. Judge output tokens (~400) and Opus thinking
 tokens (+300) are assumptions; replace them after the first paid calls.
 
+## Event-driven router (DISCUSSION.md §9)
+`events.py` (schema, append-only JSONL log, in-process bus) and `event_router.py` (the router as a projection: per-type
+threshold consumers, gate consumer, policy per type: always_small | always_large | static[:T] | dynamic | cascade).
+```bash
+uv run python event_router.py coverage --set dev     # recorded answers/verdicts complete? ($0)
+uv run python event_router.py replay --set dev       # sanity check vs simulate.py, writes data/events/dev.stream.*.jsonl
+uv run python whatif.py all                          # dev-only what-ifs, policy per type, cascade, confusion, calibration
+uv run python prompt_fix.py estimate                 # prompt v2 + cross-family check: cost, no calls
+uv run python prompt_fix.py run --confirm-paid       # PAID, needs Luca's OK
+uv run python prompt_fix.py replay                   # after the paid pass, $0
+```
+
 ## Commands
 Real-run sequence (2026-10-31; each paid step checks the $65 budget against the ledger):
 ```bash

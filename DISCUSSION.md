@@ -185,3 +185,90 @@ About $0.2 of the held-out spend was lost on answers that were never cached: I r
 - With this data, the honest message is option 3, robustness over saving, or a narrower claim: dynamic routing only
   for reasoning, where the small judge agrees ≥ 85%.
 - "Cheaper at the same quality" is not supported. Never call the floor "guaranteed" (decision 21).
+
+### 9. Event-driven router and offline what-ifs (dev only, $0, 2026-10-31 22:15–23:00)
+
+No model was called: total spend is still $27.23. Everything below is a replay of the recorded DEV run (360 items).
+The dev run has every answer the replay needs: both Nova Micro and Opus 5.5 for all 360 items (720 answers), each
+with a GPT-5.6 Sol verdict and a Ministral verdict. Nothing is missing, so no fill-in pass is needed. Held-out was not
+opened. **Caveat:** configurations are chosen and scored on the same dev items. These numbers are optimistic and are not
+slide material until held-out has been run once, with everything frozen.
+
+**Design.** The router is now a projection of an append-only event log (`demo/events.py`, `demo/event_router.py`).
+The log is plain JSONL and doubles as the audit trail. A real bus can replace the in-process one later.
+- **Request events:** `RequestRouted`, then `AnswerProduced`, then `JudgmentRecorded` (judge, verdict, cost, used_for).
+  A cascade adds `Escalated` and a second `AnswerProduced`.
+- **Policy events:** a per-type threshold consumer reads learning verdicts and emits `PolicyUpdated`, with the reason
+  (window quality vs floor).
+- **Gate events:** `AgreementMeasured` (small judge vs Sol on dev) drives the gate consumer. It emits `GateChanged`;
+  below 85%, a type falls back to the static rule.
+- **Sol verdicts** are logged with `used_for=score`. No router consumer reads them, and the schema rejects them as a
+  learning signal.
+- **Policy per type.** Each type gets its own policy: always Nova, always Opus, static (optionally with its own T),
+  dynamic, or cascade.
+- **Sample logs:** `demo/data/events/dev.stream.*.jsonl`.
+
+**Sanity check.** The event pipeline reproduces §8's dev numbers exactly for all five strategies: always Nova 54.2%,
+always Opus 83.3%, static 83.3% at $3.544, dynamic 68.9% at $3.253, dynamic + filter 70.3% at $3.279. Same quality,
+same candidate and judge cost, same judged count, same final thresholds. This is also a unit test.
+
+**What-ifs** (`demo/whatif.py`, table in `demo/data/whatif.dev.md`):
+- **(a) Small judge for reasoning only, others static:** this is the gated setup, 68.9%. Letting all four types learn
+  is worse: 58.1% at $0.986.
+- **(b) Uncertainty filter:** off 68.9%, on 70.3%. A small difference, and the stress test (§8) still says drop it.
+- **(c) Threshold cap and step.** Caps 0.70 / 0.80 / 0.90 / 0.95 give identical results at step 0.05; step 0.10 gives
+  69.4%.
+  - On dev the cap is not the binding limit. The controller gets about 10 verdicts, so the threshold moves once.
+  - Only a faster loop moves it: step 0.10, cooldown 1, min 5, judge rate 30%, cap 0.95. That reaches 78.3% at $3.455
+    (reasoning 77.1%).
+- **(d) Per-type floor = 1.00 or 0.95 × Opus's small-judge pass rate:** no change on dev, for the same reason.
+- **Cascade on reasoning:** Nova answers first; if the small judge says the answer is wrong, the request escalates to
+  Opus, and both costs count.
+  - Overall 82.2% at $3.491, vs static 83.3% at $3.544.
+  - Reasoning alone: 94.0% at $0.295, vs Opus 98.8% at $0.348; 65 of 83 requests escalated.
+  - A cascade on all four types ignores the gate: 71.4% at $0.864.
+
+**Policy per type (composite).** For each Decider type, pick the cheapest policy whose dev quality is at least Opus's
+quality on that type.
+- **Picks:** faq static T 0.65; extraction always Opus; reasoning static T 0.85; out_of_scope static T 0.95.
+- **Result:** **83.6% at $3.165**, vs static 83.3% at $3.544 and always Opus 83.3% at $3.582. That is about 11% cheaper
+  with no loss on any type (in-sample).
+- At 0.98 × Opus: 83.1% at $2.935. At 0.95 × Opus: 81.4% at $2.553, with the cascade chosen for reasoning.
+- No dynamic policy is selected for any type.
+
+**Why the dynamic threshold cannot help here: the confidence is the wrong signal.**
+- **Type accuracy:** the Decider's confidence predicts the type well. Accuracy is 62% below 0.5 and 97–100% at 0.8 or
+  above (ECE 0.165, under-confident at low confidence).
+- **Nova success:** the confidence does not predict whether Nova Micro will succeed. AUC per true type is 0.48–0.59, and
+  Nova's pass rate is 40–52% at confidence 0.7 or above.
+- **GSM8K:** 23 items have confidence 0.8 or above; Nova fails 13 of them.
+- **Consequence:** a threshold on this confidence trades type certainty, not answer quality. That is why per-type static
+  rules and the cascade, which checks the answer itself, do better than learning T.
+
+**Misclassification.** 46 of 360 dev items are misclassified, mostly Banking77 FAQ predicted as out_of_scope (42).
+- **Routed by the Decider's type:** the composite reaches 83.6% at $3.165.
+- **Routed by the true type (oracle):** 82.8% at $3.027.
+- **So:** on dev, misclassification costs about $0.14 (+4.6%), not quality. The misrouted FAQs go to Opus and pass 89%.
+
+**Prepared, not run** (`demo/prompt_fix.py`, config `prompt_variants.v2`):
+- **Prompt fixes:** a GSM8K prompt that ends with "Final answer: <number>", and an explicit out-of-scope refusal.
+  The prompt is chosen by the Decider's predicted type, so the paid pass also measures what misclassified requests get.
+- **Pass scope:** 203 dev items, 406 answers; each gets a Sol verdict and a small-judge verdict.
+- **Cross-family check** on a 100-answer sample, using DeepSeek V3.2 on Bedrock. Its price is from the AWS Price List
+  API: $0.62 / $1.85 per 1M tokens.
+- **Estimate:** typical $6.11 (the conservative formula; recorded costs of the same answers suggest about $2.56), worst
+  case $19.86. Both fit the $65 budget.
+
+**Cross-family check (Tech-e-lla).** The final judge (GPT-5.6 Sol, OpenAI) must get a cross-family second opinion on a
+sample of any candidate from its own family, such as GPT-5.6 Luna if it becomes a candidate. The same applies to an
+Anthropic judge with Opus or Haiku. Today Nova (Amazon) and Opus (Anthropic) share no family with Sol, so the mandatory
+sample is empty. The ready command still takes a 100-answer calibration sample.
+
+**Dev only.** Every model × reasoning-level × prompt choice is selected on dev only. Held-out is used exactly once, with
+everything frozen.
+
+**What needs new paid calls:**
+- The effect of both prompt fixes on Nova and Opus quality, and therefore on the composite and the cascade.
+- Small-judge agreement on the new answers, since the 85% gate could change.
+- DeepSeek-vs-Sol agreement.
+- Whether any dev pick holds on held-out.

@@ -76,3 +76,22 @@ Two guards stop the run before it can cross the budget:
 | **total** | **55.14** | **27.23** |
 
 Measured per verdict on held-out: GPT-5.6 Sol $0.00265, Ministral 3 14B $0.000083 (~1/32).
+
+### Prepared, not run: prompt-fix v2 dev pass (`prompt_fix.py estimate`, 2026-10-31 22:40)
+Cross-family check judge (proposed): **DeepSeek V3.2** `deepseek.v3.2`, $0.62 in / $1.85 out per 1M tokens. Source:
+AWS Price List API, AmazonBedrock us-east-1, usage types `USE1-deepseek.v3.2-input-tokens` / `-output-tokens`
+($0.00062 / $0.00185 per 1K), retrieved 2026-10-31. Its output tokens are not measured: the estimate assumes 66 (Sol's
+measured mean on the same answers), with 1,200 as the worst case.
+
+| step | calls | typical $ | worst $ |
+|---|---|---|---|
+| candidates (Nova Micro + Opus 5.5, prompt v2) | 406 | 2.17 | 9.05 |
+| GPT-5.6 Sol final vote | 406 | 3.88 | 10.37 |
+| Ministral 3 14B learning judge | 406 | 0.04 | 0.12 |
+| DeepSeek V3.2 cross-family sample | 100 | 0.03 | 0.32 |
+| **total** | | **6.11** | **19.86** |
+
+Typical takes the larger of two figures: the formula estimate, and what the same 406 answers cost with today's prompts
+($1.55 candidates, $0.97 Sol, $0.02 learning judge). The Sol formula assumes 400 output tokens, but the dev run measured
+66, so the typical total is conservative (about $2.56 on recorded costs). If the pass is run, spend goes from $27.23 to
+about $33.3 typical, or $47.1 worst case, both under the $65 budget.

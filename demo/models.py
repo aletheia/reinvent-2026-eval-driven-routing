@@ -115,16 +115,25 @@ def cost(tier: str, input_tokens: int, output_tokens: int) -> float:
     return (input_tokens * pin + output_tokens * pout) / 1_000_000
 
 
-def system_prompt(tier: str, domain: str | None = None) -> str:
+def system_prompt(tier: str, domain: str | None = None, type_: str | None = None, variant: str | None = None) -> str:
     """Retail prompts (the stage demo) unless the request comes from another domain, e.g. Banking77 in the
-    held-out set. config.json "system_prompt_by_domain" = {domain: {"default": ..., "<tier>": ...}}."""
+    held-out set. config.json "system_prompt_by_domain" = {domain: {"default": ..., "<tier>": ...}}.
+    variant (e.g. "v2", config prompt_variants, PROPOSED): a per-type prompt chosen by the Decider's PREDICTED type
+    `type_`; types the variant does not cover keep the prompts above."""
+    if variant:
+        v = CONFIG["prompt_variants"][variant]
+        byt = v["system_prompt_by_type"].get(type_ or "")
+        if byt:
+            biz = v.get("business", {})
+            return byt.get(tier, byt["default"]).format(business=biz.get(domain or "retail", biz.get("_default", "an online retail store")))
     dom = CONFIG.get("system_prompt_by_domain", {}).get(domain or "retail")
     if dom:
         return dom.get(tier, dom["default"])
     return CONFIG.get("system_prompt_by_tier", {}).get(tier, CONFIG["system_prompt"])
 
 
-def ask(tier: str, prompt: str, domain: str | None = None) -> Answer:
+def ask(tier: str, prompt: str, domain: str | None = None, type_: str | None = None,
+        variant: str | None = None) -> Answer:
     m = CONFIG["models"][tier]
     model_price(tier)  # no price -> no paid call
     check_budget(what=f"call to {m['id']}")
@@ -134,7 +143,7 @@ def ask(tier: str, prompt: str, domain: str | None = None) -> Answer:
     t0 = time.perf_counter()
     r = client().converse(
         modelId=m["id"],
-        system=[{"text": system_prompt(tier, domain)}],
+        system=[{"text": system_prompt(tier, domain, type_, variant)}],
         messages=[{"role": "user", "content": [{"text": prompt}]}],
         inferenceConfig=inf,
     )
@@ -238,12 +247,18 @@ def judge_cost_estimate(prompt_chars: int, answer_chars: int, rubric_key: str, r
     return judge_cost(chars / 4, out)
 
 
-def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None, rubric_key: str | None = None) -> dict:
+def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None, rubric_key: str | None = None,
+          model: dict | None = None) -> dict:
     """LLM-as-judge with a binary rubric. Returns {"pass": bool, "reason": str}.
 
     The 50 live-demo requests have no reference answer (expected=None, rubric = slice). Held-out/dev rows carry
-    a dataset reference and their own rubric key; both are passed through unchanged."""
-    judge_price()  # no price -> no paid call
+    a dataset reference and their own rubric key; both are passed through unchanged.
+    model: another judge with the same prompt (e.g. config cross_family_check, {"id", "in", "out", "max_tokens"})."""
+    jm = model or CONFIG["judge"]
+    if model is None:
+        judge_price()  # no price -> no paid call
+    elif not isinstance(model.get("in"), (int, float)) or not isinstance(model.get("out"), (int, float)):
+        raise SystemExit(f"refused: no price for judge {model.get('id')}")
     check_budget(what="reference judge call")
     rubric = RUBRICS[rubric_key or slice_name]
     ref = f"Reference (from the dataset's labels; treat it as correct):\n{expected}\n\n" if expected is not None else ""
@@ -253,16 +268,18 @@ def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None
         'Reply with ONLY a JSON object: {"pass": true|false, "reason": "<one sentence>"}'
     )
     r = client().converse(
-        modelId=CONFIG["judge"]["id"],
+        modelId=jm["id"],
         messages=[{"role": "user", "content": [{"text": instr}]}],
-        inferenceConfig={"maxTokens": 1200},  # judge rejects `temperature`; 300 truncated its JSON
+        inferenceConfig={"maxTokens": jm.get("max_tokens", 1200)},  # Sol rejects `temperature`; 300 truncated its JSON
     )
     raw = "".join(c.get("text", "") for c in r["output"]["message"]["content"]).strip()
     u = r.get("usage", {})
     usage = {"judge_input_tokens": u.get("inputTokens"), "judge_output_tokens": u.get("outputTokens")}
     if usage["judge_input_tokens"] is not None:
-        usage["judge_cost_usd"] = judge_cost(usage["judge_input_tokens"], usage["judge_output_tokens"] or 0)
-        record_spend(CONFIG["judge"]["id"], usage["judge_cost_usd"], os.environ.get("DEMO_STEP", "reference_judge"),
+        usage["judge_cost_usd"] = (judge_cost(usage["judge_input_tokens"], usage["judge_output_tokens"] or 0)
+                                   if model is None else (usage["judge_input_tokens"] * model["in"] +
+                                                          (usage["judge_output_tokens"] or 0) * model["out"]) / 1e6)
+        record_spend(jm["id"], usage["judge_cost_usd"], os.environ.get("DEMO_STEP", "reference_judge"),
                      usage["judge_input_tokens"], usage["judge_output_tokens"] or 0)
     start, end = raw.find("{"), raw.rfind("}")
     try:
