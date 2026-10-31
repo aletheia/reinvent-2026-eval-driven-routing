@@ -122,4 +122,4 @@ The free dev replay with cross-validation shows a per-type rule with the same qu
   decision 19.
 - **Marketplace agreements (decision 36).** Luca's stated intent is that the agreements should be accepted.
   Open question 3 stays open: the engineer waits for Luca's explicit, direct yes before accepting the agreements for
-  Haiku 4.5, GPT-5.6 Luna and GPT-6 Luna (and Sonnet / GPT Terra if needed), because acceptance cannot be undone.
+  Haiku 4.5, Haiku 5.5, GPT-5.6 Luna and GPT-6 Luna (and Sonnet / GPT Terra if needed), because acceptance cannot be undone.
