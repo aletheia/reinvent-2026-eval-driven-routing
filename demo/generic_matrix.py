@@ -73,6 +73,7 @@ def answer(m: dict, lv: str, text: str, shape: tuple[dict, dict] | None = None, 
           "messages": [{"role": "user", "content": [{"text": text}]}], "inferenceConfig": inf}
     if extra:
         kw["additionalModelRequestFields"] = extra
+    t_start = time.time()
     t0 = time.perf_counter()
     r = (cl or models.client()).converse(**kw)
     lat = (time.perf_counter() - t0) * 1000
@@ -82,7 +83,7 @@ def answer(m: dict, lv: str, text: str, shape: tuple[dict, dict] | None = None, 
     tin, tout = u.get("inputTokens", 0), u.get("outputTokens", 0)
     usd = (tin * m["in"] + tout * m["out"]) / 1e6
     models.record_spend(m["id"], usd, os.environ.get("DEMO_STEP", f"generic.{m['key']}.{lv}.dev"), tin, tout)
-    return {"text": out, "in": tin, "out": tout, "cost_usd": usd, "latency_ms": round(lat, 1),
+    return {"text": out, "in": tin, "out": tout, "cost_usd": usd, "latency_ms": round(lat, 1), "t_start": t_start,
             "server_latency_ms": r.get("metrics", {}).get("latencyMs"),
             "retries": r.get("ResponseMetadata", {}).get("RetryAttempts", 0), "stop": r.get("stopReason"),
             "has_reasoning_block": any("reasoningContent" in x for x in content)}
@@ -269,6 +270,21 @@ def pct(xs, q):
     return xs[lo] + (xs[hi] - xs[lo]) * (i - lo)
 
 
+WARMUP_N = int(G.get("latency", {}).get("warmup_discard_per_cell", 10))
+
+
+def warmup_ids(d: dict, n: int = WARMUP_N) -> set:
+    """Tech-e-lla latency rule: the first n answer calls of a cell (by start time) are warm-up / cold calls and are
+    excluded from latency percentiles (never from quality or cost). Empty if the cell has no start times."""
+    xs = [(e["t_start"], rid) for rid, e in d.items() if isinstance(e, dict) and "t_start" in e]
+    return {rid for _, rid in sorted(xs)[:n]}
+
+
+def lat_stats(xs: list) -> dict:
+    """Latency is reported as p50 and p95 only (never the mean)."""
+    return {"p50_ms": pct(xs, .5), "p95_ms": pct(xs, .95), "n_latency": len(xs)}
+
+
 def final_verdict(e: dict, family: str) -> bool:
     """Lower-value rule for Sol's own family: an OpenAI-family answer passes only if Sol AND DeepSeek pass it."""
     if family == OPENAI and "cross_pass" in e:
@@ -284,12 +300,14 @@ def cell_table() -> list[dict]:
         if not d:
             continue
         es = [d[i] for i in ids if i in d]
+        warm = warmup_ids(d)
+        ls = [d[i]["latency_ms"] for i in ids if i in d and i not in warm]
         row = {"cell": cell_name(m, lv), "model": m["key"], "class": m["class"], "level": lv, "n": len(es),
                "quality_final": sum(final_verdict(e, m["family"]) for e in es) / len(es),
                "quality_sol": sum(bool(e["pass"]) for e in es) / len(es),
                "cost_answers_per_360": sum(e["cost_usd"] for e in es) * 360 / len(es),
-               "out_tokens_mean": statistics.mean(e["out"] for e in es),
-               "p50_ms": pct([e["latency_ms"] for e in es], .5), "p95_ms": pct([e["latency_ms"] for e in es], .95),
+               "out_tokens_median": statistics.median(e["out"] for e in es),
+               **lat_stats(ls), "warmup_excluded": len(warm),
                "retried": sum(1 for e in es if e.get("retries")), "max_tokens_stops": sum(e.get("stop") == "max_tokens" for e in es),
                "by_slice": {}}
         if m["family"] == OPENAI:
@@ -300,8 +318,8 @@ def cell_table() -> list[dict]:
             ss = [e for e in es if e["slice"] == sl]
             if ss:
                 row["by_slice"][sl] = {"quality_final": sum(final_verdict(e, m["family"]) for e in ss) / len(ss),
-                                       "p50_ms": pct([e["latency_ms"] for e in ss], .5),
-                                       "p95_ms": pct([e["latency_ms"] for e in ss], .95)}
+                                       **lat_stats([d[i]["latency_ms"] for i in ids if i in d and i not in warm
+                                                    and d[i]["slice"] == sl])}
         out.append(row)
     return out
 
@@ -350,20 +368,23 @@ def arms_generic(complete: dict, large: tuple[str, str] = ("opus-5.5", "medium")
         m = ms_[key]
         d = complete[(key, lv)]
         bench, lj = {}, {}
+        warm = {"small": warmup_ids(d), "large": warmup_ids(big)}
         for rid in big:
             for tier, src, fam in (("small", d, m["family"]), ("large", big, ms_[large[0]]["family"])):
                 e = src[rid]
                 bench[f"{rid}:{tier}"] = {"text": e["text"], "cost_usd": e["cost_usd"], "pass": final_verdict(e, fam),
+                                          "warmup": rid in warm[tier],
                                           "latency_ms": e["latency_ms"], "output_tokens": e["out"], "input_tokens": e["in"],
                                           "slice": e["slice"]}
                 lj[f"{rid}:{tier}"] = {"pass": bool(e["lj_pass"]), "cost_usd": e["lj_cost_usd"], "type": e["pred"]}
         rec = er.Recorded("dev", bench=bench, lj=lj)
         rec.model_id = {"small": m["id"], "large": ms_[large[0]]["id"]}
-        items, typ = sp.per_item((stream, dec, rec, p0, st, agr))
+        items, typ, lat = sp.per_item((stream, dec, rec, p0, st, agr), latency=True)
         g = ministral_gate({(key, lv): d, large: big})
         gate = {t: bool(g.get(t, {}).get("gate")) and t == "reasoning" for t in sp.TYPES}
         arms.append(sp.arm(f"{key}:{lv}+ministral-3-14b:none", f"{key}:{lv}", "ministral-3-14b:none", items, gate,
                            f"generic/{key}.{lv}.dev.json"))
+        arms[-1]["lat"] = lat
     return arms, typ, {"stream": stream}
 
 
@@ -379,17 +400,21 @@ def reasoning_replay(arms: list, typ: dict) -> dict:
     return out
 
 
-def report(freeze: bool = False, scope: str = "global") -> dict:
-    import select_policy as sp
-    complete = {}
+def complete_cells() -> tuple[dict, list]:
+    complete, missing = {}, []
     ids = {r["id"] for r in dev_rows()}
-    missing = []
     for m, lv in cells():
         d = load_cell(m, lv)
         if d and ids <= set(d):
             complete[(m["key"], lv)] = d
         else:
             missing.append(f"{cell_name(m, lv)}: {len(d or {})}/360")
+    return complete, missing
+
+
+def report(freeze: bool = False, scope: str = "global") -> dict:
+    import select_policy as sp
+    complete, missing = complete_cells()
     table = cell_table()
     gate = ministral_gate(complete)
     res = {"cells": table, "missing": missing, "ministral_gate_pooled": gate}
@@ -403,19 +428,13 @@ def report(freeze: bool = False, scope: str = "global") -> dict:
         res["cv"] = cvr
         (DIR / f"select_policy.generic.{scope}.json").write_text(json.dumps(cvr, indent=1) + "\n")
         (DIR / f"select_policy.generic.{scope}.md").write_text(sp.md(cvr, f"generic ({scope})"))
-        if freeze:
-            class C:      # minimal context for frozen_record / inputs_sha
-                pass
-            c = [None, None, C(), None, None, None]
-            c[2].bench, c[2].lj = {}, {}
-            rec = sp.frozen_record(cvr, c, [{"name": a["name"], "cheap": a["cheap"], "judge": a["judge"],
-                                             "items": a["items"], "note": a["note"]} for a in arms], f"generic.{scope}")
-            rec["system_prompt"] = G["system_prompt"]
-            rec["strong_tier"] = "opus-5.5:medium"
-            rec["cells"] = {a["name"]: a["note"] for a in arms}
-            p = DIR / f"policy.frozen.generic.{scope}.json"
-            p.write_text(json.dumps(rec, indent=1) + "\n")
-            res["frozen"] = str(p)
+    if ("opus-5.5", "medium") in complete:
+        # Luca 2026-10-31 23:10: no margin pick. The frontier (frontier.py) is the selection output; --freeze freezes
+        # the dev-selected curve + one recommended config (the margin-based cv_joint above is kept for reference only).
+        import frontier
+        fr = frontier.dev(freeze)
+        res["frontier"] = {"front_4d": fr["front_4d"], "frozen_curve": fr["frozen_curve"],
+                           "recommended": fr["recommended"], "frozen": fr.get("frozen")}
     (DIR / "report.json").write_text(json.dumps(res, indent=1, default=str) + "\n")
     (DIR / "report.md").write_text(report_md(res))
     print((DIR / "report.md").read_text())
@@ -425,15 +444,17 @@ def report(freeze: bool = False, scope: str = "global") -> dict:
 def report_md(res: dict) -> str:
     L = ["## Generic-prompt matrix on dev (360 items per cell)", "",
          "Quality = final verdict (Sol; for OpenAI-family answers Sol AND DeepSeek). Cost = answer tokens only, per 360 "
-         "requests. Latency = wall clock of the answer call (client side, fixed worker count; includes SDK retries).", "",
-         "| cell | quality | Sol only | DeepSeek | answers $/360 | out tok | p50 s | p95 s | faq | extr | reas | oos | max_tokens stops |",
+         "requests. Latency = wall clock of the answer call (client side, us-east-1 runtime endpoint, 6 workers per cell; "
+         "includes SDK retries), first " + str(WARMUP_N) + " calls per cell excluded as warm-up; p50 / p95 only, never "
+         "the mean.", "",
+         "| cell | quality | Sol only | DeepSeek | answers $/360 | median out tok | p50 s | p95 s | faq | extr | reas | oos | max_tokens stops |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in sorted(res["cells"], key=lambda r: -r["quality_final"]):
         b = r["by_slice"]
         f = lambda s: f"{b[s]['quality_final']:.0%}" if s in b else "-"
         L.append(f"| {r['cell']} | **{r['quality_final']:.1%}** | {r['quality_sol']:.1%} | "
                  f"{'%.1f%%' % (100 * r['quality_deepseek']) if r.get('quality_deepseek') is not None else '-'} | "
-                 f"${r['cost_answers_per_360']:.3f} | {r['out_tokens_mean']:.0f} | {r['p50_ms'] / 1000:.1f} | "
+                 f"${r['cost_answers_per_360']:.3f} | {r['out_tokens_median']:.0f} | {r['p50_ms'] / 1000:.1f} | "
                  f"{r['p95_ms'] / 1000:.1f} | {f('faq')} | {f('extraction')} | {f('reasoning')} | {f('out_of_scope')} | "
                  f"{r['max_tokens_stops']} |")
     if res["missing"]:
@@ -444,7 +465,8 @@ def report_md(res: dict) -> str:
         L.append(f"- {t}: vs Sol {a['agreement_vs_sol']:.1%} (n={a['n']}), vs DeepSeek {x} (n={a['n_cross']}) -> "
                  f"{'OPEN' if a['gate'] else 'closed'}")
     if "cv" in res:
-        L += ["", "See select_policy.generic.*.md for the joint CV."]
+        L += ["", "Frontier vs always-Opus: frontier.dev.md (the selection output). select_policy.generic.*.md = the "
+              "older margin-based joint CV, kept for reference only (no margin is used to pick)."]
     return "\n".join(L) + "\n"
 
 

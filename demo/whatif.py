@@ -68,15 +68,14 @@ def opus_lj_pass(rec, decisions) -> dict[str, float]:
 
 def whatifs(c) -> list[dict]:
     stream, dec, rec, p0, st, agr = c
-    off = replace(p0, filter_enabled=False)
+    off = p0
     rows = []
     add = lambda name, pol, params=None, note="", **kw: rows.append(row(name, go(c, pol, params, **kw)[0], note))
     add("always Nova Micro", "always_small")
     add("always Opus 5.5", "always_large")
     add(f"static T={st}", "static", note="DISCUSSION §8 static")
-    add("dynamic, gate on (=a: learning only on reasoning), filter OFF", "dynamic", off, "§8 'dynamic' (sanity)")
-    add("dynamic, gate on, filter ON", "dynamic", replace(p0, filter_enabled=True), "(b) §8 'dynamic + filter'")
-    add("dynamic, gate OFF (learning on all 4 types), filter OFF", "dynamic", off, "contrast for (a)", agreement=None)
+    add("dynamic, gate on (=a: learning only on reasoning)", "dynamic", off, "§8 'dynamic' (sanity)")
+    add("dynamic, gate OFF (learning on all 4 types)", "dynamic", off, "contrast for (a)", agreement=None)
     for cap in (0.70, 0.80, 0.90, 0.95):
         for step in (0.05, 0.10):
             add(f"(c) cap {cap:.2f} step {step:.2f}", "dynamic", replace(off, t_max=cap, step=step))
@@ -97,7 +96,7 @@ def whatifs(c) -> list[dict]:
 def per_type_candidates(c) -> dict:
     """quality / cost per Decider type for every candidate policy (each run applies one policy to all types)."""
     stream, dec, rec, p0, st, agr = c
-    off = replace(p0, filter_enabled=False)
+    off = p0
     cands = {"always_small": ("always_small", None, None), "always_large": ("always_large", None, None),
              **{f"static:{t}": (f"static:{t}", None, None) for t in STATIC_GRID},
              "dynamic(cap .70)": ("dynamic", off, None), "dynamic(cap .95)": ("dynamic", replace(off, t_max=0.95), None),
@@ -136,7 +135,7 @@ def composite(c, cands: dict, rel: float, gated: bool = True) -> dict:
 
 def policy_map(choice: dict, p0, st) -> tuple[dict, object]:
     """Composite -> (policy_by_type, params). One dynamic variant per composite (they share one controller config)."""
-    pol, params = {}, replace(p0, filter_enabled=False)
+    pol, params = {}, p0
     for k, v in choice.items():
         n = v["policy"]
         if n.startswith("dynamic"):

@@ -213,22 +213,21 @@ def test_gold_pass_gsm8k_and_cuad():
     assert lj.gold_pass({"source": "banking77", "expected": "card_arrival"}, "anything") is None
 
 
-def test_filter_judges_uncertain_and_weights_random_sample():
-    r = DynamicRouter(params(filter_enabled=True, uncertain_below=0.8, random_rate=0.05, judge_rate=1.0),
-                      random.Random(1))
-    unc = [r.decide("faq", 0.6) for _ in range(200)]
-    assert all(d.judge and d.weight == 1.0 for d in unc)
-    conf = [r.decide("faq", 0.95) for _ in range(4000)]
-    judged = [d for d in conf if d.judge]
-    assert 0.03 < len(judged) / len(conf) < 0.07          # ~5% uniform sample, not judge_rate
-    assert all(abs(d.weight - 20.0) < 1e-9 for d in judged)
+def test_uniform_judge_sample_no_uncertainty_filter():
+    # DECISIONS.md 19 filter dropped (2026-10-31): low confidence does NOT force judging
+    r = DynamicRouter(params(judge_rate=0.1, explore_rate=0.0), random.Random(1))
+    unc = [r.decide("faq", 0.3) for _ in range(4000)]
+    judged = [d for d in unc if d.judge]
+    assert 0.07 < len(judged) / len(unc) < 0.13
+    assert all(abs(d.weight - 10.0) < 1e-9 for d in judged)
+    assert not hasattr(r.p, "filter_enabled")
 
 
 def test_hajek_mean_reweights_window():
     r = DynamicRouter(params(window=10, min_samples=100))
     for _ in range(4):
-        r.feedback("faq", "small", True, 1.0)       # uncertain items, judged with pi = 1
-    r.feedback("faq", "small", False, 20.0)         # one random-sample failure stands for 20 confident items
+        r.feedback("faq", "small", True, 1.0)       # explored items, judged with pi = 1
+    r.feedback("faq", "small", False, 20.0)         # one sampled failure at pi = 0.05 stands for 20 items
     assert abs(r.quality("faq") - 4 / 24) < 1e-9
     with pytest.raises(TypeError):
         r.feedback("faq", "small", True, 0.0)
@@ -362,8 +361,8 @@ def test_mock_tune_tradeoff_grid(capsys):
     class A:
         set, backend, seed = "dev", "mock", 20261202
     rec = simulate.tune(A())
-    assert {r["judge_rate"] for r in rec["grid"] if not r["filter"]} == {0.1, 0.2, 0.3}
-    assert {r["judge_rate"] for r in rec["grid"] if r["filter"]} == {None}
+    assert {r["judge_rate"] for r in rec["grid"]} == {0.1, 0.2, 0.3}
+    assert all("filter" not in r for r in rec["grid"])
     assert {r["min_samples"] for r in rec["grid"]} >= {5, 10, 15}
     assert all(r["total_cost"] == pytest.approx(r["candidate_cost"] + r["judge_cost"]) for r in rec["grid"])
     assert not simulate.TUNED.exists() or "mock" not in simulate.TUNED.read_text()  # mock never writes params

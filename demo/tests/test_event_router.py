@@ -137,7 +137,7 @@ def test_event_pipeline_reproduces_simulate_on_recorded_dev():
     gated, _ = simulate.apply_gate(p, st, True)
     _, ref = simulate.run(stream, dec, simulate.ReplayBackend("dev", False), gated, st)
     for strat, pol in er.STRATEGY_POLICIES.items():
-        log = er.run(stream, dec, rec, replace(p, filter_enabled=(strat == "dynamic_filter")), st,
+        log = er.run(stream, dec, rec, p, st,
                      {k: pol for k in TYPES}, agr)
         s = er.summarize(log)["ALL"]
         r = ref[strat]

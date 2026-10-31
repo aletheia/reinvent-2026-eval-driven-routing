@@ -67,7 +67,7 @@ def context(source: str = "recorded", set_name: str = "dev"):
 
 def candidates(p0) -> dict:
     from dataclasses import replace
-    off = replace(p0, filter_enabled=False)
+    off = p0
     return {"always_small": ("always_small", None), "always_large": ("always_large", None),
             "static": ("static", None),
             **{f"static:{t}": (f"static:{t}", None) for t in whatif.STATIC_GRID if t != 0.95},
@@ -77,25 +77,35 @@ def candidates(p0) -> dict:
             "cascade": ("cascade", None)}
 
 
-def per_item(c) -> tuple[dict, dict]:
-    """-> ({policy: {rid: (pass 0/1, running cost)}}, {rid: routed type}). One full-stream replay per policy, $0."""
+def per_item(c, latency: bool = False):
+    """-> ({policy: {rid: (pass 0/1, running cost)}}, {rid: routed type}). One full-stream replay per policy, $0.
+    latency=True adds a third dict {policy: {rid: (served latency ms, warm-up flag)}}: served latency = sum of the
+    answer calls on the request path (cheap + strong for an escalated cascade; the learning-judge call on a cascade
+    path is NOT included, so cascade latency is a lower bound); warm-up = any of those answers is flagged "warmup"."""
     stream, dec, rec, p0, st, agr = c
-    out, typ = {}, {}
+    out, typ, lat = {}, {}, {}
     for name, (pol, params) in candidates(p0).items():
         log = er.run(stream, dec, rec, params or p0, st, {k: pol for k in TYPES}, None)
         d: dict[str, list] = defaultdict(lambda: [0, 0.0])
+        lt: dict[str, list] = defaultdict(lambda: [0.0, False])
         for e in log.events:
             k = e["event"]
             if k == "RequestRouted":
                 typ[e["request_id"]] = e["type"]
             elif k == "AnswerProduced":
                 d[e["request_id"]][1] += e["cost_usd"]
+                if latency:
+                    x = lt[e["request_id"]]
+                    x[0] += e["latency_ms"]
+                    x[1] = x[1] or bool(rec.answer(e["request_id"], e["tier"]).get("warmup"))
             elif k == "JudgmentRecorded" and e["judge"] == "learning":
                 d[e["request_id"]][1] += e["cost_usd"]
             elif k == "JudgmentRecorded" and e["judge"] == "final":
                 d[e["request_id"]][0] = int(e["verdict"])
         out[name] = {r: tuple(v) for r, v in d.items()}
-    return out, typ
+        if latency:
+            lat[name] = {r: tuple(v) for r, v in lt.items()}
+    return (out, typ, lat) if latency else (out, typ)
 
 
 def select(items: dict, typ: dict, ids, rel: float, gate: dict) -> dict:

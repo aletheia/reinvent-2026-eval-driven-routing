@@ -7,11 +7,9 @@ Per request:
      controller keeps seeing the cheap tier on low-confidence traffic and can detect recovery.
   4. After answering, the LEARNING JUDGE (learning_judge.py: a second small model from another family, not the
      Decider) scores a sample of responses. It is LABEL-FREE: it sees the request, the answer and the predicted
-     type only. Sampling (DECISIONS.md 19):
-       filter OFF: uniform judge_rate sample (inclusion probability pi = judge_rate);
-       filter ON : every response with Decider confidence < uncertain_below (pi = 1) plus a uniform random_rate
-                   sample of the confident rest (pi = random_rate), so confident errors are still seen;
-       explored responses are always judged (pi = 1) when judge_explored.
+     type only. Sampling: a uniform judge_rate sample (inclusion probability pi = judge_rate); explored responses
+     are always judged (pi = 1) when judge_explored. (The Decider-uncertainty filter of DECISIONS.md 19 was
+     DROPPED on Luca's instruction, 2026-10-31 23:10 Rome; see DECISIONS.md Open items.)
      Each verdict carries weight 1/pi (inverse inclusion probability).
   5. Cheap-tier verdicts for type k go into a sliding window. Once the window has min_samples and at least
      cooldown new verdicts since the last move, the window quality is the weighted (Hajek / Horvitz-Thompson)
@@ -51,9 +49,6 @@ class Params:
     feedback_delay: int = 0
     seed: int = 20261202
     latency_fallback: dict = field(default_factory=lambda: {"enabled": False})
-    filter_enabled: bool = False
-    uncertain_below: float = 0.80
-    random_rate: float = 0.05
     static_types: dict = field(default_factory=dict)   # agreement-gated types -> fixed static T
     floor_by_type: dict = field(default_factory=dict)  # optional per-type floor (learning-judge units); else floor
 
@@ -64,9 +59,6 @@ class Params:
             cfg = CONFIG["dynamic_router"]
         known = cls.__dataclass_fields__
         kw = {k: v for k, v in cfg.items() if k in known}
-        f = cfg.get("filter", {})
-        kw.update({"filter_enabled": f.get("enabled", False), "uncertain_below": f.get("uncertain_below", 0.80),
-                   "random_rate": f.get("random_rate", 0.05)})
         kw.update(overrides)
         return cls(**kw)
 
@@ -119,10 +111,6 @@ class DynamicRouter:
         tier = (strong if chosen == cheap else cheap) if explored else chosen
         if explored and self.p.judge_explored:
             judge, pi = True, 1.0
-        elif self.p.filter_enabled and confidence < self.p.uncertain_below:
-            judge, pi = True, 1.0
-        elif self.p.filter_enabled:
-            judge, pi = r_judge < self.p.random_rate, self.p.random_rate
         else:
             judge, pi = r_judge < self.p.judge_rate, self.p.judge_rate
         return Decision(tier, chosen, explored, judge, type_, confidence, 1.0 / pi if pi > 0 else 0.0)

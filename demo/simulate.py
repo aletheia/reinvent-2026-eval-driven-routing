@@ -7,9 +7,8 @@ Opus 5.5 (config.json models.small / models.large, dynamic_router.cheap_tier / s
   always_large   strong tier for every request (= always Opus 5.5)
   static         cheap tier if Decider confidence >= T (dev threshold file, else config 0.45), else strong
   dynamic        dynamic_router.DynamicRouter: per-type T_k learned online from the LEARNING JUDGE (learning_judge.py,
-                 Ministral 3 14B, label-free), uniform judge_rate sample (filter OFF)
-  dynamic_filter the same with the Decider-uncertainty filter ON (+ random_rate uniform sample, inverse-probability
-                 weights; DECISIONS.md 19)
+                 Ministral 3 14B, label-free), uniform judge_rate sample
+  (the Decider-uncertainty filter strategy of DECISIONS.md 19 was dropped, Luca 2026-10-31 23:10 Rome)
 Agreement gate (DECISIONS.md 18): replay runs load data/agreement.dev.json; a type below 85% agreement with
 GPT-5.6 Sol on DEV is routed by the static rule inside the dynamic strategies (`--no-gate` to ignore).
 
@@ -28,8 +27,8 @@ COST ACCOUNTING (all USD, config.json prices)
   total      shown two ways: setup as a fixed offset (setup + running) and amortised (running + setup*step/N)
 
 Scenarios: stream (whole set, seeded order) · shift (Banking77 FAQ -> GSM8K burst -> Banking77 FAQ) ·
-           stress (Banking77 FAQ -> burst of GSM8K items the Decider classifies CONFIDENTLY (conf >= the filter's
-           uncertain_below, so they go to Nova Micro and the filter skips them) and that Nova Micro gets WRONG per the
+           stress (Banking77 FAQ -> burst of GSM8K items the Decider classifies CONFIDENTLY (conf >= STRESS_CONF_MIN
+           = 0.80, so they go to Nova Micro) and that Nova Micro gets WRONG per the
            final vote -> Banking77 FAQ). The labels/final vote only pick the scenario's items (harness side).
 Backends:  mock (deterministic SIMULATION, no network) · replay (cached answers + reference verdicts from
            benchmark.<set>.json; label-free verdicts cached in data/judge_free.<set>.json, fetched from the
@@ -62,8 +61,9 @@ TYPES = ["faq", "extraction", "reasoning", "out_of_scope"]
 DYN_DECISIONS = {k: evalsets.DATA_DIR / f"router_decisions.dynamic.{k}.json" for k in ("dev", "heldout")}
 JUDGE_FREE = {k: evalsets.DATA_DIR / f"judge_free.{k}.json" for k in ("dev", "heldout")}
 TUNED = evalsets.DATA_DIR / "dynamic_params.dev_calib_v1.json"
-STRATEGIES = ("always_small", "always_large", "static", "dynamic", "dynamic_filter")
-DYNAMIC = ("dynamic", "dynamic_filter")
+STRATEGIES = ("always_small", "always_large", "static", "dynamic")
+DYNAMIC = ("dynamic",)
+STRESS_CONF_MIN = 0.80   # stress scenario: 'confident' Decider decisions (was the dropped filter's uncertain_below)
 STATIC_T_FILE = evalsets.DATA_DIR / "threshold.static4.dev.json"   # simulate.py calibrate-static (dev only)
 OUT_TOK = {"faq": 70, "out_of_scope": 70, "extraction": 120, "reasoning": 300, "ambiguous": 60}
 
@@ -238,7 +238,7 @@ def order(rows: list[dict], scenario: str, seed: int) -> list[dict]:
 def stress_order(rows: list[dict], decisions: dict, backend, seed: int, conf_min: float, cheap: str = "small",
                  max_burst: int | None = None) -> tuple[list[dict], dict]:
     """Banking77 half -> burst of 'confident errors' -> Banking77 half. Burst = GSM8K items with Decider confidence
-    >= conf_min (routed to the cheap tier at any T <= t_max, skipped by the uncertainty filter) whose cheap-tier
+    >= conf_min (routed to the cheap tier at any T <= t_max) whose cheap-tier
     answer FAILS the final vote. Harness-side selection; the router never sees why an item is in the burst."""
     rng = random.Random(f"{seed}:order:stress")
     faq = sorted((r for r in rows if r["source"] == "banking77"), key=lambda r: r["id"])
@@ -270,9 +270,7 @@ def run(rows: list[dict], decisions: dict, backend, params: Params, static_t: fl
     for strat in strategies:
         dyn = None
         if strat in DYNAMIC:
-            # same RNG stream for both variants: only the sampling rule differs
-            dyn = DynamicRouter(replace(params, filter_enabled=(strat == "dynamic_filter")),
-                                random.Random(f"{params.seed}:dynamic"))
+            dyn = DynamicRouter(params, random.Random(f"{params.seed}:dynamic"))
         fixed = setup.get(strat, {}).get("total", 0.0)
         pending: list[tuple[int, str, str, bool, float]] = []
         cand = jcost = 0.0
@@ -355,7 +353,11 @@ def write_csv(log: list[dict], path) -> None:
 def load_params(use_tuned: bool, **over) -> Params:
     p = Params.from_config(**over)
     if use_tuned and TUNED.exists():
-        p = replace(p, **json.loads(TUNED.read_text())["params"])
+        tuned = json.loads(TUNED.read_text())["params"]
+        # recorded before the uncertainty filter was dropped (DECISIONS.md 19). Every strategy overrode this flag
+        # (dynamic -> OFF), so ignoring it reproduces all recorded 'dynamic' results exactly.
+        tuned.pop("filter_enabled", None)
+        p = replace(p, **tuned)
     return p
 
 
@@ -425,8 +427,7 @@ def setup_costs(kind: str) -> dict:
     base = {"dev_benchmark_candidate": dev["candidate"], "dev_benchmark_judge": dev["judge"],
             "dev_benchmark_calls": dev["calls"], "dev_benchmark_recorded_share": dev["recorded_share"]}
     dyn = {**base, "tuning_label_free_judge": tune_cost, "tuning_source": tune_src, "total": bench_total + tune_cost}
-    return {"static": {**base, "threshold_calibration": 0.0, "total": bench_total}, "dynamic": dyn,
-            "dynamic_filter": dict(dyn)}
+    return {"static": {**base, "threshold_calibration": 0.0, "total": bench_total}, "dynamic": dyn}
 
 
 def calibrate_static(args) -> dict:
@@ -470,7 +471,7 @@ def apply_gate(p: Params, static_t: float, use_gate: bool) -> tuple[Params, dict
 
 # ------------------------------------------------------------------ tuning (dev only)
 GRID = {"judge_rate": [0.1, 0.2, 0.3], "window_min": [(10, 5), (10, 10), (20, 5), (20, 10), (20, 15), (30, 5), (30, 10), (30, 15)],
-        "step": [0.02, 0.05], "t0": [0.40, 0.45, 0.55], "filter": [False, True]}
+        "step": [0.02, 0.05], "t0": [0.40, 0.45, 0.55]}
 
 
 def burst_reaction(rows_shift: list[dict], log: list[dict]) -> int | None:
@@ -511,12 +512,10 @@ def tune(args) -> dict:
     decisions = get_decisions(args.backend, "dev", rows, args.seed)
     stream, shift = order(rows, "stream", args.seed), order(rows, "shift", args.seed)
     results, judged_keys, judged_cost = [], {}, 0.0
-    for jr, (window, min_s), step, t0, filt in itertools.product(*GRID.values()):
-        if filt and jr != GRID["judge_rate"][0]:
-            continue   # filter ON ignores judge_rate (random_rate + uncertainty); one copy is enough
+    for jr, (window, min_s), step, t0 in itertools.product(*GRID.values()):
         p = replace(base, judge_rate=jr, window=window, min_samples=min_s, step=step,
                     t_init={k: t0 for k in base.types})
-        strat = ("dynamic_filter",) if filt else ("dynamic",)
+        strat = ("dynamic",)
         be = make_backend(args.backend, "dev", args.seed, getattr(args, "allow_calls", False))
         log, s = run(stream, decisions, be, p, static_threshold(), strat)
         for r in log:
@@ -529,7 +528,7 @@ def tune(args) -> dict:
                 judged_keys[f"{r['id']}:{r['tier']}:{r['pred']}"] = r["cost_judge"]
         d = s[strat[0]]
         jq = [v for v in d["judged_quality"].values() if v is not None]
-        results.append({"filter": filt, "judge_rate": None if filt else jr, "window": window, "min_samples": min_s, "step": step, "t0": t0,
+        results.append({"judge_rate": jr, "window": window, "min_samples": min_s, "step": step, "t0": t0,
                         "total_cost": d["cost_running"], "candidate_cost": d["cost_candidate"],
                         "judge_cost": d["cost_judge"], "quality": d["quality"],
                         "judged_quality_min": min(jq) if jq else None, "judged": d["judged"],
@@ -546,9 +545,8 @@ def tune(args) -> dict:
     print(f"{len(ok)}/{len(results)} configurations meet the floor; "
           + ("chosen: " if ok else "NONE meets the floor; highest-quality fallback: ") + json.dumps(best))
     print(f"distinct label-free judge calls for the whole grid: {len(judged_keys)} (~${judged_cost:.2f})")
-    params = {"judge_rate": best["judge_rate"] or base.judge_rate, "window": best["window"],
-              "min_samples": best["min_samples"], "step": best["step"], "t_init": {k: best["t0"] for k in base.types},
-              "filter_enabled": best["filter"]}
+    params = {"judge_rate": best["judge_rate"], "window": best["window"],
+              "min_samples": best["min_samples"], "step": best["step"], "t_init": {k: best["t0"] for k in base.types}}
     record = {"tuned_on": "dev", "backend": args.backend, "floor": base.floor, "feasible": bool(ok),
               "objective": "min total running cost (candidate + judge) s.t. reference-judged dev quality >= floor",
               "params": params, "best": best, "tuning_label_free_judge_calls": len(judged_keys),
@@ -573,19 +571,18 @@ def print_tradeoff(results: list[dict], floor: float, kind: str) -> None:
           f"(min total cost among configs meeting the floor, else max quality).")
     print(f"{'judge':>5} {'win':>4} {'min':>4} {'step':>5} {'t0':>5} {'cand $':>8} {'judge $':>8} {'total $':>8} "
           f"{'quality':>8} {'judged':>7} {'1st move':>8} {'burst→move':>10}")
-    keyf = lambda r: (r["filter"], r["judge_rate"] or 0, r["window"], r["min_samples"])
+    keyf = lambda r: (r["judge_rate"], r["window"], r["min_samples"])
     for key in sorted({keyf(r) for r in results}):
         grp = [r for r in results if keyf(r) == key]
         ok = [r for r in grp if r["quality"] >= floor]
         b = min(ok, key=lambda r: r["total_cost"]) if ok else max(grp, key=lambda r: r["quality"])
         fm = "-" if b["first_move"] is None else b["first_move"]
         br = "none" if b["burst_reaction"] is None else b["burst_reaction"]
-        jr = "filt" if b["filter"] else f"{b['judge_rate']:.1f}"
+        jr = f"{b['judge_rate']:.1f}"
         print(f"{jr:>5} {b['window']:>4} {b['min_samples']:>4} {b['step']:>5.2f} {b['t0']:>5.2f} "
               f"{b['candidate_cost']:>8.4f} {b['judge_cost']:>8.4f} {b['total_cost']:>8.4f} {b['quality']:>8.1%}"
               f"{'' if ok else '*':1} {b['judged']:>6} {fm!s:>8} {br!s:>10}")
-    print("judge 'filt' = uncertainty filter ON (+5% random, inverse-probability weights). "
-          "* = no configuration in this row meets the floor (highest quality shown). '1st move' = request # of the "
+    print("* = no configuration in this row meets the floor (highest quality shown). '1st move' = request # of the "
           "first T_k change on the dev stream; 'burst→move' = requests after the GSM8K burst starts (dev shift "
           "scenario) until T_reasoning rises.")
 
@@ -667,7 +664,7 @@ def main() -> None:
     params, gate = apply_gate(params, st, a.backend == "replay" and not a.no_gate)
     stress = None
     if a.scenario == "stress":
-        stream, stress = stress_order(rows, decisions, backend, a.seed, params.uncertain_below,
+        stream, stress = stress_order(rows, decisions, backend, a.seed, STRESS_CONF_MIN,
                                       next(iter(params.cheap_tier.values())))
         print(f"stress burst: {json.dumps(stress)}")
     else:

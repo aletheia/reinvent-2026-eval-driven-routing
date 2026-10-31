@@ -325,16 +325,16 @@ def dev_context(set_name: str = "dev"):
 
 STRATEGY_POLICIES = {
     "always_small": "always_small", "always_large": "always_large", "static": "static",
-    "dynamic": "dynamic", "dynamic_filter": "dynamic",
+    "dynamic": "dynamic",
 }
 
 
 def replay_strategies(set_name: str = "dev", write: bool = True) -> dict:
-    """The five simulate.py strategies through the event pipeline (gate on, as in DISCUSSION.md §8)."""
+    """The four simulate.py strategies through the event pipeline (gate on, as in DISCUSSION.md §8)."""
     stream, decisions, rec, params, st, agreement = dev_context(set_name)
     out = {}
     for strat, pol in STRATEGY_POLICIES.items():
-        p = replace(params, filter_enabled=(strat == "dynamic_filter"))
+        p = params
         log = EventLog(EVENTS_DIR / f"{set_name}.stream.{strat}.jsonl" if write else None, run=f"{set_name}.stream.{strat}")
         log = run(stream, decisions, rec, p, st, {k: pol for k in TYPES}, agreement, log)
         out[strat] = summarize(log)

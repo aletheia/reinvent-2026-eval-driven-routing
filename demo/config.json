@@ -116,18 +116,13 @@
       "include": true
     },
     "_tiers_note": "Luca's decision 2026-10-31: cheap tier = Nova Micro for every type, strong tier = Claude Opus 5.5. 'always_small' (always Nova Micro) and 'always_large' (always Opus 5.5) baselines in simulate.py; static router: Nova Micro if confidence >= T else Opus 5.5.",
-    "filter": {
-      "_note": "DECISIONS.md 19: optional Decider-uncertainty filter. ON: every cheap-tier answer with Decider confidence < uncertain_below is judged (inclusion prob 1) plus a uniform random_rate sample of the rest (inclusion prob random_rate); controller quality = inverse-inclusion-probability (Hajek / Horvitz-Thompson) weighted mean. OFF: uniform judge_rate sample, all weights equal. Explored answers are always judged (prob 1).",
-      "enabled": false,
-      "uncertain_below": 0.8,
-      "random_rate": 0.05
-    },
     "agreement_gate": {
       "_note": "DECISIONS.md 18: per request type, agreement of the learning judge with GPT-5.6 Sol on DEV must be >= min_agreement, else that type is not routed dynamically (falls back to the static rule, no learning, no judging). Computed by learning_judge.py agreement --set dev -> data/agreement.dev.json.",
       "min_agreement": 0.85,
       "min_n": 20,
       "_same_family_rule": "Tech-e-lla 2026-10-31 (accepted): a learning / small judge in the same family as the final judge (judge.family, today OpenAI: GPT-5.6 Luna, GPT-6 Luna, gpt-oss) is gated on min(agreement vs Sol, agreement vs cross_family_check = DeepSeek V3.2) measured on the same answers; without DeepSeek verdicts the gate stays closed."
-    }
+    },
+    "_filter_dropped_note": "DECISIONS.md 19 Decider-uncertainty filter DROPPED (Luca, 2026-10-31 23:10 Rome): removed from strategies and reports; judging is a uniform judge_rate sample (+ explored answers, pi = 1)."
   },
   "_models_note": "Luca's decision 2026-10-31: the held-out / dev / dynamic-router pipeline uses Nova Micro (cheap tier for ALL request types) and Claude Opus 5.5 (strong tier; replaces Sonnet 4.5). No Haiku. 'medium' is kept only for the legacy live50 stage demo policy and its recorded runs (see policy._luca_note); eval_tiers lists the tiers the held-out/dev benchmark runs.",
   "eval_tiers": [
@@ -135,7 +130,7 @@
     "large"
   ],
   "budget_usd": 200.0,
-  "_budget_note": "Luca 2026-10-31 23:02 Rome (1:1 chat, his words): 'S\u00ec: tetto $200, ...'. Cap raised from $65 to $200 cumulative. models.check_budget() enforces it from data/spend_ledger.jsonl (actual cost of every paid call). Earlier: 17:20 approval of ~$65.",
+  "_budget_note": "Luca 2026-10-31 23:02 Rome (1:1 chat, his words): 'Sì: tetto $200, ...'. Cap raised from $65 to $200 cumulative. models.check_budget() enforces it from data/spend_ledger.jsonl (actual cost of every paid call). Earlier: 17:20 approval of ~$65.",
   "learning_judge": {
     "_status": "PROPOSED, pending Luca (DECISIONS.md open item 'which small model is the learning judge').",
     "_role": "The dynamic router's learning signal (DECISIONS.md 18): sees the request AND the answer, outputs correct/incorrect. No dataset label, no reference answer. Separate from the routing Decider (Qwen 3.5 based) and from both candidates (Amazon Nova, Anthropic Opus) and from the final-vote judge (OpenAI GPT-5.6 Sol).",
@@ -158,7 +153,7 @@
   },
   "prompt_variants": {
     "_status": "PROPOSED, NOT RUN (2026-10-31 22:30). Prepared for ONE paid dev pass (prompt_fix.py run); needs Luca's OK. Selected on DEV only; held-out stays frozen and is used once.",
-    "_why": "Dev run (DISCUSSION.md \u00a78): Nova Micro answered GSM8K with the retail support prompt ('2-4 short sentences ... Please confirm on our help page') and often gave no final number (~32 output tokens, 30% pass); Opus 5.5 answered out-of-scope requests at length without saying they are out of scope (70.8% pass). Both prompts are chosen by the Decider's PREDICTED type at run time (the router knows nothing else), so a misclassified request gets the other type's prompt: the paid pass measures that too.",
+    "_why": "Dev run (DISCUSSION.md §8): Nova Micro answered GSM8K with the retail support prompt ('2-4 short sentences ... Please confirm on our help page') and often gave no final number (~32 output tokens, 30% pass); Opus 5.5 answered out-of-scope requests at length without saying they are out of scope (70.8% pass). Both prompts are chosen by the Decider's PREDICTED type at run time (the router knows nothing else), so a misclassified request gets the other type's prompt: the paid pass measures that too.",
     "v2": {
       "types": [
         "reasoning",
@@ -1071,6 +1066,29 @@
         "_note": "Sol as answerer is graded by Sol (self-judging): DeepSeek min rule applies."
       }
     ],
-    "_cap_note": "maxTokens per call (visible + reasoning). Same cap for every model at a level, so no model gets more room than another at the same level. Haiku budgets: budget + 1500."
+    "_cap_note": "maxTokens per call (visible + reasoning). Same cap for every model at a level, so no model gets more room than another at the same level. Haiku budgets: budget + 1500.",
+    "latency": {
+      "_note": "Tech-e-lla latency rules (adopted 2026-10-31 23:10 Rome): one region (bedrock-runtime us-east-1 endpoint for every call; global./us. inference profiles may serve from other regions, which Bedrock does not expose per call), the same client concurrency for every cell (6 worker threads per cell; 5 runner processes in parallel, one model group each), the first warmup_discard_per_cell answer calls of each cell (by start time) excluded as warm-up, p50 and p95 only, never the mean.",
+      "region": "us-east-1",
+      "workers_per_cell": 6,
+      "warmup_discard_per_cell": 10
+    },
+    "frontier": {
+      "_note": "Luca 2026-10-31 23:10 Rome: no fixed margin under Opus. frontier.py reports every configuration relative to always-Opus (opus-5.5:medium, generic prompt): dquality %, dcost %, dlatency p50 %, dlatency p95 %, Pareto front highlighted; nested CV reports the out-of-fold frontier and how stable it is. One recommended config is still frozen with the whole frontier.",
+      "rel_grid": [
+        0.8,
+        0.82,
+        0.84,
+        0.86,
+        0.88,
+        0.9,
+        0.92,
+        0.94,
+        0.96,
+        0.98,
+        1.0
+      ],
+      "front_stability_min": 0.5
+    }
   }
 }
