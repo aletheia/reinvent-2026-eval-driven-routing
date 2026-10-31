@@ -36,6 +36,10 @@ Decisions taken in the project room. Newest last. Times are Europe/Rome.
 | 30 | 2026-10-31 | Router learning from evaluation logs (Olivier's idea, now the event-based dynamic router): the idea is good but must be refined and improved, reasoning from the data of the demo runs. Rationale: on the held-out run the dynamic router is below the static one, so the mechanism is not ready as is. Consequence: changes to the event-based router are driven by demo-run data, not by intuition. | Luca |
 | 31 | 2026-10-31 | Evaluation event logs stay in the talk as the audit trail. Rationale: they show how each routing decision and score was reached. Consequence: the event log format is part of the demo and of the slides. | Luca |
 | 32 | 2026-10-31 | The other items from Thursday 29 Oct (delivery date of 30 Oct, calendar, human spot-check of Decider classifications, Las Vegas logistics) are not relevant to the talk content. Reasoning for decisions 22–31 is in [DISCUSSION.md](DISCUSSION.md). | Luca |
+| 33 | 2026-10-31 | The budget cap rises from $65 to $200 ($27.23 spent so far). Rationale: the larger model matrix (decision 25) does not fit the old cap. Consequence: the budget estimate for the matrix is checked against $200. | Luca |
+| 34 | 2026-10-31 | Margin below Opus: Luca does not set an acceptable margin himself. In the talk he asks the audience whether X% lower quality is acceptable in exchange for Y% lower cost and latency. Consequence: the deliverable is a quality/cost/latency curve of the candidate configurations relative to Always-Opus, not a single pass/fail threshold. Conditions for the curve: the configurations on the curve are chosen on dev and frozen before held-out; the whole curve is measured once on held-out, with confidence intervals; latency is measured for all models under the same conditions (same region, same concurrency, cold-start calls excluded) and reported as median and p95, not as the mean. | Luca, with Tech-e-lla's conditions |
+| 35 | 2026-10-31 | The uncertainty filter is removed. This settles decision 19. | Luca |
+| 36 | 2026-10-31 | Bedrock Marketplace agreements: Luca stated the agreements "should be accepted". Recorded as his stated intent. The engineer waits for Luca's explicit yes, given directly, before accepting the agreements for Haiku 4.5, GPT-5.6 Luna and GPT-6 Luna (and Sonnet / GPT Terra if needed), because acceptance cannot be undone. | Luca |
 
 ## Open
 - Exact DR1 and DR2 times (Monday 2 Nov and Friday 6 Nov), handled by TalksBot; then the email to Veliswa (cc Paxton Hall, Olivier, Sandhya Subramani).
@@ -43,9 +47,6 @@ Decisions taken in the project room. Newest last. Times are Europe/Rome.
 - Threshold cap: raise it, or set one per request type (Tech-e-lla's recommendation).
 - Stage demo recordings were made with Sonnet / Haiku: redo them with Opus 5.5 or keep them.
 - Outline, storyboard and script still name Sonnet as the strong model.
-- Whether the $65 budget cap still holds for the larger model matrix (decision 25); $27.23 spent so far.
-- Exact margin below Opus 5.5 for the quality floor (decision 22).
-- Whether GPT Terra and the Haiku / Luna models are reachable on Bedrock. Marketplace agreements for Haiku 4.5, Haiku 5.5, GPT-5.6 Luna and GPT-6 Luna are not yet accepted; accepting them is a billing step that needs Luca's explicit OK.
-- Whether the uncertainty filter is removed (decision 19).
+- Bedrock Marketplace agreements (decision 36): Luca's explicit, direct yes is still needed before accepting them for Haiku 4.5, GPT-5.6 Luna and GPT-6 Luna (and Sonnet / GPT Terra if needed). Until then, reachability of GPT Terra and the Haiku / Luna models on Bedrock is unconfirmed.
 - Redesign of the pending paid dev pass with generic prompts only (decision 28).
 - How the event-based dynamic router is refined, based on demo-run data (decision 30).

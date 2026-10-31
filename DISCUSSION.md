@@ -106,3 +106,20 @@ The free dev replay with cross-validation shows a per-type rule with the same qu
    Haiku 5.5, GPT-5.6 Luna and GPT-6 Luna are not yet accepted; accepting them is a billing step that needs
    Luca's explicit OK.
 4. Is the uncertainty filter removed (decision 19)? Still open.
+
+### Update: decisions 33–36
+- **Budget (decision 33).** The cap rises from $65 to $200; $27.23 is spent so far. Open question 1 is closed;
+  the budget estimate for the larger matrix is checked against $200.
+- **No fixed margin below Opus (decision 34).** Open question 2 is closed differently than expected: Luca does not
+  pick a margin. On stage he asks the audience whether X% lower quality is acceptable for Y% lower cost and latency.
+  The deliverable becomes a quality/cost/latency curve of the candidate configurations relative to Always-Opus,
+  not a pass/fail threshold. Conditions (Tech-e-lla):
+  1. The configurations on the curve are chosen on dev and frozen before held-out.
+  2. The whole curve is measured once on held-out, with confidence intervals.
+  3. Latency is measured for all models under the same conditions (same region, same concurrency, cold-start calls
+     excluded) and reported as median and p95, not as the mean.
+- **Filter removed (decision 35).** Open question 4 is closed: the uncertainty filter is removed, which settles
+  decision 19.
+- **Marketplace agreements (decision 36).** Luca's stated intent is that the agreements should be accepted.
+  Open question 3 stays open: the engineer waits for Luca's explicit, direct yes before accepting the agreements for
+  Haiku 4.5, GPT-5.6 Luna and GPT-6 Luna (and Sonnet / GPT Terra if needed), because acceptance cannot be undone.
