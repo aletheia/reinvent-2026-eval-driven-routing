@@ -28,7 +28,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 ## Before the session (15 min before doors)
 
-> 🎬 **ACTION** (both): pre-draw the session title, the four column dividers, and the EMPTY 3×3 grid of Drawing 5 (row and column labels only). Write "PARKING LOT" on the flip chart. Test every marker.
+> 🎬 **ACTION** (both): pre-draw the session title, the five column dividers, and the EMPTY 3×3 grid of Drawing 5 (row and column labels only). Write "PARKING LOT" on the flip chart. Test every marker.
 >
 > ![Board plan](board/board-plan.png)
 >
@@ -420,7 +420,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ❓ **ROOM**: expected answers: logging is off, quotas, data residency, nobody to label data. Write good ones on the parking lot.
 
-> 🎬 **ACTION**: Luca moves to column 4, bottom half, black marker.
+> 🎬 **ACTION**: Luca moves to column 5, top half, black marker.
 
 ---
 
@@ -430,7 +430,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 **LUCA:** Here's the uncomfortable part. The policy we just built is right on day one. On day ninety, it's quietly wrong. Traffic changes, models change, and nobody notices. So we need a loop.
 
-> ✏️ **DRAW** (Luca, black): the loop under Drawing 6: observe → drift? → re-benchmark → shadow → roll out / roll back. Then the "versions" line underneath.
+> ✏️ **DRAW** (Luca, black): the loop in column 5, top half: observe → drift? → re-benchmark → shadow → roll out / roll back. Then the "versions" line underneath.
 >
 > ![Drawing 7](board/d7-day90.png)
 
@@ -448,7 +448,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 ### Who judges the judge? What does judging cost? (≈ 3 min, inside Part 9)
 
-> 🎬 **ACTION**: if short on time, skip the failure-mode question above and go straight here. Olivier takes the black and green markers and goes to column 3, under Drawing 5. Luca stays in the room and asks the questions the audience is about to ask.
+> 🎬 **ACTION**: if short on time, skip the failure-mode question above and go straight here. Olivier takes the black and green markers and goes to column 5, under Drawing 7. Luca stays in the room and asks the questions the audience is about to ask.
 >
 > ✏️ **DRAW** (Olivier), Drawing 7b: Decider → Nova Micro $ / Opus 5.5 $$$ → answer → "judge which?" → cheap judge (green) → threshold per request type → back to the Decider. Then the dashed GPT-5.6 Sol box, the blue line, and the red box last.
 >

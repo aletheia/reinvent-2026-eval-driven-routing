@@ -53,7 +53,7 @@ Conventions
 
 ![Board plan](board/board-plan.png)
 
-Pre-draw before the session: the title, the four column dividers, the EMPTY 3×3 grid for D5 (row and column labels only). Everything else is drawn live. Max 5–6 boxes per drawing. Drawing 7b (who judges the judge) goes in column 3 under D5, so keep the D5 grid in the top part of that column.
+Pre-draw before the session: the title, the five column dividers, the EMPTY 3×3 grid for D5 (row and column labels only). Everything else is drawn live. Max 5–6 boxes per drawing. Columns follow the talk: D1 + D2 · D3 + D4 · D5 (whole column) · D6 + D8 underneath · D7 + D7b.
 
 ---
 
@@ -334,7 +334,7 @@ Rehearsal result (2026-10-15, Decider 2B on an M1 Pro, Bedrock us-east-1, 50 syn
 
 **What we're solving:** the policy is right on day 1 and quietly wrong on day 90 — traffic changes, models change.
 
-**Drawing 7 — the loop** (under Drawing 6)
+**Drawing 7 — the loop** (column 5, top half)
 
 ![Drawing 7](board/d7-day90.png)
 
@@ -353,7 +353,7 @@ _Grey numbered circles = stroke order. Grey text = notes for you, not drawn._
 
 **What we're solving:** Drawing 7 says "sample live traffic, judge it". The dynamic router (work in progress, DECISIONS.md 8–9 and 17–21) goes one step further: it learns a confidence threshold *per request type* from a judge that scores a sample of live answers. An L300 room will ask two questions right away: **what does all that judging cost**, and **who checks the judge**? We raise them ourselves. Reasoning: `DISCUSSION.md`.
 
-**Drawing 7b — who judges the judge** (column 3, under Drawing 5)
+**Drawing 7b — who judges the judge** (column 5, under Drawing 7)
 
 ![Drawing 7b](board/d7b-judge.png)
 
