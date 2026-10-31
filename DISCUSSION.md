@@ -74,3 +74,35 @@ because the same questions will come from the bar raisers and from the audience.
    its evaluation cost is the price of that safety. Weaker story, but true.
 
 Option 1 is the current plan. The run decides which story the data supports.
+
+## Decisions of 31 Oct 2026 and their impact
+
+Decisions 22–32 in [DECISIONS.md](DECISIONS.md). Starting point: the real held-out run (1,350 requests, $27.23):
+Always Nova Micro 53.0%, Always Opus 5.5 86.1%, Static T=0.95 85.6%, Dynamic 70.9%, Dynamic+filter 72.1%.
+The free dev replay with cross-validation shows a per-type rule with the same quality as static at about 11–14% lower cost.
+
+### What changes in the plan
+- **Prompt fixes are out.** The solution must be use-case independent. Per-task prompts (a final-number instruction
+  for Nova Micro on GSM8K, an explicit refusal for Opus on out-of-scope requests) are dropped. Prompts are generic and
+  identical across models and request types. The pending paid dev pass was built on those fixes and must be redesigned.
+- **The model matrix grows** to three tiers (small: GPT Luna / Haiku / Nova Micro; medium: Sonnet / GPT Terra;
+  large: Opus / GPT Sol), each at different reasoning levels. The budget estimate must be redone against the $65 cap
+  before any paid call; $27.23 is already spent.
+- **The quality floor becomes relative to Opus.** The talk first sets 90%, shows that no strategy reaches it
+  (Always Opus 86.1% on held-out), then defines the floor against Opus's quality.
+- **Latency is measured again**, for every strategy and request type, as a parameter of the evaluation.
+- **Demo numbers are recomputed on the full demo run.** The −63% cost, −72% latency and 88% figures come from
+  50 requests and are not used until then.
+- **The per-type router stays a hypothesis** until a frozen held-out run confirms it. The 11–14% saving comes from a
+  dev replay, not from held-out data.
+- Dynamic routing is evaluated for the reasoning type; the event-based router is refined from demo-run data, and its
+  event logs stay in the talk as the audit trail. Ministral 3 14B is the learning judge, GPT-5.6 Sol the reference judge.
+- The demo runs on Luca's M4 Pro, driven by Luca, with three tiers.
+
+### Open questions
+1. Does the $65 cap still hold with the larger matrix?
+2. What is the exact margin below Opus for the quality floor?
+3. Are GPT Terra and the Haiku / Luna models reachable on Bedrock? The Marketplace agreements for Haiku 4.5,
+   Haiku 5.5, GPT-5.6 Luna and GPT-6 Luna are not yet accepted; accepting them is a billing step that needs
+   Luca's explicit OK.
+4. Is the uncertainty filter removed (decision 19)? Still open.
