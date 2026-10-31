@@ -14,6 +14,11 @@ All commands run from `/Users/oleplus/.kiro/crew/workspace/reinvent-chalk-talk/d
 Models (config.json): Small = Nova Micro (with its own tuned prompt) · Medium = Claude Haiku 4.5 · Large = Claude Sonnet 4.5 · Judge = GPT-5.6 sol (different family).
 Policy (from our benchmark): FAQ → Micro, Extraction → Haiku, Reasoning → Sonnet (pinned), low confidence → Sonnet.
 
+> Branch `feat/dynamic-router` note (2026-10-31): Luca decided Opus 5.5 = strong tier and Nova Micro = cheap tier for the
+> held-out evaluation (see `PRICING.md`, `DECISIONS-dynamic-router.md`). `config.json` `models.large` is now Opus 5.5, so a
+> live run of this stage demo would call Opus; the recorded numbers and lines below are from the Sonnet/Haiku setup and are
+> unchanged. Whether the stage demo moves to Opus is an open question for Luca.
+
 ## 0. The short version: three scripts
 
 | When | Run | What it does |

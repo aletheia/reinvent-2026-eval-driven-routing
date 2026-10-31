@@ -25,6 +25,7 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
 import evalsets
+from models import CONFIG
 from sizing import wilson_interval
 
 OUT = evalsets.DATA_DIR / "judge_agreement.dev_calib_v1.json"
@@ -139,7 +140,7 @@ def main() -> None:
         bench = json.loads(evalsets.BENCHMARK_OUT["dev"].read_text())
         results = []
         for r in picked:
-            for tier in ("small", "medium", "large"):
+            for tier in CONFIG.get("eval_tiers", ["small", "large"]):
                 v = bench.get(f"{r['id']}:{tier}")
                 if v:
                     results.append({"id": r["id"], "tier": tier, "kind": f"model:{tier}", "judge": bool(v["pass"]),
@@ -151,6 +152,12 @@ def main() -> None:
     print(f"{len(picked)} CUAD dev items ({sum(r['positive'] for r in picked)} with a clause, "
           f"{len({r['label'] for r in picked})} categories, {len({r['contract'] for r in picked})} contracts) "
           f"-> {len(jobs)} judge calls")
+    from models import judge_cost_estimate, require_prices
+    require_prices([])  # judge price must be set
+    est = sum(judge_cost_estimate(len(r["prompt"]), len(c["text"]), "extraction_cuad", len(r["expected"])) for r, c in jobs)
+    worst = sum(judge_cost_estimate(len(r["prompt"]), len(c["text"]), "extraction_cuad", len(r["expected"]),
+                                    output_tokens=CONFIG["judge"].get("max_output_tokens", 1200)) for r, c in jobs)
+    print(f"estimated judge cost ~${est:.2f} (worst case ${worst:.2f} at the maxTokens cap)")
     if a.dry_run:
         for r, c in jobs[:6]:
             print(r["id"], r["label"], c["kind"], c["text"][:100])

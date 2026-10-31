@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import time
 from dataclasses import dataclass
@@ -25,9 +26,30 @@ class Answer:
     cost_usd: float
 
 
+def aws_profile() -> str:
+    """config.json aws_profile (hero-main), overridable per shell with DEMO_AWS_PROFILE."""
+    return os.environ.get("DEMO_AWS_PROFILE") or CONFIG["aws_profile"]
+
+
+def model_price(tier: str) -> tuple[float, float]:
+    """(in, out) USD per 1M tokens. Refuses (SystemExit) while a price is a placeholder (null)."""
+    m = CONFIG["models"][tier]
+    if not isinstance(m.get("in"), (int, float)) or not isinstance(m.get("out"), (int, float)):
+        raise SystemExit(f"refused: config.json models.{tier} ({m.get('id')}) has no price. Add the official Bedrock "
+                         "price first (see PRICING.md).")
+    return float(m["in"]), float(m["out"])
+
+
+def require_prices(tiers) -> None:
+    """Call before any paid or cost run: every candidate tier used and the judge must have a price."""
+    for t in tiers:
+        model_price(t)
+    judge_price()
+
+
 @lru_cache(maxsize=1)
 def client():
-    session = boto3.Session(profile_name=CONFIG["aws_profile"])
+    session = boto3.Session(profile_name=aws_profile())
     return session.client(
         "bedrock-runtime",
         region_name=CONFIG["region"],
@@ -36,8 +58,8 @@ def client():
 
 
 def cost(tier: str, input_tokens: int, output_tokens: int) -> float:
-    m = CONFIG["models"][tier]
-    return (input_tokens * m["in"] + output_tokens * m["out"]) / 1_000_000
+    pin, pout = model_price(tier)
+    return (input_tokens * pin + output_tokens * pout) / 1_000_000
 
 
 def system_prompt(tier: str, domain: str | None = None) -> str:
@@ -51,12 +73,16 @@ def system_prompt(tier: str, domain: str | None = None) -> str:
 
 def ask(tier: str, prompt: str, domain: str | None = None) -> Answer:
     m = CONFIG["models"][tier]
+    model_price(tier)  # no price -> no paid call
+    inf = {"maxTokens": m.get("max_tokens", CONFIG["max_tokens"])}
+    if m.get("temperature", 0) is not None:  # null = omit (e.g. Opus 5.5: adaptive thinking always on)
+        inf["temperature"] = m.get("temperature", 0)
     t0 = time.perf_counter()
     r = client().converse(
         modelId=m["id"],
         system=[{"text": system_prompt(tier, domain)}],
         messages=[{"role": "user", "content": [{"text": prompt}]}],
-        inferenceConfig={"maxTokens": CONFIG["max_tokens"], "temperature": 0},
+        inferenceConfig=inf,
     )
     latency_ms = (time.perf_counter() - t0) * 1000
     u = r["usage"]
@@ -127,11 +153,42 @@ LABEL_FREE_RUBRIC = {"faq": "free_faq", "extraction": "free_extraction", "reason
                      "out_of_scope": "free_out_of_scope"}
 
 
+def judge_price() -> tuple[float, float]:
+    """(in, out) USD per 1M tokens for the judge. Refuses (SystemExit) while the price is a placeholder, so no cost
+    run can start without it. Warns once the promotional price may have lapsed (config judge.price_valid_at_least_until)."""
+    j = CONFIG["judge"]
+    if not isinstance(j.get("in"), (int, float)) or not isinstance(j.get("out"), (int, float)):
+        raise SystemExit("refused: config.json judge.in/judge.out is not set (placeholder). Add the official Bedrock "
+                         "price for the judge model first (see PRICING.md).")
+    until = j.get("price_valid_at_least_until")
+    if until and time.strftime("%Y-%m-%d") > until and not getattr(judge_price, "_warned", False):
+        judge_price._warned = True
+        print(f"WARNING: judge price is a promotional rate documented until at least {until}; re-check PRICING.md")
+    return float(j["in"]), float(j["out"])
+
+
+def judge_cost(input_tokens: float, output_tokens: float) -> float:
+    pin, pout = judge_price()
+    return (input_tokens * pin + output_tokens * pout) / 1_000_000
+
+
+JUDGE_OVERHEAD_CHARS = 330  # fixed instruction text around rubric/request/answer (see judge())
+
+
+def judge_cost_estimate(prompt_chars: int, answer_chars: int, rubric_key: str, ref_chars: int = 0,
+                        output_tokens: float | None = None) -> float:
+    """Estimated cost of ONE judge call (chars/4 tokens in; output = config judge.est_output_tokens unless given)."""
+    chars = JUDGE_OVERHEAD_CHARS + len(RUBRICS[rubric_key]) + prompt_chars + answer_chars + (ref_chars + 60 if ref_chars else 0)
+    out = CONFIG["judge"].get("est_output_tokens", 400) if output_tokens is None else output_tokens
+    return judge_cost(chars / 4, out)
+
+
 def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None, rubric_key: str | None = None) -> dict:
     """LLM-as-judge with a binary rubric. Returns {"pass": bool, "reason": str}.
 
     The 50 live-demo requests have no reference answer (expected=None, rubric = slice). Held-out/dev rows carry
     a dataset reference and their own rubric key; both are passed through unchanged."""
+    judge_price()  # no price -> no paid call
     rubric = RUBRICS[rubric_key or slice_name]
     ref = f"Reference (from the dataset's labels; treat it as correct):\n{expected}\n\n" if expected is not None else ""
     instr = (
@@ -145,12 +202,16 @@ def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None
         inferenceConfig={"maxTokens": 1200},  # judge rejects `temperature`; 300 truncated its JSON
     )
     raw = "".join(c.get("text", "") for c in r["output"]["message"]["content"]).strip()
+    u = r.get("usage", {})
+    usage = {"judge_input_tokens": u.get("inputTokens"), "judge_output_tokens": u.get("outputTokens")}
+    if usage["judge_input_tokens"] is not None:
+        usage["judge_cost_usd"] = judge_cost(usage["judge_input_tokens"], usage["judge_output_tokens"] or 0)
     start, end = raw.find("{"), raw.rfind("}")
     try:
         out = json.loads(raw[start:end + 1])
-        return {"pass": bool(out["pass"]), "reason": str(out.get("reason", ""))}
+        return {"pass": bool(out["pass"]), "reason": str(out.get("reason", "")), **usage}
     except Exception:
-        return {"pass": False, "reason": f"UNPARSEABLE JUDGE OUTPUT: {raw[:200]}"}
+        return {"pass": False, "reason": f"UNPARSEABLE JUDGE OUTPUT: {raw[:200]}", **usage}
 
 
 if __name__ == "__main__":

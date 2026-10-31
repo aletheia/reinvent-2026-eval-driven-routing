@@ -23,7 +23,12 @@ from models import CONFIG, ask, judge
 
 ROOT = pathlib.Path(__file__).parent
 OUT = evalsets.BENCHMARK_OUT["live50"]  # re-pointed in main() from --set
-TIERS = list(CONFIG["models"])
+TIERS = list(CONFIG["models"])  # live50 (stage demo): every configured tier
+
+
+def tiers_for(set_name: str) -> list[str]:
+    """Held-out / dev: config eval_tiers (Luca 2026-10-31: Nova Micro + Opus 5.5). live50: all tiers."""
+    return TIERS if set_name == "live50" else list(CONFIG.get("eval_tiers", TIERS))
 
 
 def wilson_lower(passes: int, n: int, z: float = 1.645) -> float:
@@ -42,7 +47,8 @@ def run_one(row: dict, tier: str) -> dict:
     return {"id": row["id"], "tier": tier, "slice": row["slice"], "text": a.text,
             "input_tokens": a.input_tokens, "output_tokens": a.output_tokens,
             "latency_ms": round(a.latency_ms, 1), "cost_usd": a.cost_usd,
-            "pass": v["pass"], "reason": v["reason"]}
+            "pass": v["pass"], "reason": v["reason"],
+            **{k: v[k] for k in ("judge_input_tokens", "judge_output_tokens", "judge_cost_usd") if k in v}}
 
 
 def rejudge(cache: dict, rows: dict) -> None:
@@ -57,7 +63,8 @@ def rejudge(cache: dict, rows: dict) -> None:
             k = futs[f]
             try:
                 v = f.result()
-                cache[k].update({"pass": v["pass"], "reason": v["reason"], "rubric": RUBRIC_VERSION})
+                cache[k].update({"pass": v["pass"], "reason": v["reason"], "rubric": RUBRIC_VERSION,
+                                 **{x: v[x] for x in ("judge_input_tokens", "judge_output_tokens", "judge_cost_usd") if x in v}})
             except Exception as e:
                 print(k, "ERROR", e)
             if i % 20 == 0:
@@ -81,14 +88,33 @@ def report(cache: dict) -> None:
 def estimate(rows: list[dict], cache: dict) -> None:
     """Call counts + a rough cost estimate (chars/4 tokens in; output tokens from the live50 benchmark per slice)."""
     todo = [(r, t) for r in rows for t in TIERS if f"{r['id']}:{t}" not in cache]
+    print(candidate_and_judge_estimate(todo))
+
+
+def candidate_and_judge_estimate(todo: list[tuple[dict, str]], judged: bool = True) -> str:
+    """Estimate for (row, tier) candidate calls (+ one reference judge call each). Typical and worst case."""
+    from models import judge_cost_estimate, model_price
     sys_tok = 90
     out_tok = {"faq": 70, "out_of_scope": 70, "extraction": 120, "reasoning": 300, "ambiguous": 60}
-    tot = 0.0
+    from models import judge_cost_estimate
+    tot = cmax = jt = jmax = 0.0
     for r, t in todo:
         m = CONFIG["models"][t]
-        tot += ((len(r["prompt"]) / 4 + sys_tok) * m["in"] + out_tok.get(r["slice"], 150) * m["out"]) / 1e6
-    print(f"{len(todo)} candidate calls (Bedrock) + {len(todo)} judge calls ({CONFIG['judge']['id']}); "
-          f"candidate cost ~${tot:.2f} at config.json prices (judge cost not included: no price in config.json)")
+        pin, pout = model_price(t)
+        o = out_tok.get(r["slice"], 150)
+        tin = len(r["prompt"]) / 4 + sys_tok
+        tot += (tin * pin + (o + m.get("est_output_tokens_extra", 0)) * pout) / 1e6
+        cmax += (tin * pin + m.get("max_tokens", CONFIG["max_tokens"]) * pout) / 1e6
+        if judged:
+            ref = len(str(r.get("expected") or "")) if r.get("expected") is not None else 0
+            args = (len(r["prompt"]), o * 4, r.get("rubric") or r["slice"], ref)
+            jt += judge_cost_estimate(*args)
+            jmax += judge_cost_estimate(*args, output_tokens=CONFIG["judge"].get("max_output_tokens", 1200))
+    nj = len(todo) if judged else 0
+    return (f"{len(todo)} candidate calls (Bedrock) + {nj} judge calls ({CONFIG['judge']['id']})\n"
+            f"  typical: candidate ~${tot:.2f} + judge ~${jt:.2f} = ~${tot + jt:.2f}\n"
+            f"  worst case (every call hits its max_tokens cap): candidate ${cmax:.2f} + judge ${jmax:.2f} = ${cmax + jmax:.2f}\n"
+            f"  (config.json prices; output tokens assumed: see config judge.est_output_tokens, models.*.est_output_tokens_extra)")
 
 
 def main() -> None:
@@ -96,8 +122,12 @@ def main() -> None:
     global OUT
     from models import RUBRIC_VERSION
     set_name = sys.argv[sys.argv.index("--set") + 1] if "--set" in sys.argv else "live50"
+    global TIERS
     rows = evalsets.load(set_name)
     OUT = evalsets.BENCHMARK_OUT[set_name]
+    TIERS = tiers_for(set_name)
+    from models import require_prices
+    require_prices(TIERS)  # placeholder price -> refuse before any call or estimate
     print(f"set = {set_name} ({len(rows)} requests) -> {OUT.name}")
     cache = json.loads(OUT.read_text()) if OUT.exists() else {}
     if "--estimate" in sys.argv:

@@ -50,9 +50,9 @@ Attribution: the derived JSONL files contain text from these datasets, under the
 
 - **GSM8K contamination risk (high).** The GSM8K test set has been public since 2021 and is widely used in training and evaluation. Modern models (Nova, Claude, the GPT judge) may have seen the problems or their solutions. Its pass rates are probably **optimistic**. Read GSM8K as "can the cheap model do multi-step arithmetic at all", not as a clean generalization number. Mitigations if it matters: perturbed variants (e.g. GSM-Symbolic-style number swaps) or a private reasoning slice. `--gsm8k 0` drops it.
 - Banking77, CLINC150 and CUAD are public too and may be partly memorized. That matters less here because their labels are intents/spans, not answers.
-- **Domain shift.** Banking77 is retail banking, not the demo's retail store. Held-out rows carry `domain`, and `models.ask` uses `config.json` → `system_prompt_by_domain.banking` for them (DRAFT, [DECIDE]). The stage demo prompts are unchanged.
+- **Domain shift.** Banking77 is retail banking, not the demo's retail store. Held-out rows carry `domain`, and `models.ask` uses `config.json` → `system_prompt_by_domain.banking` for them (DRAFT, (proposed, pending Luca)). The stage demo prompts are unchanged.
 - **References are labels, not answers** for Banking77 (intent) and CLINC150 (out-of-scope). The judge checks that the answer serves the labelled intent / handles out-of-scope safely, using the new DRAFT rubrics `faq_banking`, `out_of_scope`, `reasoning_numeric`, `extraction_cuad` in `models.py`. Validate them on dev first (`judge_agreement.py`).
-- **CUAD output length.** Some reference clauses are long (up to ~2,800 characters). With `max_tokens: 400` a few extraction answers will be truncated and fail. [DECIDE] Raise `max_tokens` for the held-out run, or accept and report it.
+- **CUAD output length.** Some reference clauses are long (up to ~2,800 characters). With `max_tokens: 400` a few extraction answers will be truncated and fail. (proposed, pending Luca) Raise `max_tokens` for the held-out run, or accept and report it.
 
 ## Configurable builder options
 
@@ -82,7 +82,7 @@ uv run python benchmark.py --set heldout --estimate           # call count + cos
 # order of the real run (PAID / local model):
 uv run python judge_agreement.py                    # 1. judge vs CUAD on 50 dev items: 100 judge calls
 ./decider.sh start && uv run python calibrate.py --set dev     # 2. T from dev: 360 local Decider calls, 0 Bedrock
-uv run python benchmark.py --set heldout            # 3. 1,350 x 3 tiers = 4,050 Bedrock + 4,050 judge calls
+uv run python benchmark.py --set heldout            # 3. 1,350 x 2 eval tiers (Nova Micro, Opus 5.5) = 2,700 Bedrock + 2,700 judge calls
 uv run python calibrate.py --evaluate heldout       # 4. router on held-out with the FROZEN dev T: 1,350 local calls
 uv run python bootstrap.py --set heldout --tier large          # clustered CIs (no calls)
 uv run python bootstrap.py --set heldout --routed --vs large

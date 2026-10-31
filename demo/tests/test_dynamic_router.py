@@ -22,6 +22,12 @@ def test_config_defaults_load():
     p = Params.from_config()
     assert (p.t_min, p.t_max, p.floor, p.judge_rate, p.explore_rate) == (0.30, 0.70, 0.90, 0.10, 0.05)
     assert set(p.types) == set(CHEAP) and p.strong_tier == "large"
+    # Luca 2026-10-31: Nova Micro is the cheap tier for every type, Opus 5.5 the strong tier
+    assert set(p.cheap_tier.values()) == {"small"}
+    from models import CONFIG
+    assert CONFIG["models"]["small"]["id"] == "us.amazon.nova-micro-v1:0"
+    assert CONFIG["models"]["large"]["id"] == "us.anthropic.claude-opus-5-5"
+    assert CONFIG["eval_tiers"] == ["small", "large"] and CONFIG["aws_profile"] == "hero-main"
 
 
 def test_threshold_rule():
@@ -142,9 +148,7 @@ class _ById:
 def _run(rows, originals, seed=5):
     dec = simulate.mock_decisions(originals, seed)
     p = Params.from_config(seed=seed)
-    log, summ = simulate.run(rows, dec, _ById(simulate.MockBackend(seed), originals), p, 0.45,
-                             {"faq": "small", "extraction": "medium", "reasoning": "large", "fallback": "large"},
-                             ("dynamic",))
+    log, summ = simulate.run(rows, dec, _ById(simulate.MockBackend(seed), originals), p, 0.45, ("dynamic",))
     return [(r["tier"], r["judged"], r["explored"], tuple(r[f"T_{k}"] for k in simulate.TYPES)) for r in log], summ
 
 
@@ -175,8 +179,8 @@ def test_label_free_judge_gets_no_reference(monkeypatch, tmp_path):
     monkeypatch.setattr(models, "judge", fake_judge)
     b = simulate.ReplayBackend.__new__(simulate.ReplayBackend)
     b.jf, b.jf_path, b.allow, b.judge_calls, b.judged = {}, tmp_path / "jf.json", True, 0, set()
-    b.judge_free("p", simulate.Resp("answer", 0.0, 0.0, "x:small"), "extraction")
-    assert calls == [(None, "free_extraction")]
+    v, c = b.judge_free("p", simulate.Resp("answer", 0.0, 0.0, "x:small"), "extraction")
+    assert calls == [(None, "free_extraction")] and v is True and c > 0
     assert models.LABEL_FREE_RUBRIC.keys() == set(simulate.TYPES)
     assert all("Reference" not in models.RUBRICS[v] for v in models.LABEL_FREE_RUBRIC.values())
 
@@ -194,13 +198,12 @@ def test_harness_same_order_and_decide_before_feedback():
     s1, s2 = simulate.order(rows, "stream", 3), simulate.order(rows, "stream", 3)
     assert [r["id"] for r in s1] == [r["id"] for r in s2] and len(s1) == len(rows)
     log, summ = simulate.run(s1, simulate.mock_decisions(rows, 3), simulate.MockBackend(3),
-                             Params.from_config(seed=3, feedback_delay=10), 0.45,
-                             {"faq": "small", "extraction": "medium", "reasoning": "large", "fallback": "large"})
+                             Params.from_config(seed=3, feedback_delay=10), 0.45)
     for s in ("always_small", "always_large", "static", "dynamic"):
         assert [r["id"] for r in log if r["strategy"] == s] == [r["id"] for r in s1]
     assert summ["always_small"]["tiers"] == {"small": len(rows)}
     assert summ["always_large"]["tiers"] == {"large": len(rows)}
-    assert summ["always_small"]["cost"] < summ["dynamic"]["cost"] < summ["always_large"]["cost"]
+    assert summ["always_small"]["cost_running"] < summ["dynamic"]["cost_running"] < summ["always_large"]["cost_running"]
 
 
 def test_shift_scenario_shape():
@@ -217,3 +220,69 @@ def test_tune_refuses_heldout():
         set, backend, seed = "heldout", "mock", 1
     with pytest.raises(SystemExit, match="refused"):
         simulate.tune(A())
+
+
+# ------------------------------------------------------------------ cost accounting + prices
+def test_costs_include_judge_and_setup():
+    rows = simulate.order(evalsets.load("dev"), "stream", 4)
+    setup = {"static": {"total": 3.0}, "dynamic": {"total": 5.0}}
+    log, summ = simulate.run(rows, simulate.mock_decisions(rows, 4), simulate.MockBackend(4),
+                             Params.from_config(seed=4), 0.45, setup=setup)
+    n = len(rows)
+    for s, v in summ.items():
+        rs = [r for r in log if r["strategy"] == s]
+        assert v["cost_running"] == pytest.approx(v["cost_candidate"] + v["cost_judge"])
+        assert v["cost_judge"] == pytest.approx(sum(r["cost_judge"] for r in rs))
+        assert rs[-1]["cum_total_offset"] == pytest.approx(v["cost_total_with_setup"])
+        assert rs[-1]["cum_total_amortised"] == pytest.approx(v["cost_total_with_setup"])   # fully amortised at N
+        assert rs[0]["cum_total_amortised"] == pytest.approx(rs[0]["cum_running"] + setup.get(s, {"total": 0})["total"] / n)
+    assert summ["dynamic"]["cost_judge"] > 0 and summ["dynamic"]["judged"] > 0
+    assert all(summ[s]["cost_judge"] == 0 for s in ("always_small", "always_large", "static"))
+    assert summ["static"]["setup"]["total"] == 3.0 and summ["always_small"]["setup"]["total"] == 0.0
+    assert summ["dynamic"]["first_move_step"] is None or summ["dynamic"]["first_move_step"] >= 1
+
+
+def test_always_small_uses_cheap_tier_map():
+    rows = evalsets.load("dev")[:50]
+    p = Params.from_config(seed=1, cheap_tier={"faq": "small", "extraction": "medium", "reasoning": "medium",
+                                               "out_of_scope": "small"})
+    dec = simulate.mock_decisions(rows, 1)
+    log, _ = simulate.run(rows, dec, simulate.MockBackend(1), p, 0.45, ("always_small",))
+    assert all(r["tier"] == p.cheap_tier[dec[r["id"]]["pred"]] for r in log)
+
+
+def test_placeholder_prices_block_paid_and_cost_runs(monkeypatch):
+    import copy as _c
+    import models
+    cfg = _c.deepcopy(models.CONFIG)
+    cfg["judge"]["in"] = None
+    monkeypatch.setattr(models, "CONFIG", cfg)
+    with pytest.raises(SystemExit, match="refused"):
+        models.require_prices(["small"])
+    with pytest.raises(SystemExit, match="refused"):
+        models.judge("p", "a", "faq")                  # refuses before any client/network use
+    cfg2 = _c.deepcopy(models.CONFIG)
+    cfg2["judge"]["in"] = 4.0
+    cfg2["models"]["large"]["in"] = None
+    monkeypatch.setattr(models, "CONFIG", cfg2)
+    with pytest.raises(SystemExit, match="refused"):
+        models.ask("large", "hello")
+
+
+def test_judge_price_matches_documented_source():
+    from models import CONFIG
+    j = CONFIG["judge"]
+    assert j["id"].startswith("global.") and (j["in"], j["out"]) == (4.0, 20.0)   # Global CRIS row of the model card
+    assert (CONFIG["models"]["large"]["in"], CONFIG["models"]["large"]["out"]) == (4.4, 22.0)  # us. = geo rate
+    assert (CONFIG["models"]["small"]["in"], CONFIG["models"]["small"]["out"]) == (0.035, 0.14)
+
+
+def test_mock_tune_tradeoff_grid(capsys):
+    class A:
+        set, backend, seed = "dev", "mock", 20261202
+    rec = simulate.tune(A())
+    assert {r["judge_rate"] for r in rec["grid"]} == {0.1, 0.2, 0.3}
+    assert {r["min_samples"] for r in rec["grid"]} >= {5, 10, 15}
+    assert all(r["total_cost"] == pytest.approx(r["candidate_cost"] + r["judge_cost"]) for r in rec["grid"])
+    assert not simulate.TUNED.exists() or "mock" not in simulate.TUNED.read_text()  # mock never writes params
+    assert "SIMULATED" in capsys.readouterr().out

@@ -127,7 +127,11 @@ def main() -> None:
             t = CONFIG["policy"]["confidence_threshold"]
         else:
             t = json.loads(evalsets.THRESHOLD_FILE.read_text())["threshold"]
-        tiers = routed_tiers(rows, decs, t, CONFIG["policy"])
+        # dev/heldout: Luca's 2026-10-31 two-tier setup (cheap_tier per type, strong tier on fallback), the same
+        # map simulate.py's static/dynamic routers use; live50 keeps the stage-demo policy.
+        dr = CONFIG["dynamic_router"]
+        policy = CONFIG["policy"] if a.set == "live50" else {**dr["cheap_tier"], "fallback": dr["strong_tier"]}
+        tiers = routed_tiers(rows, decs, t, policy)
         by_id = {r["id"]: r for r in rows}
         items, diffs = [], []
         for i, tier in tiers.items():

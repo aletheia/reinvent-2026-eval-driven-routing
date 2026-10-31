@@ -1,71 +1,141 @@
-# Dynamic router (cost vs quality, minimum-quality floor) — design + harness
+# Dynamic router (cost vs quality, minimum-quality floor): design and harness
 
-Status: implemented and unit-tested with a mocked judge / simulated backend. **No real results yet**: every
-number produced by `--backend mock` is a simulation (the figures are stamped "SIMULATED"; mock outputs are
-gitignored). Parameters are untuned defaults until `simulate.py tune --backend replay` is run on DEV.
+Status: implemented and unit-tested with a mocked judge and simulated backend. **No real results yet**: every
+number produced by `--backend mock` is a simulation. Figures are stamped "SIMULATED" and mock outputs are gitignored.
+Parameters stay at the untuned defaults until `simulate.py tune --backend replay` is run on DEV.
+
+**Models (Luca's decision, 2026-10-31 15:21; not a proposal):** cheap tier = **Amazon Nova Micro** for every
+request type; strong tier = **Claude Opus 5.5**; judge = GPT-5.6 sol. Prices and sources: `PRICING.md`.
+AWS profile `hero-main` (account 012889498144, us-east-1). Branch decision notes: `DECISIONS-dynamic-router.md`.
 
 ## Mechanism (`dynamic_router.py`)
 1. Router features per request: the local Strands Decider answers a 4-type question (`router.CRITERIA_DYNAMIC`:
-   faq / extraction / reasoning / out_of_scope) → predicted type *k* + confidence. Never the dataset label.
-2. Route to `cheap_tier[k]` if confidence ≥ T_k, else `strong_tier` (Sonnet 4.5). Unknown type → strong.
-3. Exploration: with probability `explore_rate` (5%) the request goes to the *other* tier (cheap↔strong), so
-   low-confidence traffic is still sampled on the cheap tier and recovery can be detected.
+   faq / extraction / reasoning / out_of_scope). It gives a predicted type *k* and a confidence, never the dataset label.
+2. Route to `cheap_tier[k]` (Nova Micro) if confidence ≥ T_k, else to `strong_tier` (Opus 5.5). Unknown type → strong.
+3. Exploration: with probability `explore_rate` (5%) the request goes to the *other* tier (cheap↔strong). This keeps
+   low-confidence traffic sampled on the cheap tier, so recovery can be detected.
 4. Label-free judge on a sample: `judge_rate` (10%) of responses, plus every explored one (`judge_explored`).
-   The judge sees request + answer + predicted type (`models.LABEL_FREE_RUBRIC`, no reference block).
-5. Controller per type: cheap-tier verdicts go to a sliding window (`window`). Once it holds `min_samples` and
-   `cooldown` new verdicts since the last move: q < floor → T_k += step (more Sonnet); q > floor + margin →
-   T_k −= step. Clamp [t_min, t_max] = [0.30, 0.70]. Strong-tier verdicts never move T_k.
-6. Latency/throttling fallback: config stub only (`latency_fallback.enabled`); enabling it raises NotImplementedError.
+   The judge sees the request, the answer and the predicted type (`models.LABEL_FREE_RUBRIC`, no reference block).
+5. Controller per type: cheap-tier verdicts go into a sliding window (`window`). Once the window holds `min_samples`
+   verdicts and `cooldown` new ones have arrived since the last move: if q < floor, T_k += step (more Opus); if
+   q > floor + margin, T_k −= step. T_k is clamped to [0.30, 0.70]. Strong-tier verdicts never move T_k.
+6. Latency/throttling fallback: config stub only (`latency_fallback.enabled`). Enabling it raises NotImplementedError.
 
-Label leakage is blocked in code: `decide(type: str, confidence: float)` and `feedback(type, tier, verdict: bool)`
-type-check their inputs (passing an item/dict raises), the module imports no dataset code, and
-`test_poisoned_labels_do_not_change_routing` shows poisoning slice/expected/rubric/domain/cluster gives the
-identical tier + T_k trajectory. Labels are read only by the harness's final scoring.
+Label leakage is blocked in code. `decide(type: str, confidence: float)` and `feedback(type, tier, verdict: bool)`
+type-check their inputs (passing an item or dict raises), and the module imports no dataset code.
+`test_poisoned_labels_do_not_change_routing` shows that poisoning slice/expected/rubric/domain/cluster gives an
+identical tier and T_k trajectory. Labels are read only by the harness's final scoring.
 
 ## Config (`config.json` → `dynamic_router`)
 | key | default | meaning |
 |---|---|---|
-| types | faq, extraction, reasoning, out_of_scope | predicted types with their own T_k |
-| cheap_tier | faq→small, extraction→medium, reasoning→medium, out_of_scope→small | **[DECIDE]** tier used when conf ≥ T_k |
-| strong_tier | large | Sonnet 4.5 |
-| t_init / t_min / t_max | 0.45 each / 0.30 / 0.70 | start + clamp |
-| step | 0.02 | one move |
-| floor / margin | 0.90 / 0.03 | raise below floor, lower above floor+margin (dead band between) |
+| types | faq, extraction, reasoning, out_of_scope | predicted types, each with its own T_k |
+| cheap_tier | small (Nova Micro) for all four | Luca 2026-10-31. Tier used when conf ≥ T_k |
+| strong_tier | large (Opus 5.5) | Luca 2026-10-31 |
+| t_init / t_min / t_max | 0.45 each / 0.30 / 0.70 | start value and clamp |
+| step | 0.02 | size of one move |
+| floor / margin | 0.90 / 0.03 | raise below the floor, lower above floor + margin (dead band in between) |
 | window / min_samples / cooldown | 30 / 15 / 5 | judged cheap-tier verdicts per type |
 | judge_rate / judge_explored | 0.10 / true | learning-signal sampling |
 | explore_rate | 0.05 | fixed exploration |
 | feedback_delay | 0 | verdict arrives N requests later (judge latency) |
-| seed | 20261202 | one RNG for exploration + judge sampling; order stream seeded separately |
+| seed | 20261202 | one RNG for exploration and judge sampling; the order stream is seeded separately |
+| setup_cost.include | true | add the one-off dev cost to static/dynamic (see below) |
 | latency_fallback | enabled false, p95_budget_ms 8000 | stub |
 
-`simulate.py tune --backend replay` (DEV only; refuses held-out) grid-searches step × window × margin × t_init and
-writes `data/dynamic_params.dev_calib_v1.json`, which held-out runs load automatically (`--no-tuned` to ignore).
+## Strategies compared (same fixed, seeded order; decide before feedback)
+| strategy | tiers | judge calls at run time | one-off setup cost (DEV) |
+|---|---|---|---|
+| always_small | always Nova Micro (= `cheap_tier[pred]`, the same map the routers use) | none | none |
+| always_large | always Opus 5.5 | none | none |
+| static | demo.route rule, T from `data/threshold.dev_calib_v1.json` (else 0.45; `--static-t`) | none | dev benchmark on eval_tiers (candidates + reference judge). T calibration itself is the local Decider: $0 |
+| dynamic | controller above | sampled + explored label-free verdicts, **paid inside its curve** | same dev benchmark + label-free judge calls made by `tune` |
 
-## Harness (`simulate.py`)
-- Same fixed, seeded order for all 4 strategies: always Nova Micro, always Sonnet 4.5, static router
-  (demo.route rule, T from `data/threshold.dev_calib_v1.json` if present, else config 0.45; `--static-t`),
-  dynamic router. Each decision is made before that request's verdict exists; `feedback_delay` delays it further.
-- Scenarios: `stream` (whole set), `shift` (Banking77 225 → GSM8K burst 150 → Banking77 225 on held-out).
-- Backends: `mock` (simulation, tests); `replay` (answers, costs, reference verdicts from `benchmark.<set>.json`;
-  label-free verdicts cached in `data/judge_free.<set>.json`, fetched only with `--allow-calls`).
-- Output: `data/sim/<scenario>.<set>.<backend>.csv` (per strategy × step: tier, explored, judged, pass, cost,
-  latency, cum_cost, cum_quality, T_k) + `.summary.json`; `plot_curves.py <stem>` → png/svg.
+Since Nova Micro is the cheap tier for every type, the "always Nova Micro" extra line and always_small are the same thing.
 
-## Known limits (worth saying on stage)
-- Reaction time is bounded by the judge sample: at 10% judging and min_samples 15, a type needs ~150 requests of
-  cheap-tier traffic before its first move; a 150-request GSM8K burst barely moves T_reasoning. Tune on DEV, or
-  raise judge_rate for low-volume types.
-- T_k ≤ 0.70 means a cheap tier that is below the floor for *every* confidence cannot be fully switched off;
-  the floor is then only approached. That is a deliberate guard-rail, not a guarantee.
-- Final quality is the reference-based verdict; the learning signal is a different, label-free judge, so the
-  controller's notion of "quality" can drift from the scored one (measure their agreement on DEV).
+## Cost accounting (`simulate.py`)
+Per request: `cost_candidate` (the served answer) and `cost_judge` (run-time label-free judge; dynamic only).
+The CSV keeps cumulative `cum_candidate`, `cum_judge`, `cum_running = candidate + judge`, and two totals:
+- `cum_total_offset = setup + cum_running`: setup paid up front as a fixed offset (the curve starts at the setup cost);
+- `cum_total_amortised = cum_running + setup · step / N`: setup spread over the N requests of the run.
+Both reach `cost_total_with_setup` at the last request. The summary prints candidate, judge, running, setup,
+total and amortised $/request per strategy. `--no-setup` drops the offset. Judge costs come from the judge's
+reported usage when it is real (benchmark/replay), else from the estimator (`models.judge_cost_estimate`).
+The reference-based judge used for *final scoring* is evaluation cost, not strategy cost. It is reported in `--estimate`.
+`plot_curves.py` draws separate panels for candidate cost, judge cost, total cost (solid = offset, dashed = amortised),
+quality and T_k. The traffic-shift burst is shaded.
+
+## Tuning (`simulate.py tune`, DEV only; refuses held-out)
+Objective: **minimise total running cost (candidate + judge) subject to reference-judged quality ≥ floor** on the
+dev stream. If no config meets the floor, the tool reports the highest-quality one and says so. Grid: judge_rate
+{0.1, 0.2, 0.3} × (window, min_samples) {(10,5), (10,10), (20,5), (20,10), (20,15), (30,5), (30,10), (30,15)} ×
+step {0.02, 0.05} × t_init {0.40, 0.45, 0.55} = 144 configs. Each config also reports time-to-first-threshold-move
+(request # of the first T_k change) and burst reaction (requests after the GSM8K burst starts in the dev shift
+scenario until T_reasoning rises). It writes `data/sim/tune.dev.<backend>.{csv,json}`. Only `--backend replay`
+writes `data/dynamic_params.dev_calib_v1.json`, which held-out runs then load (`--no-tuned` to ignore it).
+
+### Trade-off table: **SIMULATED (mock backend, dev, 160 requests), not results**
+```
+judge  win  min  step    t0   cand $  judge $  total $  quality  judged 1st move burst→move
+  0.1   10    5  0.05  0.55   0.7243   0.4318   1.1561    72.8%*     43       82       none
+  0.1   10   10  0.02  0.40   0.3884   0.4318   0.8202    72.5%*     43      299       none
+  0.1   20    5  0.05  0.55   0.7243   0.4318   1.1561    72.8%*     43       82       none
+  0.1   20   10  0.02  0.40   0.3884   0.4318   0.8202    72.5%*     43      299       none
+  0.1   20   15  0.02  0.40   0.3884   0.4318   0.8202    72.5%*     43        -       none
+  0.1   30    5  0.05  0.55   0.7243   0.4318   1.1561    72.8%*     43       82       none
+  0.1   30   10  0.02  0.40   0.3884   0.4318   0.8202    72.5%*     43      299       none
+  0.1   30   15  0.02  0.40   0.3884   0.4318   0.8202    72.5%*     43        -       none
+  0.2   10    5  0.05  0.55   1.0435   0.8269   1.8704    74.7%*     83       60       none
+  0.2   10   10  0.02  0.55   0.6480   0.8237   1.4717    73.1%*     83      108       none
+  0.2   20    5  0.05  0.55   1.0521   0.8269   1.8789    74.7%*     83       60       none
+  0.2   20   10  0.02  0.55   0.6737   0.8237   1.4973    72.8%*     83      108       none
+  0.2   20   15  0.02  0.40   0.3884   0.8213   1.2097    72.5%*     83      197       none
+  0.2   30    5  0.05  0.55   1.0521   0.8269   1.8789    74.7%*     83       60       none
+  0.2   30   10  0.02  0.55   0.6737   0.8237   1.4973    72.8%*     83      108       none
+  0.2   30   15  0.02  0.40   0.3884   0.8213   1.2097    72.5%*     83      197       none
+  0.3   10    5  0.05  0.55   1.0681   1.1568   2.2249    75.6%*    116       50         35
+  0.3   10   10  0.05  0.55   0.9543   1.1544   2.1088    74.2%*    116      103       none
+  0.3   20    5  0.05  0.55   1.1885   1.1592   2.3477    75.8%*    116       50         35
+  0.3   20   10  0.05  0.55   0.9543   1.1544   2.1088    74.2%*    116      103       none
+  0.3   20   15  0.02  0.55   0.6736   1.1480   1.8216    72.8%*    116      149       none
+  0.3   30    5  0.05  0.55   1.1885   1.1592   2.3477    75.8%*    116       50         35
+  0.3   30   10  0.05  0.55   0.9543   1.1544   2.1088    74.2%*    116      103       none
+  0.3   30   15  0.02  0.55   0.6736   1.1480   1.8216    72.8%*    116      149       none
+* = no configuration in this row meets the floor (highest quality shown). '1st move' = request # of the first T_k change on the dev stream; 'burst→move' = requests after the GSM8K burst starts (dev shift scenario) until T_reasoning rises.
+reference lines on the same dev stream: always_small $0.0104 71.4% · always_large $3.8905 94.4% · static $0.2947 72.2%
+```
+What the simulation says about the *mechanism* (to be confirmed on real dev data, not slide material):
+- Reaction time is set by judge_rate × min_samples. At judge_rate 0.1 the first move comes after 80–300 requests and a
+  GSM8K burst never moves T_reasoning. At 0.3 with min 5, the first move comes at ~50 and the burst reaction at ~35 requests.
+- Window size barely matters at this volume: per-type windows rarely fill past min_samples on 160 requests.
+- The judge is not free. At ~$0.01 per verdict, judging 10% of the held-out stream (~194 verdicts, ~$1.92) costs ~50×
+  all of Nova Micro's answers ($0.04) and more than the dynamic router's own candidate spend ($1.48). Judge cost is
+  more than half of its running cost (SIMULATED held-out stream).
+- In the mock, **no config reaches the 90% floor**, because the clamp t_max = 0.70 keeps most confident traffic on Nova
+  Micro. This is the guard-rail working as designed, but it is a decision for Luca (raise t_max, set a per-type t_max,
+  or say on stage that the floor is approached, not guaranteed). See `DECISIONS-dynamic-router.md`.
+
+## Paid-run estimate (no calls made; `--estimate` scripts, prices from `PRICING.md`)
+| step | calls | typical | worst case (max_tokens caps) |
+|---|---|---|---|
+| judge agreement (`judge_agreement.py`) | 100 judge | ~$1.26 | ~$2.86 |
+| dev benchmark (`benchmark.py --set dev`) | 720 candidate + 720 judge | ~$3.90 + ~$7.35 = ~$11.25 | ~$35.20 |
+| dev tuning label-free judge (`simulate.py tune --backend replay --allow-calls`) | ~195 judge (from the mock grid) | ~$1.91 | n/a |
+| held-out benchmark (`benchmark.py --set heldout`) | 2,700 candidate + 2,700 judge | ~$14.62 + ~$27.64 = ~$42.26 | ~$132.07 |
+| held-out sequential run, 4 strategies, replay | 0 candidate, ~194 label-free judge | ~$1.92 | n/a |
+| **total** | | **~$58.6** | |
+Without a held-out benchmark (cold), the sequential run would cost ~$44.18. Judge output tokens (~400) and Opus thinking
+tokens (+300) are assumptions; replace them after the first paid calls.
 
 ## Commands
 ```bash
 cd demo
 uv run --group dev pytest -q tests                               # unit tests, no calls
+uv run python simulate.py tune --backend mock                    # SIMULATED tradeoff table (dev)
 uv run python simulate.py --backend mock --scenario shift        # dry run (SIMULATED)
-uv run python simulate.py --estimate --set heldout               # call counts
+uv run python simulate.py --estimate --set heldout               # call counts + cost incl. judge and setup
+uv run python benchmark.py --set heldout --estimate              # typical + worst case
+./preflight.sh                                                   # profile hero-main, account check
 uv run python simulate.py decide --set dev && uv run python simulate.py decide --set heldout   # Decider (Mac)
 uv run python benchmark.py --set dev && uv run python simulate.py tune --backend replay --allow-calls
 uv run python benchmark.py --set heldout

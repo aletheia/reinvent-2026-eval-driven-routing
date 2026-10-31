@@ -2,7 +2,7 @@
 
 Per request:
   1. The Decider gives a predicted type k (faq / extraction / reasoning / out_of_scope) and a confidence.
-  2. Route to cheap_tier[k] if confidence >= T_k, else to strong_tier (Sonnet).
+  2. Route to cheap_tier[k] if confidence >= T_k, else to strong_tier (Opus 5.5).
   3. With probability explore_rate, send the request to the OTHER tier instead (exploration), so the
      controller keeps seeing the cheap tier on low-confidence traffic and can detect recovery.
   4. After answering, a judge scores a sample of responses (judge_rate, plus every explored response if
