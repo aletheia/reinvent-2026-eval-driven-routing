@@ -255,6 +255,101 @@ def run(spec: str, confirm: bool, workers: int, set_name: str = "dev") -> None:
         run_cell(m, lv, workers)
 
 
+# ------------------------------------------------------------------ clean latency pass (answers only, PAID, capped)
+LAT_DIR = DIR / "latency"
+LAT_PER_SLICE = 20
+LAT_WARMUP = 10
+
+
+def latency_sample(per_slice: int = LAT_PER_SLICE, warmup: int = LAT_WARMUP) -> tuple[list[str], list[str]]:
+    """Fixed seeded dev sample: per_slice items per slice (measured) + `warmup` other dev items (sent first, discarded).
+    Same items, same order, for every cell."""
+    import random
+    rnd = random.Random("20261101:latency")
+    rows = sorted(dev_rows(), key=lambda r: r["id"])
+    sample = []
+    for sl in DEV_N:
+        g = [r["id"] for r in rows if r["slice"] == sl]
+        sample += sorted(rnd.sample(g, per_slice))
+    rest = [r["id"] for r in rows if r["id"] not in set(sample)]
+    return sample, sorted(rnd.sample(rest, warmup))
+
+
+def latency_estimate(sample: list, warm: list) -> dict:
+    """Expected answer cost of the pass from the recorded dev answers of the same items (no call)."""
+    out = {}
+    for m, lv in cells():
+        d = load_cell(m, lv) or {}
+        out[cell_name(m, lv)] = sum(d[i]["cost_usd"] for i in sample + warm if i in d)
+    return out
+
+
+def latency_pass(confirm: bool, workers: int, cap_usd: float, spec: str = "all") -> None:
+    """Tech-e-lla latency rules on a clean pass: ONE cell at a time (nothing else running), the same `workers` client
+    concurrency for every cell, us-east-1 runtime endpoint, `LAT_WARMUP` warm-up calls per cell sent first and
+    discarded, answers only (no judge calls), p50 / p95 only. Resumable per cell."""
+    if not confirm:
+        raise SystemExit("refused: PAID latency pass; needs --confirm-paid")
+    sample, warm = latency_sample()
+    est = latency_estimate(sample, warm)
+    want = [c for c in cells() if spec == "all" or cell_name(*c) in spec.split(",")]
+    tot = sum(est[cell_name(*c)] for c in want)
+    print(f"latency pass: {len(want)} cells x ({len(warm)} warm-up + {len(sample)} measured), expected ${tot:.2f} "
+          f"(cap ${cap_usd:.2f})", flush=True)
+    if tot * 1.3 > cap_usd:
+        raise SystemExit(f"refused: expected ${tot:.2f} x 1.3 exceeds the pass cap ${cap_usd:.2f}")
+    LAT_DIR.mkdir(exist_ok=True)
+    rows = {r["id"]: r for r in dev_rows()}
+    start = models.spent_usd()
+    for m, lv in want:
+        p = LAT_DIR / f"{m['key']}.{lv}.json"
+        if p.exists() and json.loads(p.read_text()).get("complete"):
+            continue
+        os.environ["DEMO_STEP"] = f"generic.latency.{m['key']}.{lv}.dev"
+        cl = models.client()
+        rec: dict = {}
+        for ids, kind in ((warm, "warmup"), (sample, "measured")):
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                futs = {pool.submit(answer, m, lv, rows[i]["prompt"], None, cl): i for i in ids}
+                for f in as_completed(futs):
+                    if models.spent_usd() - start > cap_usd:
+                        raise SystemExit(f"stopped: latency pass spent more than ${cap_usd:.2f}")
+                    a = f.result()
+                    rec[futs[f]] = {"kind": kind, "latency_ms": a["latency_ms"], "t_start": a["t_start"],
+                                    "out": a["out"], "cost_usd": a["cost_usd"], "retries": a["retries"], "stop": a["stop"]}
+        ms_ = [v["latency_ms"] for v in rec.values() if v["kind"] == "measured"]
+        p.write_text(json.dumps({"complete": True, "workers": workers, "region": models.client().meta.region_name,
+                                 "items": rec}, indent=1))
+        print(f"  {cell_name(m, lv)} p50 {pct(ms_, .5) / 1000:.2f}s p95 {pct(ms_, .95) / 1000:.2f}s "
+              f"retried {sum(1 for v in rec.values() if v['retries'])} pass spend ${models.spent_usd() - start:.2f}",
+              flush=True)
+
+
+def clean_latency(key: str, lv: str) -> dict | None:
+    """{rid: latency ms} of the measured items of the clean pass for this cell, or None."""
+    p = LAT_DIR / f"{key}.{lv}.json"
+    if not p.exists():
+        return None
+    d = json.loads(p.read_text())
+    if not d.get("complete"):
+        return None
+    return {k: v["latency_ms"] for k, v in d["items"].items() if v["kind"] == "measured"}
+
+
+def latency_source() -> str:
+    """'clean' if every cell has a complete clean latency pass, else 'matrix' (the concurrent matrix run, flagged)."""
+    return "clean" if all(clean_latency(m["key"], lv) for m, lv in cells()) else "matrix"
+
+
+def apply_latency(key: str, lv: str, d: dict) -> tuple[dict, set]:
+    """-> ({rid: latency ms}, excluded ids). clean: measured-sample latencies, every other id excluded from latency.
+    matrix: the matrix run's latencies, first WARMUP_N per cell excluded."""
+    if latency_source() == "clean":
+        c = clean_latency(key, lv)
+        return {r: c.get(r, 0.0) for r in d}, {r for r in d if r not in c}
+    return {r: e["latency_ms"] for r, e in d.items()}, warmup_ids(d)
+
+
 # ------------------------------------------------------------------ analysis ($0)
 def load_cell(m: dict, lv: str) -> dict | None:
     p = out_path(m, lv)
@@ -285,8 +380,13 @@ def lat_stats(xs: list) -> dict:
     return {"p50_ms": pct(xs, .5), "p95_ms": pct(xs, .95), "n_latency": len(xs)}
 
 
+VERDICT = "final"   # "sol" = sensitivity view only (Sol verdict for every answer, no DeepSeek AND-rule); never frozen
+
+
 def final_verdict(e: dict, family: str) -> bool:
     """Lower-value rule for Sol's own family: an OpenAI-family answer passes only if Sol AND DeepSeek pass it."""
+    if VERDICT == "sol":
+        return bool(e["pass"])
     if family == OPENAI and "cross_pass" in e:
         return bool(e["pass"]) and bool(e["cross_pass"])
     return bool(e["pass"])
@@ -300,8 +400,8 @@ def cell_table() -> list[dict]:
         if not d:
             continue
         es = [d[i] for i in ids if i in d]
-        warm = warmup_ids(d)
-        ls = [d[i]["latency_ms"] for i in ids if i in d and i not in warm]
+        latv, warm = apply_latency(m["key"], lv, d)
+        ls = [latv[i] for i in ids if i in d and i not in warm]
         row = {"cell": cell_name(m, lv), "model": m["key"], "class": m["class"], "level": lv, "n": len(es),
                "quality_final": sum(final_verdict(e, m["family"]) for e in es) / len(es),
                "quality_sol": sum(bool(e["pass"]) for e in es) / len(es),
@@ -318,7 +418,7 @@ def cell_table() -> list[dict]:
             ss = [e for e in es if e["slice"] == sl]
             if ss:
                 row["by_slice"][sl] = {"quality_final": sum(final_verdict(e, m["family"]) for e in ss) / len(ss),
-                                       **lat_stats([d[i]["latency_ms"] for i in ids if i in d and i not in warm
+                                       **lat_stats([latv[i] for i in ids if i in d and i not in warm
                                                     and d[i]["slice"] == sl])}
         out.append(row)
     return out
@@ -368,13 +468,16 @@ def arms_generic(complete: dict, large: tuple[str, str] = ("opus-5.5", "medium")
         m = ms_[key]
         d = complete[(key, lv)]
         bench, lj = {}, {}
-        warm = {"small": warmup_ids(d), "large": warmup_ids(big)}
+        lat_s, ex_s = apply_latency(key, lv, d)
+        lat_l, ex_l = apply_latency(large[0], large[1], big)
+        warm = {"small": ex_s, "large": ex_l}
+        latm = {"small": lat_s, "large": lat_l}
         for rid in big:
             for tier, src, fam in (("small", d, m["family"]), ("large", big, ms_[large[0]]["family"])):
                 e = src[rid]
                 bench[f"{rid}:{tier}"] = {"text": e["text"], "cost_usd": e["cost_usd"], "pass": final_verdict(e, fam),
                                           "warmup": rid in warm[tier],
-                                          "latency_ms": e["latency_ms"], "output_tokens": e["out"], "input_tokens": e["in"],
+                                          "latency_ms": latm[tier][rid], "output_tokens": e["out"], "input_tokens": e["in"],
                                           "slice": e["slice"]}
                 lj[f"{rid}:{tier}"] = {"pass": bool(e["lj_pass"]), "cost_usd": e["lj_cost_usd"], "type": e["pred"]}
         rec = er.Recorded("dev", bench=bench, lj=lj)
@@ -445,8 +548,9 @@ def report_md(res: dict) -> str:
     L = ["## Generic-prompt matrix on dev (360 items per cell)", "",
          "Quality = final verdict (Sol; for OpenAI-family answers Sol AND DeepSeek). Cost = answer tokens only, per 360 "
          "requests. Latency = wall clock of the answer call (client side, us-east-1 runtime endpoint, 6 workers per cell; "
-         "includes SDK retries), first " + str(WARMUP_N) + " calls per cell excluded as warm-up; p50 / p95 only, never "
-         "the mean.", "",
+         "includes SDK retries); source: " + ("clean latency-only pass (one cell at a time, 10 warm-up calls discarded, "
+         "80 measured dev items per cell)" if latency_source() == "clean" else "matrix run, first " + str(WARMUP_N) +
+         " calls per cell excluded as warm-up (runs were concurrent)") + "; p50 / p95 only, never the mean.", "",
          "| cell | quality | Sol only | DeepSeek | answers $/360 | median out tok | p50 s | p95 s | faq | extr | reas | oos | max_tokens stops |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in sorted(res["cells"], key=lambda r: -r["quality_final"]):
@@ -472,7 +576,8 @@ def report_md(res: dict) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["smoke", "estimate", "run", "report"])
+    ap.add_argument("cmd", choices=["smoke", "estimate", "run", "report", "latency"])
+    ap.add_argument("--cap-usd", type=float, default=10.0)
     ap.add_argument("--cells", default="all")
     ap.add_argument("--set", default="dev")
     ap.add_argument("--workers", type=int, default=6)
@@ -488,6 +593,8 @@ def main() -> None:
         estimate()
     elif a.cmd == "run":
         run(a.cells, a.confirm_paid, a.workers, a.set)
+    elif a.cmd == "latency":
+        latency_pass(a.confirm_paid, a.workers, a.cap_usd, a.cells)
     else:
         report(a.freeze, a.scope)
 

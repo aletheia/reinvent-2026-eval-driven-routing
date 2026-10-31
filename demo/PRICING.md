@@ -147,3 +147,36 @@ Notes
 
 Reasoning-token lengths per level are ASSUMPTIONS (`config.json generic_matrix.reasoning_tokens_assumption`). Per-cell costs are in `data/estimate.generic_matrix.md`.
 
+### Generic-prompt matrix: confirmed rates and actual spend (2026-11-01 00:45 Rome)
+
+The agreements for GPT-5.6 Luna, GPT-6 Luna, Claude Haiku 4.5, Claude Sonnet 5.5 and GPT-5.6 Terra were accepted on 2026-10-31 23:03 (Luca's approval, 23:02). The matrix used the rates in the tables above, unchanged:
+
+| Model | Profile | $ per 1M in / out |
+|---|---|---|
+| Luna 5.6 | global | 0.20 / 1.20 |
+| Luna 6 | global | 0.10 / 0.50 |
+| Haiku 4.5 | global | 1 / 5 |
+| Sonnet 5.5 | global | 2 / 10 |
+| Terra 5.6 | global | 2 / 12 |
+| Opus 5.5 | us. | 4.40 / 22 |
+| Sol | global | 4 / 20 |
+| Nova Micro | — | 0.035 / 0.14 |
+
+No new price was looked up. The ledger computes cost from these rates and the token counts Bedrock returns.
+
+**Actual spend** (`data/spend_ledger.jsonl`), $60.7 in total:
+- Matrix: $54.20.
+  - Sol $30.63 (most of it as the reference judge);
+  - Opus $11.28;
+  - Sonnet $4.21;
+  - Terra $2.91;
+  - Haiku $2.03;
+  - DeepSeek $1.89;
+  - Ministral $0.78;
+  - Luna 5.6 $0.33;
+  - Luna 6 $0.14;
+  - Nova $0.01.
+- Clean latency pass: $6.51.
+
+The ledger stands at $88.12 of the $200 cap.
+

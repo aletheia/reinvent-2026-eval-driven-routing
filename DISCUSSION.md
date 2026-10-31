@@ -450,3 +450,125 @@ and scores the pick on the left-out fold.
 
 The reasoning-token lengths are assumptions. Visible lengths are proxied by Nova Micro (small models) and Opus 5.5 (medium and large) under the old prompts.
 
+
+### 13. Generic-prompt matrix on dev, frontier vs always-Opus (2026-10-31 23:02 – 2026-11-01 00:45 Rome)
+
+**Approval.** Luca, 1:1 chat, 2026-10-31 23:02 Rome, his words: "Sì: tetto $200, accetta gli accordi Bedrock per Luna 5.6, Luna 6, Haiku 4.5, Sonnet 5.5 e Terra 5.6, prompt generico come proposto, lancia la matrice completa sul dev." The cap was raised to $200 (`config.json budget_usd`, `models.DEFAULT_BUDGET_USD`).
+
+**Agreements accepted on hero-main** (23:03, AVAILABLE by about 23:06): GPT-5.6 Luna, GPT-6 Luna, Claude Haiku 4.5, Claude Sonnet 5.5, GPT-5.6 Terra. Claude Haiku 5.5 was not approved and was not touched.
+
+**Smoke check** (one call per cell on dev item dv1-gsm8-0001, plus a Sol verdict): 26/26 cells OK, all `end_turn`. Sol passed 25/26; Nova Micro answered 1200 (wrong). Reasoning blocks came back for the OpenAI low+ levels, the Haiku budgets and Opus medium/high. The request fields are listed in DECISIONS.md Open items.
+
+**Run.** All 26 cells × 360 dev items finished with 0 errors and every verdict present:
+- Sol verdicts on every answer.
+- DeepSeek V3.2 on every OpenAI-family answer.
+- Ministral 3 14B on every answer.
+
+Five runner processes ran in parallel, with 6 workers per cell. A sixth was added for GPT-6 Luna; the duplicate runner was stopped before it wrote anything.
+
+Held-out was not opened.
+
+**Spend.**
+
+| Item | Cost |
+|---|---|
+| Matrix | $54.20 |
+| Clean latency pass | $6.51 |
+| Smoke and paramcheck | about $0.07 |
+| **Ledger total** | **$88.12 of $200** |
+
+**Latency (Tech-e-lla's rules).** In the matrix run every cell had the same 6 workers, but up to six processes and their judge calls ran in parallel, so the background load was not equal. Latency was therefore re-measured in a separate clean pass (`generic_matrix.py latency`):
+- one cell at a time with nothing else running;
+- 6 workers;
+- us-east-1 runtime endpoint;
+- 10 warm-up calls per cell sent first and discarded;
+- 80 measured dev items (20 per slice, seeded), the same for every cell;
+- answers only.
+
+Quality and cost use all 360 items; latency uses the clean pass. p50 and p95 only. Caveat: `global.` / `us.` inference profiles may serve from other regions, and Bedrock does not report which.
+
+**Per-cell results** (`data/generic/report.md`). Quality = final verdict: Sol, and for OpenAI answers Sol AND DeepSeek. Cost = answers per 360 requests. Latency = clean pass.
+
+| Cell | Quality | Sol only | $ / 360 | p50 / p95 s |
+|---|---|---|---|---|
+| Sonnet 5.5 high | 76.7% | 76.7% | $1.563 | 2.6 / 7.0 |
+| Sonnet 5.5 low | 75.6% | 75.6% | $1.310 | 2.0 / 5.6 |
+| Opus 5.5 high | 73.1% | 73.1% | $4.085 | 4.0 / 9.7 |
+| Opus 5.5 medium (reference) | 72.5% | 72.5% | $3.811 | 4.2 / 9.3 |
+| GPT-5.6 Luna high | 65.3% | 76.1% | $0.109 | 1.1 / 3.1 |
+| GPT-6 Luna none | 65.0% | 74.4% | $0.024 | 0.8 / 2.0 |
+| GPT-5.6 Terra high | 65.0% | 75.8% | $0.837 | 1.2 / 3.4 |
+| GPT-5.6 Sol none | 63.3% | 72.2% | $1.156 | 1.0 / 2.4 |
+| Haiku 4.5 off | 62.5% | 62.5% | $0.389 | 1.3 / 2.5 |
+| Nova Micro | 52.5% | 52.5% | $0.006 | 0.45 / 0.66 |
+
+- Reasoning is nearly solved by every model except Nova Micro (95–100%).
+- Out-of-scope is where Opus is weakest under the generic prompt (28%). Nova Micro gets 62% and GPT-6 Luna about 60%.
+- Higher reasoning levels do not buy quality on this set. Opus low = medium = 72.5%. Sol none is the best Sol level.
+
+**Ministral 3 14B gate.** Pooled over all cells, the gate is the lower of agreement vs Sol and vs DeepSeek:
+
+| Type | vs Sol | vs DeepSeek | Gate |
+|---|---|---|---|
+| reasoning | 79.8% | 76.9% | closed |
+| faq | 74.1% | 69.2% | closed |
+| extraction | 70.9% | 64.6% | closed |
+| out_of_scope | 54.8% | 67.4% | closed |
+
+Per arm, measured on that cell's answers plus Opus's, the reasoning gate opens only for the Haiku, Sonnet (high, medium) and Opus arms.
+
+**Dynamic router replay on reasoning** (83 routed items, $0). The cheap tiers already match or beat Opus on reasoning:
+
+| Config | Quality | Cost |
+|---|---|---|
+| GPT-5.6 Luna high, always | 100% | $0.014 |
+| Opus | 98.8% | $0.354 |
+
+Dynamic routing and cascade add learning-judge cost and no quality. Example: the Haiku off arm scores 95.2% at $0.124 with dynamic, and 96.4% at $0.145 with cascade.
+
+**Frontier instead of a margin** (Luca, 23:10; `frontier.py`, `data/generic/frontier.dev.md`):
+- Every configuration is a point relative to always-Opus 5.5 medium: Δquality, Δcost, Δp50 and Δp95, with the Pareto front marked.
+- There are three kinds of configuration:
+  - 26 always-cells.
+  - Routed configs: each cheap cell + Opus, with the cheapest per-type policy at quality ≥ rel × Opus. rel is a knob that traces the curve, not a margin.
+  - Per-type arm choice.
+- Nested CV: 5 folds × 5 repeats. Each routed config is selected on the training folds and scored out of fold. A point's front share = the share of repeats in which it is on the out-of-fold 4-D front.
+- The frozen curve = points with front share ≥ 50%, plus always-Opus: 24 points in `data/generic/frontier.frozen.json`.
+- Recommended config (a fixed rule): the cheapest frozen point whose out-of-fold quality is at least always-Opus's.
+
+**Honest comparison vs always-Opus** (dev; held-out not run). The numbers are out-of-fold with 95% CIs.
+
+| Config | Δquality | Δcost | Δp50 | Δp95 | In-sample |
+|---|---|---|---|---|---|
+| Recommended: per-type@0.92 | +0.8 pp [−3.9, +5.3] | −80% [−83, −78] | −81% | −47% | 75.8% at $0.814 vs 72.5% at $3.811 |
+| per-type@1.00 | +4.4 pp [+0.3, +8.3] | −68% | −81% | −42% | — |
+| Sonnet 5.5 high, always (not cross-validated; in-sample) | +4.2 pp | −59% | −38% | −25% | 76.7% |
+| GPT-6 Luna none, always | −7.5 pp [−12.5, −2.5] | −99% | −82% | −79% | 65.0% |
+
+- **Recommended config: per-type@0.92.**
+  - faq → Sonnet 5.5 low
+  - extraction → Sonnet 5.5 high
+  - reasoning → GPT-6 Luna none
+  - out_of_scope → Nova Micro
+  - All routing is by the Decider's predicted type, and no judge is on the path. Its quality is statistically level with Opus.
+- per-type@1.00 is the only point whose quality CI is above Opus.
+- Sonnet 5.5 high on every request is a simpler alternative.
+- Always GPT-6 Luna none is the far end of the curve.
+- In short, on this set and prompt, always-Opus is not the quality ceiling. The savings come from choosing a model per request type, not from the dynamic threshold.
+
+**Caveats.**
+- **Asymmetric verdict.** OpenAI-family answers must pass Sol AND DeepSeek; Anthropic and Amazon answers face Sol only. That costs the OpenAI cells 8–13 pp.
+- **Sol-only sensitivity view** (`frontier.dev.sol_only.md`, never frozen): always GPT-6 Luna none reaches 74.4%, at or above Opus (+1.9 pp [−2.8, +6.7]), for −99% cost. Which view holds depends on whether Sol favours its own family; a symmetric check (DeepSeek on the Anthropic and Amazon answers too) has not been run. Estimate (assumption): about $1.5, scaling the $1.89 DeepSeek spent on 15 OpenAI cells to the 11 other cells.
+- **Dynamic leakage.** Dynamic outcomes come from one full-stream replay (small leakage). The dynamic policies were not picked anyway.
+- **Sample size.** The p95 values rest on 80 items per cell.
+
+**Uncertainty filter dropped** (decision 19; Luca, 23:10). Removed from:
+- `dynamic_router.Params`;
+- the `simulate.py` strategies and tuning grid;
+- `event_router.STRATEGY_POLICIES`;
+- `whatif.py`;
+- the config.
+
+Old tuned files keep a `filter_enabled` key, which is ignored. Every strategy used to override it, so the recorded dynamic numbers are unchanged (the tests reproduce them).
+
+**Held-out (prepared, not run).** `frontier.heldout_curve()` measures every frozen point once, with a paired-bootstrap 95% CI per point. It is a pure function and is unit-tested on synthetic data. `frontier.py heldout` refuses without Luca's explicit authorisation and opens no held-out file. Answer collection for the 15 cells the curve needs (`cells_needed_on_heldout`) is still to be wired. It is paid and needs Luca's OK.

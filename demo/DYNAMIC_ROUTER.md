@@ -13,11 +13,7 @@ output is still a simulation: it is stamped "SIMULATED" and gitignored. Tuned pa
 - `learning_judge.py agreement` measures the small judge vs Sol and vs label gold per type. A type below
   `agreement_gate.min_agreement` (0.85) on DEV is routed by the static rule inside the dynamic strategies (`--no-gate`
   turns this off, for sensitivity runs).
-- The Decider-uncertainty filter (`dynamic_router.filter`) judges every answer with confidence < `uncertain_below`, plus
-  a uniform `random_rate` (5%) sample of the rest. The window mean is Hajek / Horvitz–Thompson, with weights 1/π.
-  `simulate.py` runs it as the `dynamic_filter` strategy next to `dynamic` (uniform judge_rate).
-- Stress scenario: `--scenario stress` sends a burst of GSM8K items the Decider classifies confidently and that Nova Micro
-  fails. Result: the filter should be dropped (DISCUSSION.md §8).
+- The Decider-uncertainty filter (decision 19) was DROPPED on Luca's instruction (2026-10-31 23:10 Rome): no `dynamic_filter` strategy, no `filter` config block; judging is a uniform `judge_rate` sample plus explored answers (DISCUSSION.md §13).
 - Spend guard: `models.check_budget` / `data/spend_ledger.jsonl`. `estimate_plan.py` gives the whole-run estimate.
 
 **Models (Luca's decision, 2026-10-31 15:21; not a proposal):** cheap tier = **Amazon Nova Micro** for every

@@ -62,8 +62,8 @@ def outcomes(complete: dict) -> tuple[dict, dict, list, list]:
     always = {}
     for (key, lv), d in complete.items():
         fam = ms_[key]["family"]
-        warm = gm.warmup_ids(d)
-        always[f"always:{key}:{lv}"] = {r: (int(gm.final_verdict(d[r], fam)), d[r]["cost_usd"], d[r]["latency_ms"],
+        latv, warm = gm.apply_latency(key, lv, d)
+        always[f"always:{key}:{lv}"] = {r: (int(gm.final_verdict(d[r], fam)), d[r]["cost_usd"], latv[r],
                                             r in warm) for r in ids}
     return always, typ, arms, ids
 
@@ -139,7 +139,22 @@ def boot_point(per: dict, ref: dict, ids, n: int = BOOT, seed: int = sp.SEED) ->
 
 
 # ------------------------------------------------------------------ dev: in-sample + nested CV
-def dev(freeze: bool = False, k: int = sp.K, repeats: int = sp.REPEATS, seed: int = sp.SEED, boot: int = BOOT) -> dict:
+def dev(freeze: bool = False, k: int = sp.K, repeats: int = sp.REPEATS, seed: int = sp.SEED, boot: int = BOOT,
+        verdict: str = "final") -> dict:
+    """verdict="sol": SENSITIVITY view (Sol verdict for every answer, no DeepSeek AND-rule for OpenAI answers);
+    written to frontier.dev.sol_only.*, never frozen."""
+    if verdict not in ("final", "sol"):
+        raise ValueError(verdict)
+    if verdict == "sol" and freeze:
+        raise SystemExit("refused: the Sol-only view is a sensitivity check and is never frozen")
+    gm.VERDICT = verdict
+    try:
+        return _dev(freeze, k, repeats, seed, boot, "" if verdict == "final" else ".sol_only")
+    finally:
+        gm.VERDICT = "final"
+
+
+def _dev(freeze, k, repeats, seed, boot, suffix) -> dict:
     complete, missing = gm.complete_cells()
     if REF_CELL not in complete:
         raise SystemExit("opus-5.5:medium dev cell incomplete; no reference")
@@ -211,12 +226,24 @@ def dev(freeze: bool = False, k: int = sp.K, repeats: int = sp.REPEATS, seed: in
                "DEV only; held-out not opened. The curve is selected here and frozen before held-out.",
                "rel only traces the curve; it is not a quality margin and no point is chosen by a margin.",
                "Dynamic policies' per-item outcomes come from one full-stream replay (small leakage, as in select_policy).",
-               "Latency: client-side wall clock, us-east-1 runtime endpoint, 6 workers per cell, 5 runner processes in "
-               "parallel; global./us. inference profiles may serve from other regions. Warm-up calls excluded. "
-               "Cascade latency excludes the learning-judge call (lower bound). p50/p95 only.",
-               "Bootstrap CIs (2,000 paired resamples) are out-of-fold, repeat 0."]}
-    (DIR / "frontier.dev.json").write_text(json.dumps(res, indent=1) + "\n")
-    (DIR / "frontier.dev.md").write_text(md(res))
+               "Latency: client-side wall clock, us-east-1 runtime endpoint, 6 workers per cell; global./us. "
+               "inference profiles may serve from other regions (not reported per call). Warm-up calls excluded. "
+               "Cascade latency would exclude the learning-judge call (lower bound). p50/p95 only, never the mean.",
+               "Bootstrap CIs (2,000 paired resamples) are out-of-fold, repeat 0.",
+               "The final verdict is asymmetric by design (lower-value rule): OpenAI-family answers (Luna, Terra, Sol) "
+               "must pass Sol AND DeepSeek V3.2; Anthropic and Amazon answers are graded by Sol only. This lowers the "
+               "OpenAI cells relative to the others; frontier.dev.sol_only.md shows the Sol-only view (sensitivity)."]}
+    res["verdict"] = "Sol only (SENSITIVITY, not frozen)" if suffix else "final (Sol; OpenAI answers Sol AND DeepSeek)"
+    res["latency_source"] = gm.latency_source()
+    if res["latency_source"] != "clean":
+        res["caveats"].append("LATENCY FLAG: no complete clean latency pass; latencies come from the concurrent matrix "
+                              "run (same 6 workers per cell, but 5-6 runner processes and judge calls in parallel).")
+    else:
+        res["caveats"].append("Latency from the clean pass (generic_matrix.py latency): one cell at a time, 6 workers, "
+                              f"{gm.LAT_WARMUP} warm-up calls discarded, {4 * gm.LAT_PER_SLICE} measured dev items "
+                              "(20 per slice, seeded); quality and cost use all 360 items.")
+    (DIR / f"frontier.dev{suffix}.json").write_text(json.dumps(res, indent=1) + "\n")
+    (DIR / f"frontier.dev{suffix}.md").write_text(md(res))
     if freeze:
         fz = {"frozen_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "git_sha": sp.git_sha(), "procedure": "frontier.dev",
               "reference": OPUS, "system_prompt": gm.G["system_prompt"], "strong_tier": "opus-5.5:medium",
@@ -230,7 +257,7 @@ def dev(freeze: bool = False, k: int = sp.K, repeats: int = sp.REPEATS, seed: in
                        "once (frontier.heldout), with a 95% CI per point; nothing is re-selected."}
         (DIR / "frontier.frozen.json").write_text(json.dumps(fz, indent=1) + "\n")
         res["frozen"] = str(DIR / "frontier.frozen.json")
-    print((DIR / "frontier.dev.md").read_text())
+    print((DIR / f"frontier.dev{suffix}.md").read_text())
     return res
 
 
@@ -248,6 +275,7 @@ def cells_needed(curve: dict, arms: list) -> list:
 def md(res: dict) -> str:
     r0 = res["reference_metrics"]
     L = ["## Quality / cost / latency vs always-Opus (dev, generic prompt)", "",
+         f"Verdict: {res['verdict']}. Latency source: {res['latency_source']}.", "",
          f"Reference always-Opus 5.5 medium: quality {r0['quality']:.1%}, ${r0['cost']:.3f} per 360, p50 "
          f"{r0['p50_ms'] / 1000:.1f} s, p95 {r0['p95_ms'] / 1000:.1f} s. dX % = relative change vs that reference; "
          "dQ pp = absolute points. Latency p50/p95 only, warm-up excluded. ** = on the 4-D Pareto front (dev in-sample), "
@@ -311,9 +339,10 @@ def main() -> None:
     ap.add_argument("--freeze", action="store_true")
     ap.add_argument("--repeats", type=int, default=sp.REPEATS)
     ap.add_argument("--confirm")
+    ap.add_argument("--verdict", default="final", choices=["final", "sol"])
     a = ap.parse_args()
     if a.cmd == "dev":
-        dev(a.freeze, repeats=a.repeats)
+        dev(a.freeze, repeats=a.repeats, verdict=a.verdict)
     else:
         heldout(a.confirm)
 
