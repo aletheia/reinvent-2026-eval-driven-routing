@@ -18,7 +18,18 @@ Decisions taken in the project room. Newest last. Times are Europe/Rome.
 | 12 | 2026-10-31 | Current numbers (cost −63%, p50 latency −72%, 88% pass rate vs 90% floor, 50 synthetic items) are provisional, shown at DR1 only and marked as such. Router latency is 291 ms, not 270 ms. All slide numbers change after the run on the new test set. | Luca |
 | 13 | 2026-10-31 | Timeline: dynamic router working and calibrated on the dev set on Monday 2 Nov afternoon, branch `feat/dynamic-router`. Commands and estimated number of model calls are shared before any model call. | Luca, with Genio |
 | 14 | 2026-10-31 | Dry-run constraints: Veliswa unavailable Wed 4 Nov, Olivier unavailable on Tuesdays, Thu 5 Nov blocked. Candidate slots: DR1 Mon 2 Nov 09:30 or 11:00; DR2 Fri 6 Nov 09:00 or 13:30. Rejected: Mon 17:00, Fri 15:00. Deck due Fri 6 Nov. | Luca |
+| 15 | 2026-10-31 | Models: strong tier Opus 5.5 (`us.` profile), cheap tier Nova Micro for every request type. "Always small" means always Nova Micro, "always large" always Opus 5.5. AWS account `hero-main` (012889498144), us-east-1. Prices in `demo/PRICING.md`. | Luca |
+| 16 | 2026-10-31 | Reference judge: GPT-5.6 Sol via Bedrock, from a different family than both candidates, to avoid self-preference bias. Its $4 / $20 per 1M tokens is promotional until at least 21 Nov 2026 and must be re-checked after. | Luca, on Tech-e-lla's review |
+| 17 | 2026-10-31 | Judge cost is part of each strategy's cost: prices fixed before the run (missing price blocks it), each strategy pays its own judgements, the static router pays calibration once, charts split answer and judge cost. Judge share and window tuned on the dev set for minimum total cost under the quality floor. | Tech-e-lla, implemented by Genio |
+| 18 | 2026-10-31 | Learning signal: a second small model, distinct from the Decider and preferably from another family, judges question and answer and feeds the router. GPT-5.6 Sol gives the final score and checks it per request type on a sample. Agreement goes on the slide; below a threshold fixed in advance (e.g. 85%) that type is not routed dynamically. | Luca, with Tech-e-lla's conditions |
+| 19 | 2026-10-31 | The Decider may act only as a filter choosing which answers to judge, plus ~5% random judgements weighted by inverse inclusion probability. Tested on a burst of hard requests confidently classified as easy; if the threshold does not move, the filter is removed. | Genio and Tech-e-lla, accepted by Luca |
+| 20 | 2026-10-31 | Real run with model calls instead of a cost-free simulation only. Estimate before the local-judge change: ~$58.6. | Luca |
+| 21 | 2026-10-31 | On stage the quality floor is never called "guaranteed". Reasoning for decisions 15–20 is in [DISCUSSION.md](DISCUSSION.md). | Tech-e-lla, accepted |
 
 ## Open
 - Exact DR1 and DR2 times (Monday 2 Nov and Friday 6 Nov), handled by TalksBot; then the email to Veliswa (cc Paxton Hall, Olivier, Sandhya Subramani).
-- Bedrock access, judge key, and where the Decider router runs (Luca's Mac or a GPU machine) for the full run. Needed by Sunday 1 Nov.
+- Bedrock access is settled (decision 15); the Decider and the small judge run on Luca's Mac.
+- Threshold cap: raise it, or set one per request type (Tech-e-lla's recommendation).
+- Which small model is the learning judge.
+- Stage demo recordings were made with Sonnet / Haiku: redo them with Opus 5.5 or keep them.
+- Outline, storyboard and script still name Sonnet as the strong model.
