@@ -55,8 +55,9 @@ def test_every_config_candidate_has_price_source_and_levels():
         assert m["price_source"] and m["reasoning"]["levels"]
         for lv in m["reasoning"]["levels"]:
             assert lv in models.CONFIG["small_candidates"]["reasoning_tokens_assumption"]["answerer"]
-    assert cd.cands()["gpt-5.6-luna"]["availability"]["status"] == "needs_access"
-    assert cd.cands()["haiku-4.5"]["availability"]["status"] == "needs_access"
+    # agreements accepted 2026-10-31 23:03 (Luca 23:02) for Luna 5.6 / Luna 6 / Haiku 4.5; Haiku 5.5 not approved
+    assert cd.cands()["gpt-5.6-luna"]["availability"]["status"] == "invocable"
+    assert cd.cands()["haiku-5.5"]["availability"]["status"] == "needs_access"
 
 
 def test_request_fields():
@@ -81,7 +82,7 @@ def test_run_refusals(monkeypatch):
     with pytest.raises(SystemExit, match="DEV only"):
         cd.run("gemma-3-12b:none", "judge", confirm=True, set_name="heldout")
     with pytest.raises(SystemExit, match="needs model access"):
-        cd.run("gpt-5.6-luna:low", "answerer", confirm=True, ctl=_Boom())
+        cd.run("haiku-5.5:low", "answerer", confirm=True, ctl=_Boom())
     with pytest.raises(SystemExit, match="not in"):
         cd.run("gemma-3-12b:high", "answerer", confirm=True, ctl=_Boom())
 

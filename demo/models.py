@@ -51,9 +51,9 @@ def require_prices(tiers) -> None:
 # ------------------------------------------------------------------ spend ledger + budget stop
 # Every paid Bedrock call appends its real cost (from the response's token usage) to data/spend_ledger.jsonl.
 # Before each paid call: if the ledger total + `reserve` would exceed the budget, refuse (SystemExit). The budget is
-# Luca's ~$65 stop for the 2026-10-31 real run (env DEMO_BUDGET_USD overrides; tests point DEMO_SPEND_LEDGER elsewhere).
+# Luca's cap ($65 from 17:20, raised to $200 at 23:02 on 2026-10-31) (env DEMO_BUDGET_USD overrides; tests point DEMO_SPEND_LEDGER elsewhere).
 _LEDGER_LOCK = threading.Lock()
-DEFAULT_BUDGET_USD = 65.0
+DEFAULT_BUDGET_USD = 200.0
 
 
 def ledger_path() -> pathlib.Path:
@@ -64,11 +64,29 @@ def budget_usd() -> float:
     return float(os.environ.get("DEMO_BUDGET_USD") or CONFIG.get("budget_usd", DEFAULT_BUDGET_USD))
 
 
+_SPENT_CACHE: dict = {}   # ledger path -> (byte offset of the last complete line read, running total); append-only file
+
+
 def spent_usd() -> float:
     p = ledger_path()
     if not p.exists():
         return 0.0
-    return sum(json.loads(l)["usd"] for l in p.read_text().splitlines() if l.strip())
+    key = str(p)
+    off, tot = _SPENT_CACHE.get(key, (0, 0.0))
+    size = p.stat().st_size
+    if size < off:          # file replaced or truncated (tests): start over
+        off, tot = 0, 0.0
+    if size > off:
+        with p.open("rb") as f:
+            f.seek(off)
+            chunk = f.read(size - off)
+        end = chunk.rfind(b"\n") + 1         # only complete lines; a partial line is read next time
+        for l in chunk[:end].decode().splitlines():
+            if l.strip():
+                tot += json.loads(l)["usd"]
+        off += end
+        _SPENT_CACHE[key] = (off, tot)
+    return tot
 
 
 def spend_by(key: str = "what") -> dict[str, float]:
