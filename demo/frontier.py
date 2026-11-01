@@ -140,23 +140,32 @@ def boot_point(per: dict, ref: dict, ids, n: int = BOOT, seed: int = sp.SEED) ->
 
 # ------------------------------------------------------------------ dev: in-sample + nested CV
 def dev(freeze: bool = False, k: int = sp.K, repeats: int = sp.REPEATS, seed: int = sp.SEED, boot: int = BOOT,
-        verdict: str = "final") -> dict:
+        verdict: str = "final", exclude: tuple = ()) -> dict:
     """verdict="sol": SENSITIVITY view (Sol verdict for every answer, no DeepSeek AND-rule for OpenAI answers);
-    written to frontier.dev.sol_only.*, never frozen."""
+    written to frontier.dev.sol_only.*, never frozen.
+    exclude: model keys dropped from the candidate set (e.g. ("nova-micro",), Luca 2026-11-01 08:32); output gets a
+    ".no_<key>" suffix and is never written to frontier.frozen.json (the old frozen curve is kept for audit)."""
+    if exclude and freeze:
+        raise SystemExit("refused: a run with excluded models does not overwrite frontier.frozen.json (kept for audit)")
     if verdict not in ("final", "sol", "symmetric", "opus", "sol_and_opus", "sol_or_opus"):
         raise ValueError(verdict)
     if verdict != "final" and freeze:
         raise SystemExit("refused: the Sol-only / symmetric views are sensitivity checks and are never frozen")
     gm.VERDICT = verdict
     try:
-        return _dev(freeze, k, repeats, seed, boot, {"final": "", "sol": ".sol_only", "symmetric": ".symmetric", "opus": ".opus_only",
-                                              "sol_and_opus": ".sol_and_opus", "sol_or_opus": ".sol_or_opus"}[verdict])
+        return _dev(freeze, k, repeats, seed, boot, _ex(exclude) + {"final": "", "sol": ".sol_only", "symmetric": ".symmetric", "opus": ".opus_only",
+                                              "sol_and_opus": ".sol_and_opus", "sol_or_opus": ".sol_or_opus"}[verdict], exclude)
     finally:
         gm.VERDICT = "final"
 
 
-def _dev(freeze, k, repeats, seed, boot, suffix) -> dict:
+def _ex(exclude) -> str:
+    return "".join(f".no_{x.split('-')[0]}" for x in exclude)
+
+
+def _dev(freeze, k, repeats, seed, boot, suffix, exclude=()) -> dict:
     complete, missing = gm.complete_cells()
+    complete = {c: d for c, d in complete.items() if c[0] not in exclude}
     if REF_CELL not in complete:
         raise SystemExit("opus-5.5:medium dev cell incomplete; no reference")
     always, typ, arms, ids = outcomes(complete)
@@ -238,7 +247,10 @@ def _dev(freeze, k, repeats, seed, boot, suffix) -> dict:
                       ".symmetric": "symmetric: every answer must pass Sol AND DeepSeek (SENSITIVITY, not frozen)",
                       ".opus_only": "Opus 5.5 judge only (SENSITIVITY, not frozen)",
                       ".sol_and_opus": "Sol AND Opus must both pass (SENSITIVITY, not frozen)",
-                      ".sol_or_opus": "Sol OR Opus passes (SENSITIVITY, not frozen)"}[suffix]
+                      ".sol_or_opus": "Sol OR Opus passes (SENSITIVITY, not frozen)"}[suffix[len(_ex(exclude)):]]
+    if exclude:
+        res["excluded_models"] = list(exclude)
+        res["verdict"] += f"; candidate set WITHOUT {', '.join(exclude)} (Luca 2026-11-01 08:32), never frozen"
     res["latency_source"] = gm.latency_source()
     if res["latency_source"] != "clean":
         res["caveats"].append("LATENCY FLAG: no complete clean latency pass; latencies come from the concurrent matrix "
@@ -345,9 +357,10 @@ def main() -> None:
     ap.add_argument("--repeats", type=int, default=sp.REPEATS)
     ap.add_argument("--confirm")
     ap.add_argument("--verdict", default="final", choices=["final", "sol", "symmetric", "opus", "sol_and_opus", "sol_or_opus"])
+    ap.add_argument("--exclude", action="append", default=[], help="model key to drop from the candidates, e.g. nova-micro")
     a = ap.parse_args()
     if a.cmd == "dev":
-        dev(a.freeze, repeats=a.repeats, verdict=a.verdict)
+        dev(a.freeze, repeats=a.repeats, verdict=a.verdict, exclude=tuple(a.exclude))
     else:
         heldout(a.confirm)
 

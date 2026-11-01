@@ -687,3 +687,76 @@ Approved by Luca at 01:02 Rome: a 10-call smoke test, then all 9,360 cached dev 
 | out_of_scope | 78/80 | 1 → reasoning, 1 → faq |
 
 - So per-type@0.92 sends 42 of the 120 FAQ items to Nova Micro. All quality numbers above already include this misrouting. No paid classification was run.
+
+### 16. Nova Micro removed from routing; out-of-scope requests to GPT-6 Luna (dev only, $0, 2026-11-01 08:32 Rome)
+
+**Decision (Luca, 1:1, 2026-11-01 08:32 Rome).**
+- Remove Nova Micro from routing.
+- Send out_of_scope requests to GPT-6 Luna (none).
+- Use GPT-6 Luna as the very-low-cost small model.
+- Also evaluate Sonnet 5.5 in the mix.
+
+Everything below is recomputed for $0 from the cached dev answers (26 cells × 360) and the cached Sol and Opus 5.5 verdicts. Routing uses the real classifier, i.e. the Decider's predicted type: faq 77, extraction 80, reasoning 83, out_of_scope 120. The out_of_scope count includes the 42 faq items the Decider sends there. No held-out file was opened.
+
+Code and outputs:
+- `demo/no_nova.py` writes `data/generic/no_nova.dev.{json,md}`.
+- `frontier.py dev --exclude nova-micro [--verdict …]` writes `frontier.dev.no_nova*.{json,md}`.
+- `data/generic/frontier.candidate.no_nova.json` records the new candidate. The old `frontier.frozen.json` (f04318d) is kept unchanged for audit.
+
+**Why Nova Micro was excluded (for reviewers).**
+1. The classifier misroutes 42 of 120 faq items (35%) to out_of_scope (DISCUSSION.md §15). Under per-type@0.92 every one of them went to Nova Micro.
+2. Nova answers those customer questions with short deflections or refusals, e.g. "You should contact the provider directly to cancel the transfer." On these 42 items Opus passes 16.7% of Nova's answers and Sol passes 40.5%. GPT-6 Luna none on the same items gets 52.4% from Opus and 54.8% from Sol, and Sonnet 5.5 low gets 64.3% and 71.4%.
+3. The Opus judge is strict on out-of-scope answers in general: it passes 13.3% of all out_of_scope answers vs Sol's 49.9% (§15). It fails Nova's declines that give no scope statement and no usable guidance.
+4. Nova is the weakest answerer on dev: 52.5% (Sol basis), 35.8% (Opus), and −20.0 pp vs always-Opus.
+5. So with Nova in the route, a classifier error turns into a refusal instead of a usable answer. GPT-6 Luna none costs the same order of magnitude ($0.024 vs Nova's $0.006 per 360 requests; both under 1% of always-Opus's $3.81). It also degrades gracefully: a misrouted faq still gets a helpful, hedged answer.
+
+**Configs × verdict rules** (dev, in-sample, n = 360):
+- Quality has a 95% percentile-bootstrap CI.
+- ΔQ is in pp vs always-Opus 5.5 medium, with a paired-bootstrap 95% CI.
+- Cost is per 360 requests.
+- p50/p95 come from the clean latency pass.
+- Always-Opus scores Sol 72.5%, Opus 72.2%, both 68.6% and either 76.1%, at $3.811, p50 4.21 s and p95 9.29 s.
+
+| config | mapping (faq / extraction / reasoning / OOS) | Sol: Q, ΔQ | Opus: Q, ΔQ [CI] | both: Q, ΔQ | either: Q, ΔQ | $ / 360 (Δ) | p50 / p95 s |
+|---|---|---|---|---|---|---|---|
+| old per-type@0.92 (with Nova) | Sonnet low / Sonnet high / Luna6 none / **Nova** | 75.8%, +3.3 | 66.7%, −5.6 [−9.4, −1.4] | 63.9%, −4.7 | 78.6%, +2.5 | $0.814 (−79%) | 0.79 / 4.85 |
+| a) per-type, OOS → Luna 6 (Luca's decision) | Sonnet low / Sonnet high / Luna6 none / Luna6 none | 78.6%, +6.1 | 68.1%, −4.2 [−7.5, −0.8] | 64.2%, −4.4 | 82.5%, +6.4 | $0.818 (−79%) | 1.03 / 4.85 |
+| b) Luna 6 except extraction | Luna6 / Sonnet high / Luna6 / Luna6 | 74.4%, +1.9 | 62.8%, −9.4 [−13.3, −5.8] | 59.2%, −9.4 | 78.1%, +1.9 | $0.474 (−88%) | 0.87 / 2.65 |
+| c) Luna 6 except faq + extraction | Sonnet medium / Sonnet high / Luna6 / Luna6 | 77.8%, +5.3 | 68.3%, −3.9 [−6.9, −0.8] | 64.2%, −4.4 | 81.9%, +5.8 | $0.820 (−78%) | 1.03 / 5.21 |
+| d) always Luna 6 none | Luna6 everywhere | 74.4%, +1.9 | 61.7%, −10.6 [−14.4, −6.7] | 59.2%, −9.4 | 76.9%, +0.8 | $0.024 (−99%) | 0.77 / 1.95 |
+| e) always Sonnet 5.5 medium (best level) | Sonnet medium everywhere | 75.0%, +2.5 | 71.1%, −1.1 [−3.3, +1.1] | 67.8%, −0.8 | 78.3%, +2.2 | $1.322 (−65%) | 1.80 / 6.17 |
+| f) best mix, Opus rule | Sonnet medium / Luna6 medium / Luna6 low / Sonnet medium | 76.4%, +3.9 | 71.9%, −0.3 [−2.5, +2.2] | 68.9%, +0.3 | 79.4%, +3.3 | $0.857 (−78%) | 2.47 / 5.39 |
+| f) cheapest-matching mix, Opus rule | Sonnet low / Luna6 medium / Luna6 low / Sonnet low | 76.9%, +4.4 | 70.8%, −1.4 [−3.9, +1.1] | 68.1%, −0.6 | 79.7%, +3.6 | $0.848 (−78%) | 2.30 / 5.31 |
+| f) best mix, both-pass rule | Sonnet low / Luna6 low / Luna6 low / Sonnet medium | 77.2%, +4.7 | 71.1%, −1.1 [−3.6, +1.4] | 69.2%, +0.6 | 79.2%, +3.1 | $0.851 (−78%) | 1.86 / 5.06 |
+
+Notes on the table:
+- "Best level" for Sonnet in c) and e) is chosen in-sample under the Opus rule.
+- The f) mixes are selected in-sample from {Luna 6 none/low/medium/high, Sonnet low/medium/high} per predicted type.
+- The full 4-rule CIs are in `no_nova.dev.md`.
+- On the frozen "final" basis (Sol; OpenAI answers must also pass DeepSeek), a) scores 75.8% (+3.3 pp), the same as the old config.
+
+**Nested CV of the f mixes** (selected on the training folds, 5 folds × 5 repeats, mean and min..max):
+- Under the rule they were selected on, the Opus-rule mixes are −2.9 pp (cheapest) and −2.2 pp (best) out of fold, at −75% cost.
+- The both-pass mixes are −1.9 pp out of fold under both-pass, at −76% cost.
+- The in-sample "level with Opus" result of f) does not survive out of fold.
+
+**Re-selected frontier without Nova** (`frontier.dev.no_nova*.md`; routed configs may escalate to Opus). The recommended point is the cheapest frozen-curve point with out-of-fold quality ≥ always-Opus:
+
+| rule | recommended | OOF ΔQ pp [95% CI] | OOF Δcost |
+|---|---|---|---|
+| final (frozen basis) | routed:per_type@0.92 | +0.8 [−3.9, +5.6] | −80% |
+| Sol only | always:gpt-6-luna:none | +1.9 [−2.8, +6.7] | −99% |
+| Opus only | routed:sonnet-5.5:medium@0.98 | +0.8 [−0.8, +2.5] | −50% |
+| Sol AND Opus | routed:sonnet-5.5:medium@0.96 | +0.3 [−1.9, +2.5] | −52% |
+| Sol OR Opus | always:gpt-6-luna:none | +0.8 [−3.9, +5.6] | −99% |
+
+**Cheapest config matching always-Opus, per rule:**
+- Sol only and either-passes: always GPT-6 Luna none (−99% cost, CI includes 0).
+- Opus only: none of the fixed configs a)–f) matches on the point estimate. The closest is f-best at −0.3 pp [−2.5, +2.2] and −78%, but it is −2.2 pp out of fold. The cheapest re-selected frontier point that matches out of fold is routed Sonnet 5.5 medium@0.98, at −50% cost.
+- Both must pass: f-best is +0.6 pp at −78% in-sample, but −1.9 pp out of fold. On the frontier, routed Sonnet 5.5 medium@0.96 matches at −52%.
+
+**Does "same quality as Opus at a fraction of the cost" hold under the strict Opus judge?**
+- Yes for "half the cost": routed Sonnet medium, OOF +0.8 pp [−0.8, +2.5], −50% cost.
+- Not for "−80%". Every −78% to −79% mix is 2–4 pp below always-Opus out of fold under Opus. Luca's config a) is −4.2 pp [−7.5, −0.8] under Opus, significantly below.
+
+**Config a) vs the old Nova config:** a) is better under every rule (+2.8 pp Sol, +1.4 pp Opus, +0.3 pp both, +3.9 pp either) at the same cost ($0.818 vs $0.814). The p50 is 1.03 s instead of 0.79 s.
