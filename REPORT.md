@@ -6,7 +6,9 @@ This report covers the experiments run on 31 Oct – 1 Nov 2026 (Europe/Rome). I
 
 The detailed working log is in `DISCUSSION.md` §12–16. Decisions and open items are in `DECISIONS.md` ("Open").
 
-**Status.** Everything below is measured on the **dev** set. The held-out set has **not** been opened or run.
+**Status.** Everything below is measured on the **dev** set. None of these experiments opened or ran the held-out set.
+
+The held-out set was used once before, on 31 Oct, in the earlier Nova-Micro-vs-Opus phase with the old per-task prompts (DISCUSSION.md §8: always Opus 86.1%, always Nova Micro 53.0%). Nothing in this report was tuned on that run.
 
 ---
 
@@ -25,7 +27,7 @@ Can a router that sends each request to a cheaper model cut cost (and latency) r
 | reasoning | GSM8K | 80 |
 | out_of_scope | CLINC150 (out-of-scope intents) | 80 |
 
-**Held-out set.** 1,350 items (`demo/data/heldout_v1.jsonl`), from official **test** splits only, with seed 20261202 fixed beforehand. It is untouched; no file was opened during this work.
+**Held-out set.** 1,350 items (`demo/data/heldout_v1.jsonl`), from official **test** splits only, with seed 20261202 fixed beforehand. No held-out file was opened during this work. Its only earlier use was the 31 Oct run of the old strategies (see Status above).
 
 The plan is a single measurement of the frozen curve and configuration:
 - `frontier.heldout_curve()` gives every frozen point once, with a paired-bootstrap 95% CI.
