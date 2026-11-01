@@ -1,0 +1,55 @@
+"""The three request sets and where their artifacts live. One place, so no script can mix them up (C-1).
+
+  live50   data/demo_live_50.jsonl   50 hand-written synthetic requests. ONLY for the live demo on stage
+                                     (Act 1/Act 2) and its cached pass rates. NOT a held-out set, NOT used
+                                     for calibration of the held-out pipeline.
+  dev      data/dev_calib_v1.jsonl   built by data/build_heldout.py from the TRAIN splits of the public
+                                     datasets. The only set allowed for choosing the router threshold T and
+                                     for any tuning (prompts, rubric, policy).
+  heldout  data/heldout_v1.jsonl     built from the official TEST splits. Evaluated once, with T and the
+                                     policy frozen beforehand. Never used to choose anything.
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+
+ROOT = pathlib.Path(__file__).parent
+DATA_DIR = ROOT / "data"
+
+SETS = {
+    "live50": DATA_DIR / "demo_live_50.jsonl",
+    "dev": DATA_DIR / "dev_calib_v1.jsonl",
+    "heldout": DATA_DIR / "heldout_v1.jsonl",
+}
+# live50 keeps its historical artifact names, so the cached numbers behind the slides stay where they were.
+BENCHMARK_OUT = {
+    "live50": DATA_DIR / "benchmark.json",
+    "dev": DATA_DIR / "benchmark.dev_calib_v1.json",
+    "heldout": DATA_DIR / "benchmark.heldout_v1.json",
+}
+ROUTER_OUT = {
+    "live50": DATA_DIR / "router_decisions.json",
+    "dev": DATA_DIR / "router_decisions.dev_calib_v1.json",
+    "heldout": DATA_DIR / "router_decisions.heldout_v1.json",
+}
+THRESHOLD_FILE = DATA_DIR / "threshold.dev_calib_v1.json"  # written by calibrate.py --set dev, read for held-out
+
+# Slices whose correct routing is "fall back to Large" (the router has no class for them).
+FALLBACK_SLICES = {"ambiguous", "out_of_scope"}
+ALL_SLICES = ["faq", "extraction", "reasoning", "ambiguous", "out_of_scope"]
+
+
+def load(name: str) -> list[dict]:
+    path = SETS[name]
+    if not path.exists():
+        raise SystemExit(f"{path} not found. Build it with: uv run --group data python data/build_heldout.py")
+    rows = [json.loads(l) for l in path.read_text().splitlines() if l.strip()]
+    for r in rows:
+        r.setdefault("set", name)
+        r.setdefault("cluster", f"{name}:{r['slice']}:{r['id']}")
+    return rows
+
+
+def is_test_split(rows: list[dict]) -> bool:
+    return any(r.get("split") == "test" or r.get("set") == "heldout" for r in rows)
