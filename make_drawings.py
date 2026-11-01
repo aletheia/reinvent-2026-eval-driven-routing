@@ -1,302 +1,547 @@
-"""Generate whiteboard-style board drawings for the chalk talk as SVG, then PNG (via headless Chrome).
+"""Whiteboard drawings for the chalk talk: board/*.svg (self-contained) and board/*.png (headless Chrome).
 
-  python3 make_drawings.py          -> board/*.svg and board/*.png
+  python3 make_drawings.py              -> every drawing + the board plan
+  python3 make_drawings.py d4 board     -> only the named drawings (function names)
 
-Marker colors match the talk: black = structure, green = quality, red = cost, blue = human decisions.
+One style for every drawing: 1600x900 canvas, Kalam handwriting font (SIL OFL, board/fonts/) embedded in each SVG
+as a subset, so the output does not depend on the fonts installed on the machine. Glyphs Kalam lacks (arrows, ticks,
+crosses, the padlock) are drawn as strokes. Every text and line is checked for overlaps and clipping before saving.
+Marker colors match the talk: black = structure, green = quality, red = cost, blue = human decisions only.
 """
 from __future__ import annotations
 
+import base64
+import io
+import os
 import pathlib
+import random
+import shutil
 import subprocess
+import sys
 from html import escape
 
-OUT = pathlib.Path(__file__).parent / "board"
-OUT.mkdir(exist_ok=True)
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+from fontTools import subset
+from fontTools.ttLib import TTFont
 
+ROOT = pathlib.Path(__file__).parent
+OUT = ROOT / "board"
+FONTS = OUT / "fonts"
+CHROME = os.environ.get("CHROME") or next(
+    (c for c in ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                 shutil.which("google-chrome") or "", shutil.which("chromium") or ""] if c and os.path.exists(c)), "")
+
+W, H = 1600, 900
 K, R, G, B = "#1f1f1f", "#d62828", "#2a9d3a", "#1d4ed8"   # black, red, green, blue markers
-GREY = "#8a8a8a"
-FONT = "'Chalkboard SE', 'Marker Felt', 'Bradley Hand', sans-serif"
+GREY, PAPER, EDGE = "#7a7a7a", "#fbfbf8", "#d9d9d2"
+FILL_R = "#fde2e2"
+SW = 4.5                                   # default marker width
+FAMILY = "KalamBoard"
+SYMBOLS = {"→": 1.05, "✓": 0.95, "✗": 0.85}  # drawn as strokes; value = advance in em
+
+_FONT_FILES = {400: FONTS / "Kalam-Regular.ttf", 700: FONTS / "Kalam-Bold.ttf"}
+_FONTS = {w: TTFont(p) for w, p in _FONT_FILES.items()}
+_ADV = {w: (f.getBestCmap(), f["hmtx"].metrics, f["head"].unitsPerEm) for w, f in _FONTS.items()}
+
+
+def text_width(s: str, size: float, weight: int = 400) -> float:
+    cmap, hm, upm = _ADV[weight]
+    w = 0.0
+    for ch in s:
+        if ch in SYMBOLS:
+            w += SYMBOLS[ch] * size
+        elif ord(ch) in cmap:
+            w += hm[cmap[ord(ch)]][0] / upm * size
+        else:
+            raise ValueError(f"glyph {ch!r} (U+{ord(ch):04X}) not in Kalam: draw it as a stroke")
+    return w
+
+
+def font_face(chars: set[str]) -> str:
+    css = []
+    for weight, path in _FONT_FILES.items():
+        opts = subset.Options()
+        opts.flavor = None
+        opts.layout_features = ["kern", "liga"]
+        opts.name_IDs = ["*"]           # keep the OFL copyright/licence records in the embedded subset
+        f = TTFont(path)
+        sub = subset.Subsetter(opts)
+        sub.populate(text="".join(sorted(chars | {" "})))
+        sub.subset(f)
+        buf = io.BytesIO(); f.save(buf)
+        b64 = base64.b64encode(buf.getvalue()).decode()
+        css.append(f"@font-face{{font-family:'{FAMILY}';font-weight:{weight};"
+                   f"src:url(data:font/ttf;base64,{b64}) format('truetype');}}")
+    return "".join(css)
 
 
 class Svg:
-    def __init__(self, w: int, h: int, title: str):
+    def __init__(self, title: str, sub: str = "", w: int = W, h: int = H):
         self.w, self.h, self.parts = w, h, []
-        # whiteboard background + caption strip (caption = what the drawing is; not drawn on the board)
-        self.parts.append(f'<rect width="{w}" height="{h}" fill="#fbfbf8"/>')
-        self.parts.append(f'<rect x="8" y="8" width="{w-16}" height="{h-16}" rx="14" fill="none" stroke="#d9d9d2" stroke-width="3"/>')
-        self.text(24, 44, title, size=22, color=GREY, anchor="start")
+        self.texts: list[tuple] = []      # (x0, y0, x1, y1, label)
+        self.segs: list[tuple] = []       # line segments to check against text
+        self.rects: list[tuple] = []      # box outlines (x, y, w, h, label)
+        self.chars: set[str] = set()
+        self.rng = random.Random(title)
+        self.parts.append(f'<rect width="{w}" height="{h}" fill="{PAPER}"/>')
+        self.parts.append(f'<rect x="10" y="10" width="{w-20}" height="{h-20}" rx="18" fill="none" stroke="{EDGE}" stroke-width="3"/>')
+        # caption strip: what the drawing is. Grey = notes for the speakers, never drawn on the board.
+        self.text(44, 62, title, 32, GREY, "start", weight=700, check=False)
+        if sub:
+            self.text(w - 44, 62, sub, 26, GREY, "end", check=False)
+        self.line(44, 84, w - 44, 84, EDGE, 2, rough=False, check=False)
 
-    def text(self, x, y, s, size=28, color=K, anchor="middle", weight="normal", italic=False):
-        st = ' font-style="italic"' if italic else ""
-        for i, line in enumerate(str(s).split("\n")):
-            self.parts.append(
-                f'<text x="{x}" y="{y + i * size * 1.25}" font-family="{FONT}" font-size="{size}" fill="{color}" '
-                f'text-anchor="{anchor}" font-weight="{weight}"{st}>{escape(line)}</text>')
+    # ---------------------------------------------------------------- primitives
+    def _j(self, a=1.6):
+        return self.rng.uniform(-a, a)
 
-    def box(self, x, y, w, h, label="", color=K, size=28, fill="none", dash=False, sw=4, text_color=None):
-        d = ' stroke-dasharray="14 10"' if dash else ""
-        self.parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="{fill}" stroke="{color}" stroke-width="{sw}"{d}/>')
-        if label:
-            n = label.count("\n") + 1
-            self.text(x + w / 2, y + h / 2 - (n - 1) * size * 0.62 + size * 0.35, label, size, text_color or color)
+    def _stroke(self, d, color, sw, dash=False, fill="none", opacity=None):
+        ds = ' stroke-dasharray="16 12"' if dash else ""
+        op = f' opacity="{opacity}"' if opacity else ""
+        self.parts.append(f'<path d="{d}" stroke="{color}" stroke-width="{sw}" fill="{fill}" stroke-linecap="round" '
+                          f'stroke-linejoin="round"{ds}{op}/>')
 
-    def line(self, x1, y1, x2, y2, color=K, sw=4, dash=False):
-        d = ' stroke-dasharray="12 10"' if dash else ""
-        self.parts.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" stroke-width="{sw}" stroke-linecap="round"{d}/>')
+    def _rough_seg(self, x1, y1, x2, y2, a=1.6):
+        """A slightly bowed stroke, like a marker line (deterministic)."""
+        mx, my = (x1 + x2) / 2 + self._j(a), (y1 + y2) / 2 + self._j(a)
+        return f"M{x1:.1f},{y1:.1f} Q{mx:.1f},{my:.1f} {x2:.1f},{y2:.1f}"
 
-    def arrow(self, x1, y1, x2, y2, color=K, sw=4, dash=False):
-        mid = f"a{len(self.parts)}"
-        self.parts.append(
-            f'<defs><marker id="{mid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">'
-            f'<path d="M0,0 L10,5 L0,10 z" fill="{color}"/></marker></defs>')
-        d = ' stroke-dasharray="12 10"' if dash else ""
-        self.parts.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" stroke-width="{sw}" '
-                          f'stroke-linecap="round" marker-end="url(#{mid})"{d}/>')
+    def line(self, x1, y1, x2, y2, color=K, sw=SW, dash=False, rough=True, check=True):
+        d = self._rough_seg(x1, y1, x2, y2) if rough and not dash else f"M{x1},{y1} L{x2},{y2}"
+        self._stroke(d, color, sw, dash)
+        if check:
+            self.segs.append((x1, y1, x2, y2))
 
-    def path(self, d, color=K, sw=4, dash=False, fill="none", arrow=False):
-        mid = f"p{len(self.parts)}"
-        m = ""
-        if arrow:
-            self.parts.append(
-                f'<defs><marker id="{mid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">'
-                f'<path d="M0,0 L10,5 L0,10 z" fill="{color}"/></marker></defs>')
-            m = f' marker-end="url(#{mid})"'
-        ds = ' stroke-dasharray="12 10"' if dash else ""
-        self.parts.append(f'<path d="{d}" stroke="{color}" stroke-width="{sw}" fill="{fill}" stroke-linecap="round" stroke-linejoin="round"{ds}{m}/>')
+    def _head(self, x1, y1, x2, y2, color, sw):
+        import math
+        a = math.atan2(y2 - y1, x2 - x1)
+        L = 10 + sw * 3.2
+        pts = [(x2 - L * math.cos(a + s * 0.5), y2 - L * math.sin(a + s * 0.5)) for s in (-1, 1)]
+        self._stroke(f"M{pts[0][0]:.1f},{pts[0][1]:.1f} L{x2:.1f},{y2:.1f} L{pts[1][0]:.1f},{pts[1][1]:.1f}", color, sw)
 
-    def circle(self, cx, cy, r, color=K, sw=4, fill="none"):
+    def arrow(self, x1, y1, x2, y2, color=K, sw=SW, dash=False, check=True):
+        self.line(x1, y1, x2, y2, color, sw, dash, check=check)
+        self._head(x1, y1, x2, y2, color, sw)
+
+    def poly_arrow(self, pts, color=K, sw=SW, dash=False):
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+            self.line(x1, y1, x2, y2, color, sw, dash)
+        self._head(*pts[-2], *pts[-1], color, sw)
+
+    def rect(self, x, y, w, h, color=K, sw=SW, fill="none", dash=False, r=16):
+        j = self._j
+        d = (f"M{x+r},{y+j()} Q{x+w/2},{y+j()} {x+w-r},{y+j()} Q{x+w},{y} {x+w+j()},{y+r} "
+             f"Q{x+w+j()},{y+h/2} {x+w+j()},{y+h-r} Q{x+w},{y+h} {x+w-r},{y+h+j()} "
+             f"Q{x+w/2},{y+h+j()} {x+r},{y+h+j()} Q{x},{y+h} {x+j()},{y+h-r} "
+             f"Q{x+j()},{y+h/2} {x+j()},{y+r} Q{x},{y} {x+r},{y+j()} Z")
+        self._stroke(d, color, sw, dash, fill)
+
+    def box(self, x, y, w, h, label="", color=K, size=36, fill="none", dash=False, sw=SW, text_color=None,
+            weight=400, sub="", sub_size=26, sub_color=GREY):
+        self.rect(x, y, w, h, color, sw, fill, dash)
+        self.rects.append((x, y, w, h, label))
+        lines = [(l, size, text_color or color, weight) for l in label.split("\n")] if label else []
+        lines += [(l, sub_size, sub_color, 400) for l in sub.split("\n")] if sub else []
+        if not lines:
+            return
+        gap = 1.18
+        total = sum(sz * gap for _, sz, _, _ in lines)
+        yy = y + h / 2 - total / 2
+        for l, sz, c, wt in lines:
+            yy += sz * gap
+            self.text(x + w / 2, yy - sz * 0.32, l, sz, c, weight=wt, inside=(x, y, w, h))
+
+    def text(self, x, y, s, size=36, color=K, anchor="middle", weight=400, check=True, inside=None):
+        tw = text_width(s, size, weight)
+        x0 = x - tw / 2 if anchor == "middle" else (x - tw if anchor == "end" else x)
+        # split into font runs and stroked symbols
+        cur, runs = "", []
+        for ch in s:
+            if ch in SYMBOLS:
+                if cur:
+                    runs.append(("t", cur)); cur = ""
+                runs.append(("s", ch))
+            else:
+                cur += ch
+        if cur:
+            runs.append(("t", cur))
+        xx = x0
+        for kind, val in runs:
+            if kind == "t":
+                self.chars |= set(val)
+                self.parts.append(
+                    f'<text x="{xx:.1f}" y="{y:.1f}" font-family="{FAMILY}" font-size="{size}" fill="{color}" '
+                    f'font-weight="{weight}" xml:space="preserve">{escape(val)}</text>')
+                xx += text_width(val, size, weight)
+            else:
+                self._symbol(val, xx, y, size, color, weight)
+                xx += SYMBOLS[val] * size
+        if check:
+            self.texts.append((x0, y - size * 0.78, x0 + tw + size * 0.08, y + size * 0.22, s, inside))  # + slant overhang
+        return x0, x0 + tw
+
+    def _symbol(self, ch, x, y, s, color, weight):
+        sw = max(3.0, s * (0.10 if weight == 700 else 0.08))
+        m = y - s * 0.33
+        if ch == "→":
+            self._stroke(f"M{x+s*0.12:.1f},{m:.1f} L{x+s*0.9:.1f},{m:.1f}", color, sw)
+            self._stroke(f"M{x+s*0.62:.1f},{m-s*0.2:.1f} L{x+s*0.92:.1f},{m:.1f} L{x+s*0.62:.1f},{m+s*0.2:.1f}", color, sw)
+        elif ch == "✓":
+            self._stroke(f"M{x+s*0.1:.1f},{y-s*0.36:.1f} L{x+s*0.35:.1f},{y-s*0.06:.1f} L{x+s*0.85:.1f},{y-s*0.72:.1f}", color, sw)
+        elif ch == "✗":
+            self._stroke(f"M{x+s*0.12:.1f},{y-s*0.66:.1f} L{x+s*0.72:.1f},{y-s*0.04:.1f}", color, sw)
+            self._stroke(f"M{x+s*0.72:.1f},{y-s*0.66:.1f} L{x+s*0.12:.1f},{y-s*0.04:.1f}", color, sw)
+
+    def circle(self, cx, cy, r, color=K, sw=SW, fill="none"):
         self.parts.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" stroke="{color}" stroke-width="{sw}" fill="{fill}"/>')
 
-    def ellipse(self, cx, cy, rx, ry, color=K, sw=4):
-        self.parts.append(f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" stroke="{color}" stroke-width="{sw}" fill="none"/>')
+    def ellipse(self, cx, cy, rx, ry, color=K, sw=SW):
+        # a hand-drawn loop: slightly open, overlapping ends
+        self.parts.append(f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" stroke="{color}" stroke-width="{sw}" '
+                          f'fill="none" transform="rotate({self._j(2.5):.1f} {cx} {cy})"/>')
 
-    def stick(self, x, y, color=B):
-        self.circle(x, y, 16, color)
-        self.line(x, y + 16, x, y + 62, color)
-        self.line(x - 24, y + 34, x + 24, y + 34, color)
-        self.line(x, y + 62, x - 18, y + 92, color)
-        self.line(x, y + 62, x + 18, y + 92, color)
+    def stick(self, x, y, color=B, k=1.25):
+        self.circle(x, y, 18 * k, color)
+        self.line(x, y + 18 * k, x, y + 70 * k, color, check=False)
+        self.line(x - 28 * k, y + 38 * k, x + 28 * k, y + 38 * k, color, check=False)
+        self.line(x, y + 70 * k, x - 22 * k, y + 106 * k, color, check=False)
+        self.line(x, y + 70 * k, x + 22 * k, y + 106 * k, color, check=False)
+        self.rects.append((x - 30 * k, y - 18 * k, 60 * k, 124 * k, "stick"))
+
+    def lock(self, x, y, s=34, color=K):
+        """Padlock icon, top-left at (x, y)."""
+        self.rect(x, y + s * 0.45, s * 0.9, s * 0.62, color, 3.5, r=5)
+        self._stroke(f"M{x+s*0.18:.1f},{y+s*0.45:.1f} L{x+s*0.18:.1f},{y+s*0.25:.1f} "
+                     f"A{s*0.27:.1f},{s*0.27:.1f} 0 0 1 {x+s*0.72:.1f},{y+s*0.25:.1f} L{x+s*0.72:.1f},{y+s*0.45:.1f}", color, 3.5)
 
     def step(self, x, y, n):
-        """Small grey stroke-order badge: draw in this order."""
-        self.circle(x, y, 17, GREY, sw=2.5, fill="#fbfbf8")
-        self.text(x, y + 7, str(n), 20, GREY)
+        """Grey stroke-order badge: draw in this order (not drawn on the board)."""
+        self.circle(x, y, 20, GREY, sw=2.5, fill=PAPER)
+        self.text(x, y + 9, str(n), 26, GREY, weight=700, check=False)
+
+    def note(self, s, y=H - 38):
+        """Grey footer note for the speakers."""
+        self.text(self.w / 2, y, s, 26, GREY)
+
+    # ---------------------------------------------------------------- checks + save
+    def check(self, name):
+        problems = []
+        M = 26
+        for t in self.texts:
+            x0, y0, x1, y1, s, inside = t
+            if x0 < M or y0 < M or x1 > self.w - M or y1 > self.h - M:
+                problems.append(f"clipped/outside canvas: {s!r} ({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f})")
+            if inside:
+                bx, by, bw, bh = inside
+                if x0 < bx + 10 or x1 > bx + bw - 10 or y0 < by + 4 or y1 > by + bh - 4:
+                    problems.append(f"label does not fit its box: {s!r} width {x1-x0:.0f} vs box {bw}")
+        for i, a in enumerate(self.texts):
+            for b in self.texts[i + 1:]:
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    problems.append(f"text overlaps text: {a[4]!r} / {b[4]!r}")
+            for (x, y, w, h, lab) in self.rects:
+                if a[5] == (x, y, w, h):
+                    continue
+                inter = a[0] < x + w and x < a[2] and a[1] < y + h and y < a[3]
+                within = a[0] >= x and a[2] <= x + w and a[1] >= y and a[3] <= y + h
+                if inter and not (within and lab == ""):
+                    problems.append(f"text overlaps box {lab!r}: {a[4]!r}")
+            for (x1, y1, x2, y2) in self.segs:
+                for k in range(41):
+                    px, py = x1 + (x2 - x1) * k / 40, y1 + (y2 - y1) * k / 40
+                    if a[0] - 4 < px < a[2] + 4 and a[1] - 4 < py < a[3] + 2:
+                        problems.append(f"line crosses text: {a[4]!r}")
+                        break
+        if problems:
+            raise SystemExit(f"{name}: layout problems\n  " + "\n  ".join(dict.fromkeys(problems)))
 
     def save(self, name):
-        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" viewBox="0 0 {self.w} {self.h}">'
-               + "".join(self.parts) + "</svg>")
+        self.check(name)
+        style = f"<defs><style>{font_face(self.chars)}</style></defs>"
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" '
+               f'viewBox="0 0 {self.w} {self.h}">' + style + "".join(self.parts) + "</svg>")
         p = OUT / f"{name}.svg"
         p.write_text(svg)
         png = OUT / f"{name}.png"
+        if not CHROME:
+            raise SystemExit("Chrome/Chromium not found: set CHROME=/path/to/chrome")
         subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--screenshot={png}",
-                        f"--window-size={self.w},{self.h}", "--force-device-scale-factor=1", p.resolve().as_uri()],
+                        f"--window-size={self.w},{self.h}", "--force-device-scale-factor=1",
+                        "--virtual-time-budget=2000", p.resolve().as_uri()],
                        check=True, capture_output=True)
         return png
 
 
-# ------------------------------------------------------------------ D1 problem
+# ====================================================================== drawings (talk order)
+
 def d1():
-    s = Svg(900, 620, "Drawing 1 — The problem (Part 1, B draws)")
-    s.box(150, 110, 150, 420, color=R, fill="#fde2e2")
-    s.text(225, 330, "$$$", 64, R, weight="bold")
-    s.step(120, 110, 1)
-    s.text(360, 170, "100% of traffic", 34, K, "start")
-    s.text(360, 215, "→ frontier model", 34, K, "start")
-    s.step(340, 280, 2)
-    s.text(370, 295, "\"to be safe\" ?", 34, R, "start")
-    s.text(370, 340, "never measured", 26, GREY, "start", italic=True)
-    s.step(340, 420, 3)
-    s.text(370, 435, "room guess: ~ ___ %", 32, K, "start")
-    s.text(370, 478, "really needs it", 26, K, "start")
-    s.text(450, 585, "Keep the room's guess on the board — you come back to it in Part 5.", 22, GREY)
+    s = Svg("Drawing 1 · The problem", "Part 1 · B draws, column 1 top")
+    s.box(230, 150, 250, 600, color=R, fill=FILL_R)
+    s.text(355, 485, "$$$", 96, R, weight=700)
+    s.step(210, 150, 1)
+    s.text(600, 250, "100% of traffic", 56, K, "start", weight=700)
+    s.text(600, 325, "→ frontier model", 56, K, "start", weight=700)
+    s.step(565, 450, 2)
+    s.text(600, 470, "“to be safe”?", 56, R, "start", weight=700)
+    s.text(600, 525, "never measured", 36, GREY, "start")
+    s.step(565, 640, 3)
+    s.text(600, 660, "room guess: ~ ____ %", 56, K, "start", weight=700)
+    s.text(600, 720, "really needs it", 40, K, "start")
+    s.note("Keep the room’s guess on the board: you come back to it in Part 5.")
     return s.save("d1-problem")
 
 
-# ------------------------------------------------------------------ D2 the if-statement
 def d2():
-    s = Svg(1000, 560, "Drawing 2 — The idea (Part 2, B draws)")
-    s.text(110, 290, "request", 32)
-    s.arrow(180, 280, 300, 280)
-    s.box(300, 230, 200, 100, "router", K, 34)
-    s.step(400, 210, 1)
-    for i, (y, lab, cost) in enumerate([(140, "small", "$"), (280, "medium", "$$"), (420, "large", "$$$")]):
-        s.arrow(500, 280, 660, y - 8)
-        s.text(680, y, lab, 32, K, "start")
-        s.text(830, y, cost, 32, R, "start", weight="bold")
-    s.step(330, 395, 2)
-    s.text(400, 410, "?", 90, K, weight="bold")
-    s.text(400, 490, "which branch is SAFE ?", 30, K)
+    s = Svg("Drawing 2 · The idea", "Part 2 · B draws, column 1 bottom")
+    y = 380
+    s.text(150, y + 14, "request", 44)
+    s.arrow(240, y, 330, y)
+    s.box(330, y - 75, 270, 150, "router", K, 52, weight=700)
+    s.step(330, y - 75, 1)
+    for ty, lab, cost in [(190, "small", "$"), (380, "medium", "$$"), (570, "large", "$$$")]:
+        s.arrow(600, y, 860, ty)
+        s.text(895, ty + 16, lab, 48, K, "start")
+        s.text(1135, ty + 16, cost, 52, R, "start", weight=700)
+    s.step(420, 700, 2)
+    s.text(500, 770, "?", 150, K, weight=700)
+    s.text(590, 745, "which branch is SAFE?", 56, K, "start", weight=700)
     return s.save("d2-idea")
 
 
-# ------------------------------------------------------------------ D3 evidence
 def d3():
-    s = Svg(1200, 720, "Drawing 3 — Evidence: data + judge (Part 3, B draws left → right)")
-    s.box(50, 110, 200, 90, "prod logs", K, 30); s.step(50, 105, 1)
-    s.arrow(250, 155, 330, 155)
-    s.box(330, 110, 170, 90, "sample", K, 30)
-    s.text(150, 250, "🔒 PII scrub", 26, K); s.step(60, 242, 2)
-    s.arrow(500, 155, 580, 155)
-    s.box(580, 100, 560, 110, "", K)
-    s.text(860, 140, "slices", 24, GREY); s.step(590, 95, 3)
-    s.text(680, 185, "FAQ", 30); s.line(760, 150, 760, 200); s.text(850, 185, "Extract", 30); s.line(940, 150, 940, 200); s.text(1040, 185, "Reason", 30)
-    s.step(590, 260, 4)
-    s.box(620, 240, 210, 70, "select", K, 26); s.box(860, 240, 250, 70, "final test", K, 26)
-    s.text(865, 345, "split now — prove on the untouched set", 22, GREY)
-    s.arrow(860, 365, 860, 425)
-    s.box(660, 425, 400, 100, "rubric + judge ⚖", K, 32); s.step(670, 420, 5)
-    s.arrow(1060, 475, 1120, 475)
-    s.text(1130, 455, "pass", 26, G, "start"); s.text(1130, 495, "fail", 26, R, "start")
-    s.arrow(860, 650, 860, 530, B)
-    s.stick(560, 560, B); s.step(500, 560, 6)
-    s.text(860, 690, "humans check the judge → count FALSE PASSES", 26, B)
+    s = Svg("Drawing 3 · Evidence: data + judge", "Part 3 · B draws left to right, column 2 top")
+    s.box(60, 140, 250, 120, "prod logs", K, 40); s.step(60, 140, 1)
+    s.arrow(310, 200, 380, 200)
+    s.box(380, 140, 220, 120, "sample", K, 40)
+    s.arrow(600, 200, 680, 200)
+    s.box(680, 120, 860, 160)
+    s.text(1110, 165, "slices", 28, GREY)
+    s.step(680, 120, 3)
+    for cx, lab in [(825, "FAQ"), (1110, "Extract"), (1395, "Reason")]:
+        s.text(cx, 240, lab, 40)
+    s.line(967, 190, 967, 262); s.line(1253, 190, 1253, 262)
+    s.step(80, 340, 2)
+    s.lock(115, 312, 40)
+    s.text(170, 352, "PII scrub", 40, K, "start")
+    s.step(700, 330, 4)
+    s.box(720, 330, 340, 100, "select", K, 38)
+    s.box(1150, 330, 340, 100, "final test", K, 38)
+    s.text(1105, 480, "split now: prove on the untouched set", 26, GREY)
+    s.arrow(1105, 500, 1105, 560)
+    s.box(830, 560, 550, 150, "rubric + judge", K, 44, weight=700, sub="other family than the candidates")
+    s.step(830, 560, 5)
+    s.arrow(1380, 635, 1440, 635)
+    s.text(1455, 615, "pass", 34, G, "start"); s.text(1455, 668, "fail", 34, R, "start")
+    s.stick(560, 590, B)
+    s.step(480, 590, 6)
+    s.arrow(1105, 800, 1105, 718, B)
+    s.text(1000, 852, "humans check the judge → count FALSE PASSES", 38, B, weight=700)
     return s.save("d3-evidence")
 
 
-# ------------------------------------------------------------------ D4 floor + proof
 def d4():
-    s = Svg(1200, 760, "Drawing 4 — The floor + proving it (Part 4: A draws the top in blue, B draws the bottom)")
-    s.stick(110, 110, B); s.step(60, 110, 1)
-    s.text(110, 240, "owner", 24, B)
-    s.arrow(160, 160, 270, 160, B)
-    s.box(270, 105, 360, 110, "FLOOR  ≥ 90 %", B, 44, sw=5)
-    s.step(650, 120, 2)
-    s.text(700, 150, "regulated →", 30, B, "start"); s.text(700, 195, "pinned to Large", 30, B, "start")
-    # number line
-    y = 480
-    x0, x1, lo, hi = 150, 1050, 85, 100
+    s = Svg("Drawing 4 · The floor + proving it", "Part 4 · A draws the top (blue), B the bottom · illustrative numbers")
+    s.stick(130, 135, B); s.step(70, 135, 1)
+    s.text(130, 300, "owner", 30, B)
+    s.arrow(185, 190, 300, 190, B)
+    s.box(300, 120, 520, 140, "FLOOR ≥ 90%", B, 64, sw=5.5, weight=700)
+    s.step(860, 130, 2)
+    s.text(900, 175, "regulated →", 40, B, "start")
+    s.text(900, 230, "pinned to Large", 40, B, "start")
+    y = 560
+    x0, x1, lo, hi = 200, 1400, 85, 100
     X = lambda v: x0 + (v - lo) / (hi - lo) * (x1 - x0)
-    s.step(110, y - 130, 3)
-    s.text(150, y - 120, "Small on FAQ:  93 %  on  n = 200", 32, K, "start")
+    s.step(150, 390, 3)
+    s.text(190, 405, "Small on FAQ:  93%  on  n = 200", 44, K, "start", weight=700)
     s.line(x0, y, x1, y, GREY, 3)
     for v in [85, 90, 95, 100]:
-        s.line(X(v), y - 10, X(v), y + 10, GREY, 3); s.text(X(v), y + 45, f"{v}", 24, GREY)
-    s.line(X(90), y - 70, X(90), y + 15, B, 5, dash=True); s.text(X(90) + 12, y - 55, "floor 90", 24, B, "start")
-    s.line(X(89.4), y - 22, X(93), y - 22, K, 5); s.line(X(89.4), y - 40, X(89.4), y - 4, K, 5)
-    s.circle(X(93), y - 22, 13, G, 5, fill=G); s.text(X(93) + 25, y - 12, "93 measured", 26, G, "start")
-    s.text(X(89.4) - 20, y + 95, "lower bound 89.4  <  90   ✗", 30, R, "start")
-    s.step(110, 660, 4)
-    s.box(250, 610, 700, 100, "RULE:  LOWER BOUND  ≥  FLOOR", K, 42, sw=5)
+        s.line(X(v), y - 12, X(v), y + 12, GREY, 3, check=False)
+        s.text(X(v), y + 52, f"{v}", 30, GREY)
+    s.line(X(90), y - 95, X(90), y + 18, B, 5, dash=True, check=False)
+    s.text(X(90) + 14, y - 72, "floor 90", 30, B, "start")
+    s.line(X(89.4), y - 28, X(93), y - 28, K, 5.5, check=False)
+    s.line(X(89.4), y - 48, X(89.4), y - 8, K, 5.5, check=False)
+    s.circle(X(93), y - 28, 15, G, 5, fill=G)
+    s.text(X(93) + 30, y - 16, "93 measured", 34, G, "start")
+    s.text(X(89.4), y + 120, "lower bound 89.4 < 90 ✗", 42, R, weight=700)
+    s.step(150, 785, 4)
+    s.box(260, 730, 1080, 115, "RULE:  LOWER BOUND  ≥  FLOOR", K, 56, sw=6, weight=700)
     return s.save("d4-floor")
 
 
-# ------------------------------------------------------------------ D5 decision table
 def d5():
-    s = Svg(1200, 820, "Drawing 5 — Decision table (Part 5; grid pre-drawn, numbers filled live)")
-    cols = [420, 640, 860]
-    s.text(cols[0], 140, "Large", 32); s.text(cols[1], 140, "Medium", 32); s.text(cols[2], 140, "Small", 32)
+    s = Svg("Drawing 5 · Decision table", "Part 5 · grid pre-drawn, numbers filled live · illustrative numbers")
+    cols = [640, 920, 1200]
+    for c, lab in zip(cols, ["Large", "Medium", "Small"]):
+        s.text(c, 165, lab, 40, weight=700)
+    s.line(80, 195, 1300, 195, K, 3.5, check=False)
+    s.line(430, 115, 430, 580, K, 3.5, check=False)
     rows = [("FAQ  60%", [97, 96, 93]), ("Extract  25%", [96, 94, 85]), ("Reason  15%", [95, 86, 70])]
-    s.line(80, 165, 980, 165, K, 3); s.line(300, 100, 300, 470, K, 3)
     for i, (name, vals) in enumerate(rows):
-        y = 230 + i * 75
-        s.text(90, y, name, 30, K, "start")
+        yy = 265 + i * 90
+        s.text(100, yy, name, 38, K, "start")
         for c, v in zip(cols, vals):
-            s.text(c, y, str(v), 34, G)
-        s.line(80, y + 30, 980, y + 30, "#d9d9d2", 2)
-    s.text(90, 455, "cost / req", 30, R, "start")
+            s.text(c, yy, str(v), 42, G, weight=700)
+        s.line(80, yy + 38, 1300, yy + 38, EDGE, 2.5, rough=False, check=False)
+    s.text(100, 545, "cost / req", 38, R, "start")
     for c, v in zip(cols, ["1.0", "0.2", "0.02"]):
-        s.text(c, 455, v, 34, R)
-    s.step(60, 120, 1)
-    # round 1 circles (black)
-    s.ellipse(cols[1], 220, 55, 32, K); s.ellipse(cols[1], 295, 55, 32, K); s.ellipse(cols[0], 370, 55, 32, K)
-    # round 2: FAQ moves to Small (blue dashed arrow + circle)
-    s.ellipse(cols[2], 220, 55, 32, B, 5)
-    s.arrow(cols[1] + 60, 205, cols[2] - 60, 205, B, 4, dash=True)
-    s.text(1010, 215, "n=500", 26, B, "start"); s.text(1010, 248, "LB 90.9 ✓", 26, B, "start")
-    s.step(60, 560, 2)
-    s.text(90, 575, "n = 200 :  0.6×0.2 + 0.25×0.2 + 0.15×1.0  =  0.32   →  −68 %", 30, R, "start")
-    s.step(60, 650, 3)
-    s.text(90, 665, "n = 500 :  0.6×0.02 + 0.25×0.2 + 0.15×1.0  =  0.212  →  −79 %", 30, R, "start")
-    s.text(600, 760, "black circles = round 1 (n=200) · blue = round 2 after more FAQ data", 22, GREY)
+        s.text(c, 545, v, 42, R, weight=700)
+    s.step(70, 140, 1)
+    s.ellipse(cols[1], 251, 78, 42, K); s.ellipse(cols[1], 341, 78, 42, K); s.ellipse(cols[0], 431, 78, 42, K)
+    s.ellipse(cols[2], 251, 78, 42, B, 5.5)
+    s.arrow(cols[1] + 90, 226, cols[2] - 90, 226, B, 4.5, dash=True, check=False)
+    s.text(1330, 245, "n=500", 34, B, "start", weight=700)
+    s.text(1330, 290, "LB 90.9 ✓", 34, B, "start", weight=700)
+    s.step(70, 668, 2)
+    s.text(110, 682, "n = 200:  0.6×0.2 + 0.25×0.2 + 0.15×1.0 = 0.32  → −68%", 40, R, "start", weight=700)
+    s.step(70, 768, 3)
+    s.text(110, 782, "n = 500:  0.6×0.02 + 0.25×0.2 + 0.15×1.0 = 0.212  → −79%", 40, R, "start", weight=700)
+    s.note("black circles = round 1 (n=200) · blue = round 2 after more FAQ data")
     return s.save("d5-table")
 
 
-# ------------------------------------------------------------------ D6 runtime
 def d6():
-    s = Svg(1400, 780, "Drawing 6 — Runtime: route first, or cascade (Part 6, B draws; grey AWS labels added in Part 8)")
-    y = 190
-    s.text(90, y + 10, "request", 30); s.arrow(155, y, 215, y)
-    boxes = [(215, 180, "router", "Decider on SageMaker/ECS"), (455, 170, "policy", "AppConfig"),
-             (685, 160, "S | M | L", "Bedrock"), (905, 220, "guardrails", "Bedrock Guardrails")]
+    s = Svg("Drawing 6 · Runtime: route first, or cascade", "Part 6 · B draws, column 4 top · grey AWS labels in Part 8")
+    y = 220
+    s.text(100, y + 14, "request", 38)
+    s.arrow(180, y, 230, y)
+    boxes = [(230, 220, "router", "Decider on SageMaker / ECS"), (510, 200, "policy", "AppConfig"),
+             (770, 220, "S | M | L", "Amazon Bedrock"), (1050, 250, "guardrails", "Bedrock Guardrails")]
     for i, (x, w, lab, aws) in enumerate(boxes):
-        s.box(x, y - 50, w, 100, lab, K, 32)
-        s.text(x + w / 2, y + 85, aws, 21, GREY, italic=True)
-        nxt = boxes[i + 1][0] if i + 1 < len(boxes) else 1185
+        s.box(x, y - 60, w, 120, lab, K, 40)
+        s.text(x + w / 2, y + 108, aws, 26, GREY)
+        nxt = boxes[i + 1][0] if i + 1 < len(boxes) else 1370
         s.arrow(x + w, y, nxt, y)
-    s.text(1250, y + 10, "answer", 30)
-    s.step(220, y - 55, 1)
-    # fallback, below the AWS labels
-    s.step(250, 335, 2)
-    s.path(f"M305,{y+105} L305,330 L765,330 L765,{y+105}", R, 4, arrow=True)
-    s.text(535, 375, "confidence low → fallback UP to L", 28, R)
-    # divider + cascade
-    s.line(60, 440, 1340, 440, "#d9d9d2", 2, dash=True)
-    yc = 600
-    s.step(60, 495, 3)
-    s.text(95, 505, "alternative:  CASCADE  (no router)", 28, K, "start")
-    s.text(90, yc + 10, "request", 28, K, "start"); s.arrow(205, yc, 265, yc, K, dash=True)
-    s.box(265, yc - 40, 90, 80, "S", K, 32, dash=True)
-    s.arrow(355, yc, 425, yc, K, dash=True)
-    s.box(425, yc - 40, 160, 80, "check", K, 30, dash=True)
-    s.arrow(585, yc, 680, yc, G, dash=True); s.text(690, yc + 10, "✓  answer", 28, G, "start")
-    s.arrow(505, yc + 40, 505, yc + 100, R, dash=True)
-    s.text(540, yc + 100, "✗ → L   (pays twice: cost + latency)", 26, R, "start")
+    s.text(1465, y + 14, "answer", 38)
+    s.step(230, y - 60, 1)
+    s.step(280, 400, 2)
+    s.poly_arrow([(340, y + 130), (340, 395), (880, 395), (880, y + 130)], R)
+    s.text(610, 455, "confidence low → fallback UP to L", 38, R, weight=700)
+    s.line(60, 520, 1540, 520, EDGE, 3, dash=True, check=False)
+    yc = 690
+    s.step(80, 580, 3)
+    s.text(115, 593, "alternative:  CASCADE  (no router)", 38, K, "start", weight=700)
+    s.text(150, yc + 14, "request", 36)
+    s.arrow(230, yc, 300, yc, K, dash=True)
+    s.box(300, yc - 50, 120, 100, "S", K, 40, dash=True)
+    s.arrow(420, yc, 500, yc, K, dash=True)
+    s.box(500, yc - 50, 200, 100, "check", K, 38, dash=True)
+    s.arrow(700, yc, 800, yc, G, dash=True)
+    s.text(815, yc + 14, "✓ answer", 38, G, "start", weight=700)
+    s.arrow(600, yc + 50, 600, yc + 125, R, dash=True)
+    s.text(630, yc + 135, "✗ → L   (pays twice: cost + latency)", 34, R, "start", weight=700)
     return s.save("d6-runtime")
 
 
-# ------------------------------------------------------------------ D7 day 90
-def d7():
-    s = Svg(1200, 560, "Drawing 7 — Day 90: stay inside the floor (Part 9, A draws under Drawing 6)")
-    y = 170
-    labels = [("observe", 70), ("drift?", 340), ("re-benchmark\n(shadow)", 590), ("reviewed\nrollout", 900)]
-    w = [200, 170, 240, 220]
-    for i, ((lab, x), ww) in enumerate(zip(labels, w)):
-        s.box(x, y - 55, ww, 110, lab, K, 30)
-        if i < 3:
-            nx = labels[i + 1][1]
-            s.arrow(x + ww, y, nx, y)
-    s.step(70, y - 60, 1)
-    s.path(f"M1010,{y+55} L1010,330 L170,330 L170,{y+57}", R, 4, arrow=True)
-    s.text(590, 375, "alarm → automatic rollback", 30, R)
-    s.step(70, 450, 2)
-    s.text(110, 465, "versions:  data · rubric · judge · model+prompt · policy", 30, K, "start")
-    s.text(600, 525, "every routing decision traces back to the evidence that approved it", 22, GREY)
-    return s.save("d7-day90")
-
-
-# ------------------------------------------------------------------ D8 AWS offline loop (Part 8)
 def d8():
-    s = Svg(1640, 330, "Drawing 6, Part 8 add-on — one line for the offline loop (B, small, under Drawing 6)")
-    steps = ["invocation\nlogs", "S3 +\nAthena", "human\nlabels", "Bedrock\nEvaluations", "benchmark\n(Step Functions)", "new\npolicy", "reviewed\nAppConfig deploy"]
-    x, w, gap, y = 30, 170, 34, 110
-    for i, st in enumerate(steps):
-        col = B if "human" in st or "reviewed" in st else K
-        ww = w + (40 if "Step" in st or "AppConfig" in st else 0)
-        s.box(x, y, ww, 110, st, col, 24)
-        if i < len(steps) - 1:
-            s.arrow(x + ww, y + 55, x + ww + gap, y + 55)
-        x += ww + gap
-    s.text(820, 290, "blue = a human decides (labels, policy approval)", 22, GREY)
+    s = Svg("Drawing 8 · Offline loop on AWS", "Part 8 · B draws one line under Drawing 6, column 4 bottom")
+    row1 = [("invocation\nlogs", K), ("S3 +\nAthena", K), ("human\nlabels", B), ("Bedrock\nEvaluations", K)]
+    row2 = [("benchmark\n(Step Functions)", K), ("new\npolicy", K), ("reviewed\nAppConfig deploy", B)]
+    w, h = 300, 160
+    xs1 = [70, 450, 830, 1210]
+    for i, (lab, c) in enumerate(row1):
+        s.box(xs1[i], 200, w, h, lab, c, 38, weight=700 if c == B else 400)
+        if i < 3:
+            s.arrow(xs1[i] + w, 280, xs1[i + 1], 280)
+    xs2 = [180, 640, 1100]
+    w2 = 340
+    s.poly_arrow([(1360, 360), (1360, 445), (350, 445), (350, 540)])
+    for i, (lab, c) in enumerate(row2):
+        s.box(xs2[i], 540, w2, h, lab, c, 38, weight=700 if c == B else 400)
+        if i < 2:
+            s.arrow(xs2[i] + w2, 620, xs2[i + 1], 620)
+    s.step(70, 200, 1)
+    s.note("blue = a human decides (labels, policy approval)", y=800)
     return s.save("d8-aws-offline")
 
 
-# ------------------------------------------------------------------ board map
+def d7():
+    s = Svg("Drawing 7 · Day 90: stay inside the floor", "Part 9 · A draws, column 5 top")
+    y = 250
+    items = [("observe", 70, 260), ("drift?", 420, 230), ("re-benchmark\n(shadow)", 740, 330), ("reviewed\nrollout", 1160, 300)]
+    for i, (lab, x, w) in enumerate(items):
+        s.box(x, y - 80, w, 160, lab, K, 42)
+        if i < 3:
+            s.arrow(x + w, y, items[i + 1][1], y)
+    s.step(70, y - 80, 1)
+    s.poly_arrow([(1310, y + 80), (1310, 470), (200, 470), (200, y + 88)], R)
+    s.text(755, 545, "alarm → automatic rollback", 44, R, weight=700)
+    s.step(70, 680, 2)
+    s.text(110, 695, "versions:  data · rubric · judge · model+prompt · policy", 44, K, "start", weight=700)
+    s.note("every routing decision traces back to the evidence that approved it", y=820)
+    return s.save("d7-day90")
+
+
+def d7b():
+    s = Svg("Drawing 7b · Who judges the judge? What does judging cost?", "Part 9 · B draws, A asks, column 5 bottom")
+    s.text(90, 214, "request", 36)
+    s.arrow(160, 200, 200, 200)
+    s.box(200, 145, 220, 110, "Decider", K, 40, weight=700); s.step(200, 145, 1)
+    s.arrow(420, 180, 520, 140); s.arrow(420, 220, 520, 260)
+    s.box(520, 100, 270, 85, "Nova Micro", K, 36); s.text(805, 155, "$", 40, R, "start", weight=700)
+    s.box(520, 220, 270, 85, "Opus 5.5", K, 36); s.text(805, 275, "$$$", 40, R, "start", weight=700)
+    s.arrow(840, 142, 930, 185); s.arrow(890, 262, 930, 215)
+    s.box(930, 145, 200, 110, "answer", K, 40)
+    s.arrow(1030, 255, 1030, 320)
+    s.box(890, 320, 280, 95, "judge which?", K, 36); s.step(890, 320, 2)
+    s.text(1195, 357, "low confidence (filter)", 30, K, "start")
+    s.text(1195, 397, "+ ~5% random, weighted", 30, K, "start")
+    s.text(1195, 440, "catches confident mistakes", 26, GREY, "start")
+    s.arrow(1030, 415, 1030, 490)
+    s.box(830, 490, 400, 130, "cheap judge", G, 40, sw=5.5, weight=700, sub="other family · sees Q + A", sub_size=30, sub_color=G)
+    s.step(830, 490, 3)
+    s.arrow(830, 555, 590, 555, G, 5.5)
+    s.text(710, 535, "learning signal", 30, G, weight=700)
+    s.box(260, 500, 330, 115, "threshold\nper request type", K, 34)
+    s.arrow(330, 500, 330, 255, G, 5.5)
+    s.text(60, 340, "Decider can’t", 30, R, "start", weight=700)
+    s.text(60, 378, "judge itself:", 30, R, "start", weight=700)
+    s.text(60, 416, "circular ✗", 30, R, "start", weight=700)
+    s.line(1030, 620, 1030, 700, K, 4, dash=True)
+    s.text(1050, 668, "agreement per type, on a sample", 28, K, "start")
+    s.box(830, 700, 400, 115, "GPT-5.6 Sol", K, 38, dash=True, weight=700, sub="reference grader", sub_size=30, sub_color=K)
+    s.step(830, 700, 4)
+    s.text(1255, 735, "bar set in advance:", 28, B, "start", weight=700)
+    s.text(1255, 772, "below it, no dynamic", 28, B, "start")
+    s.text(1255, 809, "routing for that type", 28, B, "start")
+    s.box(50, 675, 690, 140, "", R, sw=5.5, fill=FILL_R); s.step(50, 675, 5)
+    s.text(395, 735, "judge cost counts in total cost", 42, R, weight=700)
+    s.text(395, 789, "total = $ answers + $ judging", 34, R)
+    s.note("green = learning signal · dashed = sample only · blue = decided before the run", y=862)
+    return s.save("d7b-judge")
+
+
+# ====================================================================== board map
 def board():
-    s = Svg(1500, 700, "Board plan — where each drawing goes (pre-draw: title, 4 column lines, empty grid of D5)")
-    s.text(750, 95, "Eval-Driven LLM Routing", 38, K, weight="bold")
-    cols = [(40, 300, ["D1  problem", "D2  idea"]), (360, 400, ["D3  evidence", "D4  floor + proof"]),
-            (780, 300, ["D5  decision table"]), (1100, 360, ["D6  runtime", "D7  day 90"])]
-    for x, w, items in cols:
-        s.box(x, 130, w, 480, "", K, sw=3)
-        for i, it in enumerate(items):
-            h = 480 / len(items)
-            s.box(x + 15, 145 + i * h, w - 30, h - 30, it, B if "floor" in it else K, 28, dash=True, sw=2)
-    s.box(1250, 625, 210, 60, "parking lot →", GREY, 22, sw=2)
-    s.text(600, 660, "flip chart for the parking lot · demo on the laptop screen (Part 7)", 22, GREY)
+    s = Svg("Board plan · where each drawing goes", "pre-draw: title, 5 column lines, empty D5 grid")
+    s.text(800, 140, "Eval-Driven LLM Routing", 48, K, weight=700)
+    # columns follow the talk: left to right, top to bottom
+    cols = [
+        [("D1", "problem", "Part 1", K, 1), ("D2", "idea", "Part 2", K, 1)],
+        [("D3", "evidence", "Part 3", K, 1), ("D4", "floor + proof", "Part 4", B, 1)],
+        [("D5", "decision table", "Part 5\ngrid pre-drawn", K, 2)],
+        [("D6", "runtime", "Part 6", K, 1.3), ("D8", "offline loop", "Part 8", K, 0.7)],
+        [("D7", "day 90", "Part 9", K, 1), ("D7b", "who judges\nthe judge?", "Part 9", K, 1)],
+    ]
+    x, cw, gap, top, ch = 40, 288, 18, 175, 600
+    for items in cols:
+        s.rect(x, top, cw, ch, K, 3.5)
+        total = sum(it[4] for it in items)
+        yy = top + 14
+        for code, name, part, col, wgt in items:
+            h = (ch - 14 * (len(items) + 1)) * wgt / total
+            s.box(x + 14, yy, cw - 28, h, code, col, 40, dash=True, sw=2.5, weight=700,
+                  sub=name + "\n" + part, sub_size=30, sub_color=col)
+            yy += h + 14
+        x += cw + gap
+    s.text(560, 850, "flip chart = parking lot · demo on the laptop screen (Part 7)", 28, GREY)
+    s.box(1290, 805, 270, 66, "parking lot →", GREY, 30, sw=2.5)
     return s.save("board-plan")
 
 
+ALL = [d1, d2, d3, d4, d5, d6, d8, d7, d7b, board]
+
 if __name__ == "__main__":
-    for f in [d1, d2, d3, d4, d5, d6, d7, d8, board]:
-        print(f())
+    only = set(sys.argv[1:])
+    for f in ALL:
+        if not only or f.__name__ in only:
+            print(f())
