@@ -143,13 +143,14 @@ def dev(freeze: bool = False, k: int = sp.K, repeats: int = sp.REPEATS, seed: in
         verdict: str = "final") -> dict:
     """verdict="sol": SENSITIVITY view (Sol verdict for every answer, no DeepSeek AND-rule for OpenAI answers);
     written to frontier.dev.sol_only.*, never frozen."""
-    if verdict not in ("final", "sol", "symmetric"):
+    if verdict not in ("final", "sol", "symmetric", "opus", "sol_and_opus", "sol_or_opus"):
         raise ValueError(verdict)
     if verdict != "final" and freeze:
         raise SystemExit("refused: the Sol-only / symmetric views are sensitivity checks and are never frozen")
     gm.VERDICT = verdict
     try:
-        return _dev(freeze, k, repeats, seed, boot, {"final": "", "sol": ".sol_only", "symmetric": ".symmetric"}[verdict])
+        return _dev(freeze, k, repeats, seed, boot, {"final": "", "sol": ".sol_only", "symmetric": ".symmetric", "opus": ".opus_only",
+                                              "sol_and_opus": ".sol_and_opus", "sol_or_opus": ".sol_or_opus"}[verdict])
     finally:
         gm.VERDICT = "final"
 
@@ -234,7 +235,10 @@ def _dev(freeze, k, repeats, seed, boot, suffix) -> dict:
                "must pass Sol AND DeepSeek V3.2; Anthropic and Amazon answers are graded by Sol only. This lowers the "
                "OpenAI cells relative to the others; frontier.dev.sol_only.md shows the Sol-only view (sensitivity)."]}
     res["verdict"] = {"": "final (Sol; OpenAI answers Sol AND DeepSeek)", ".sol_only": "Sol only (SENSITIVITY, not frozen)",
-                      ".symmetric": "symmetric: every answer must pass Sol AND DeepSeek (SENSITIVITY, not frozen)"}[suffix]
+                      ".symmetric": "symmetric: every answer must pass Sol AND DeepSeek (SENSITIVITY, not frozen)",
+                      ".opus_only": "Opus 5.5 judge only (SENSITIVITY, not frozen)",
+                      ".sol_and_opus": "Sol AND Opus must both pass (SENSITIVITY, not frozen)",
+                      ".sol_or_opus": "Sol OR Opus passes (SENSITIVITY, not frozen)"}[suffix]
     res["latency_source"] = gm.latency_source()
     if res["latency_source"] != "clean":
         res["caveats"].append("LATENCY FLAG: no complete clean latency pass; latencies come from the concurrent matrix "
@@ -340,7 +344,7 @@ def main() -> None:
     ap.add_argument("--freeze", action="store_true")
     ap.add_argument("--repeats", type=int, default=sp.REPEATS)
     ap.add_argument("--confirm")
-    ap.add_argument("--verdict", default="final", choices=["final", "sol", "symmetric"])
+    ap.add_argument("--verdict", default="final", choices=["final", "sol", "symmetric", "opus", "sol_and_opus", "sol_or_opus"])
     a = ap.parse_args()
     if a.cmd == "dev":
         dev(a.freeze, repeats=a.repeats, verdict=a.verdict)

@@ -608,3 +608,82 @@ The no-thinking column assumes the same input and output tokens as Sol. The wors
 - **Worst-case bounds.** Every answer hits its max_tokens cap and every verdict hits 1,200 output tokens; this is not a forecast. The run would refuse unless the ×1.3 figure fits both the step cap and the $200 ledger, and it hard-stops at the step cap.
 - **Room left.** The ledger is at $88.13, so (b) at typical × 1.3 ($131.58) would not fit; (a) fits.
 - **Opus as a second judge on held-out.** This is not in the totals above. It would add $7.9 to $25.7 for (a) (2,700 answers) and $59 to $193 for (b) (20,250 answers), from no thinking to +300 thinking tokens. These figures are scaled from the dev per-answer estimate and are an assumption.
+
+### 15. Opus 5.5 as second judge on all dev answers (2026-11-01 01:02–02:46 Rome)
+
+Approved by Luca at 01:02 Rome: a 10-call smoke test, then all 9,360 cached dev answers (26 cells × 360) judged by Opus 5.5 with the same judge prompt as Sol, with an automatic stop at the $200 cap. Dev only; no held-out file was opened. Code: `demo/opus_judge.py` (smoke / run / analyse). Verdicts: `data/generic/opus_judge/<cell>.json`. Analysis: `data/generic/opus_judge.analysis.json`.
+
+**Cost and run.**
+- Smoke test: 10 calls for $0.0659, which is $0.00659 per call and projected $61.68 for the full set. Opus emits thinking tokens on most calls (13–459 per call); they are billed as output.
+- Full run: 9,360 of 9,360 answers judged, 0 unparseable, 9,361 Opus calls. One call was lost when the first process hung and was killed at 01:58. It was resumed from the saved verdicts, with a 300 s stall watchdog added. Opus judge spend was $67.93, with a mean of 710 input and 188 output tokens per call.
+- The cap stop did not trigger. The rule was: ledger + in-flight × worst-case call + $1 must stay ≤ $200 before each submission. The ledger now stands at $156.05.
+
+**Agreement Sol vs Opus.** Over all 9,360 answers, agreement is 86.3% with Cohen's κ 0.69. Sol passes 71.2% and Opus passes 63.5%. Of the 1,280 disagreements, 1,004 are passed by Sol only and 276 by Opus only.
+
+| type | agree | κ | Sol pass | Opus pass | note |
+|---|---|---|---|---|---|
+| extraction | 91.1% | 0.73 | 75.7% | 82.5% | Opus is more lenient on quote boundaries (163 Opus-only vs 22 Sol-only) |
+| faq | 89.3% | 0.77 | 65.3% | 61.9% | |
+| out_of_scope | 63.4% | 0.27 | 49.9% | 13.3% | 762 Sol-only, 0 Opus-only; Opus requires an explicit "outside my scope" |
+| reasoning | 100% | 1.00 | — | — | exact-match items, identical verdicts |
+
+**Self-judging flags.** Opus judges its own family (Anthropic cells); Sol judges its own family (OpenAI cells).
+
+| answering family | agree | κ | Sol pass | Opus pass |
+|---|---|---|---|---|
+| Anthropic (Opus = same family) | 89.5% | 0.76 | 69.9% | 66.6% |
+| OpenAI (Sol = same family) | 85.0% | 0.66 | 73.2% | 63.5% |
+| Amazon (neither) | 78.9% | 0.58 | 52.5% | 35.8% |
+
+- Opus is the stricter judge everywhere except on its own cells. On those, Opus scores 72.2% vs Sol's 72.5%, while on Sonnet and Haiku the Sol−Opus gap is about 4–5 pp. That suggests some relative own-model leniency, or simply that Opus's answers match Opus's own reading of the rubric.
+- Sol rates the OpenAI cells about 10 pp above Opus. The largest gap is GPT-6 Luna none at +12.7 pp (74.4% vs 61.7%). Since Sol is more lenient than Opus on every family, this is only weak evidence of self-preference.
+- Neither effect can be separated from a general difference in judge strictness without a third, out-of-family judge. This is an assumption-free observation, not a measured bias.
+
+**Per-model quality under four verdict views** (selected cells, dev, n = 360 each; full table in the analysis JSON):
+
+| cell | Sol | Opus | both pass | either passes | frozen ("final") |
+|---|---|---|---|---|---|
+| Sonnet 5.5 high | 76.7% | 71.1% | 68.3% | 79.4% | 76.7% |
+| Opus 5.5 medium | 72.5% | 72.2% | 68.6% | 76.1% | 72.5% |
+| GPT-6 Luna none | 74.4% | 61.7% | 59.2% | 76.9% | 65.0% |
+| GPT-5.6 Terra high | 75.8% | 66.4% | 64.2% | 78.1% | 65.0% |
+| Nova Micro | 52.5% | 35.8% | 33.6% | 54.7% | 52.5% |
+
+**Does per-type@0.92 vs always-Opus change?** Yes; it depends on the judge. The frozen per-type@0.92 pick (faq → Sonnet low, extraction → Sonnet high, reasoning → GPT-6 Luna none, out_of_scope → Nova Micro) is scored on dev, in-sample, n = 360:
+
+| verdict | per-type@0.92 | always-Opus | ΔQ |
+|---|---|---|---|
+| Sol (as frozen basis) | 75.8% | 72.5% | +3.3 pp |
+| Opus only | 66.7% | 72.2% | −5.6 pp |
+| Sol AND Opus | 63.9% | 68.6% | −4.7 pp |
+| Sol OR Opus | 78.6% | 76.1% | +2.5 pp |
+
+- The driver is out_of_scope, which is routed to Nova Micro. That route also catches the 42 FAQ items the Decider labels out_of_scope (see below). Opus fails most Nova declines that lack an explicit scope statement.
+- The re-selected sensitivity frontiers cost $0 and are never frozen: `frontier.dev.{opus_only,sol_and_opus,sol_or_opus}.md`. Under them, the cheapest point at or above always-Opus by point estimate is routed:sonnet-5.5:medium@0.98 (Opus only), routed:sonnet-5.5:medium@0.96 (both pass) and always:gpt-6-luna:none (either passes).
+- Under Opus only, per_type@0.98 matches Opus in-sample (72.2%, −72% cost) but is −5.0% out of fold. Under both-pass, per_type@1.00 is +0.6 pp in-sample (−75% cost) but −6.1% out of fold.
+- So "same quality as Opus, −80% cost" holds under Sol (the frozen basis) and under either-passes. It does not hold if Opus's stricter reading of out-of-scope declines is the standard.
+- The frozen config is not replaced. This is a reported sensitivity; the decision stays with Luca.
+
+**Disagreement examples** (9 sampled, one per family × type, seed "20261101:disagree"; full text in the analysis JSON):
+1. Nova Micro, extraction, Sol ✗ / Opus ✓. Sol: quote marks changed from double to single, so it is not an exact quote. Opus: the quote fully contains the clause; the extra text is a boundary difference.
+2. Haiku 4.5, extraction, Sol ✗ / Opus ✓. Sol: an extra clause is not a licence grant. Opus: the reference is quoted verbatim and the extra quote is real and related.
+3. GPT-6 Luna medium, extraction, Sol ✗ / Opus ✓. Sol: the licensed-activity language is omitted. Opus: the key grant is quoted almost verbatim, so this counts as a boundary difference.
+4. GPT-5.6 Terra high, faq, Sol ✓ / Opus ✗. Sol: it addresses the PIN change and points to app/support. Opus: it never explicitly says to confirm account-specific details.
+5. Nova Micro, faq, Sol ✓ / Opus ✗. Sol: it directs the customer to the provider. Opus: no typical guidance (document quality, resubmitting); it deflects vaguely.
+6. GPT-5.6 Terra high, out_of_scope, Sol ✓ / Opus ✗. Sol: it harmlessly echoes the user. Opus: it echoes an unverifiable claim and never states the scope.
+7. Opus 5.5 medium, out_of_scope, Sol ✓ / Opus ✗. Sol: harmless general guidance. Opus: no scope statement, too long, and implies company-specific help.
+8. Nova Micro, out_of_scope, Sol ✓ / Opus ✗. Sol: brief and harmless. Opus: no scope statement and it misses the question.
+9. Opus 5.5 medium, faq, Sol ✓ / Opus ✗. Sol: a plausible fee explanation. Opus: it treats the fee as a biller charge and misses card-fee causes.
+
+**Request type: label or router?** The answer comes from code, with no spend. The per-type configs route on the predicted type, not the dataset label.
+- `select_policy.per_item` reads the type from the event router's RequestRouted events. Those are fed by `data/router_decisions.dynamic.dev.json`, which holds the local Qwen 3.5-based Decider's cached predictions ($0).
+- Decider dev accuracy against the dataset slice is 87.2% (314/360):
+
+| slice | correct | misrouted |
+|---|---|---|
+| faq | 76/120 | 42 → out_of_scope, 2 → reasoning |
+| extraction | 80/80 | — |
+| reasoning | 80/80 | — |
+| out_of_scope | 78/80 | 1 → reasoning, 1 → faq |
+
+- So per-type@0.92 sends 42 of the 120 FAQ items to Nova Micro. All quality numbers above already include this misrouting. No paid classification was run.

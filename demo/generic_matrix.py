@@ -484,6 +484,10 @@ def load_cell(m: dict, lv: str) -> dict | None:
     d = json.loads(p.read_text()) if p.exists() else None
     if d is not None and VERDICT == "symmetric" and m["family"] != OPENAI:
         d = sym_merge(m, lv, d)   # symmetric SENSITIVITY view only; the frozen (final) view never sees these
+    if d is not None and VERDICT in ("opus", "sol_and_opus", "sol_or_opus"):
+        op = DIR / "opus_judge" / f"{m['key']}.{lv}.json"
+        o = json.loads(op.read_text()) if op.exists() else {}
+        d = {r: {**e, "opus_pass": bool(o[r]["pass"])} for r, e in d.items() if r in o}   # missing -> cell incomplete
     return d
 
 
@@ -518,6 +522,9 @@ def final_verdict(e: dict, family: str) -> bool:
     """Lower-value rule for Sol's own family: an OpenAI-family answer passes only if Sol AND DeepSeek pass it."""
     if VERDICT == "sol":
         return bool(e["pass"])
+    if VERDICT in ("opus", "sol_and_opus", "sol_or_opus"):   # Opus 5.5 second-judge views (sensitivity, never frozen)
+        o = e["opus_pass"]
+        return o if VERDICT == "opus" else (bool(e["pass"]) and o if VERDICT == "sol_and_opus" else bool(e["pass"]) or o)
     if VERDICT == "symmetric":   # every answer must pass Sol AND DeepSeek; missing DeepSeek verdict -> error
         return bool(e["pass"]) and bool(e["cross_pass"])
     if family == OPENAI and "cross_pass" in e:

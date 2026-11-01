@@ -292,7 +292,9 @@ def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None
     )
     raw = "".join(c.get("text", "") for c in r["output"]["message"]["content"]).strip()
     u = r.get("usage", {})
-    usage = {"judge_input_tokens": u.get("inputTokens"), "judge_output_tokens": u.get("outputTokens")}
+    usage = {"judge_input_tokens": u.get("inputTokens"), "judge_output_tokens": u.get("outputTokens"),
+             "judge_visible_chars": len(raw), "judge_stop": r.get("stopReason"),
+             "judge_reasoning_block": any("reasoningContent" in c for c in r["output"]["message"]["content"])}
     if usage["judge_input_tokens"] is not None:
         usage["judge_cost_usd"] = (judge_cost(usage["judge_input_tokens"], usage["judge_output_tokens"] or 0)
                                    if model is None else (usage["judge_input_tokens"] * model["in"] +
