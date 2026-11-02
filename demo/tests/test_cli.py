@@ -57,3 +57,62 @@ def test_export_writes_svg_html_cast(tmp_path):
     assert "<html" in stem.with_suffix(".html").read_text().lower()
     lines = stem.with_suffix(".cast").read_text().splitlines()
     assert json.loads(lines[0])["version"] == 2 and len(lines) > 5
+
+
+def _frontier_point(path, config="routed:sonnet-5.5:medium@0.98"):
+    d = json.loads(path.read_text())
+    return d, next(p for p in d["points"] if p["config"] == config)
+
+
+def test_headline_config_matches_frontier_recommended_pick():
+    for path in (cli.FRONTIER_OPUS, cli.FRONTIER_OPUS_NO_NOVA):
+        d, p = _frontier_point(path)
+        assert d["recommended"]["config"] == cli.HEADLINE_POINT == p["config"]
+        mp = cli.CONFIGS["headline"][2]
+        for t in cli.TYPES:
+            arm, pol = p["pick"][t]
+            assert arm.startswith("sonnet-5.5:medium+")
+            spec = mp[t]
+            if pol == "always_small":
+                assert spec == ("sonnet-5.5", "medium")
+            else:
+                assert pol == "static:0.9" and t == "extraction"
+                assert isinstance(spec, cli.Static) and spec.t == 0.90
+                assert spec.cheap == ("sonnet-5.5", "medium") and spec.strong == cli.OPUS_CELL
+
+
+def test_static_rule_threshold_is_inclusive():
+    st = cli.Static(("sonnet-5.5", "medium"), cli.OPUS_CELL, 0.90)
+    assert cli.route(st, 0.90) == ("sonnet-5.5", "medium")
+    assert cli.route(st, 0.8999) == cli.OPUS_CELL
+    assert cli.route(("gpt-6-luna", "none"), 0.1) == ("gpt-6-luna", "none")
+
+
+def test_headline_replay_reproduces_frontier_quality_and_cost_on_full_dev():
+    res = cli.run(_args("--config", "headline", "--limit", "360", "--rule", "opus"))
+    d, p = _frontier_point(cli.FRONTIER_OPUS)
+    sm = res["summary"]
+    assert abs(sm["rules"]["opus"]["q"] - p["quality"]) < 1e-9
+    assert abs(sm["rules"]["opus"]["ref_q"] - d["reference_metrics"]["quality"]) < 1e-9
+    assert abs(sm["cost_360"] - p["cost"]) < 1e-9
+    assert abs(sm["ref_cost_360"] - d["reference_metrics"]["cost"]) < 1e-9
+    _, ps = _frontier_point(cli.GEN / "frontier.dev.json")   # Sol-judge frontier, same pick
+    assert abs(sm["rules"]["sol"]["q"] - ps["quality"]) < 1e-9
+    assert res["spent"] == 0.0
+    for x in res["items"]:
+        if x["pred"] == "extraction":
+            assert x["cell"] == ("sonnet-5.5:medium" if x["conf"] >= 0.90 else "opus-5.5:medium")
+        else:
+            assert x["cell"] == "sonnet-5.5:medium"
+
+
+def test_headline_panel_quotes_frontier_file(capsys):
+    cli.run(_args("--config", "headline", "--limit", "4"))
+    out = capsys.readouterr().out
+    assert "frontier.dev.opus_only.json" in out
+    for s in ("+0.8 pp [-0.8, +2.5]", "-50%", "2.97 (-29.5%)", "6.17 (-33.6%)", "4.21", "9.29"):
+        assert s in out, s
+
+
+def test_default_config_unchanged():
+    assert _args().config == "no-nova"
