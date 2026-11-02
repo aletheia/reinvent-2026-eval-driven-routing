@@ -8,6 +8,8 @@ Three request sets, defined in one place (`evalsets.py`) so no script can mix th
 | **dev** | `data/dev_calib_v1.jsonl` | 360 | **TRAIN** splits of the four public datasets | choosing the router threshold T (`calibrate.py --set dev`), judge validation (`judge_agreement.py`), any prompt/rubric/policy tuning | — |
 | **heldout** | `data/heldout_v1.jsonl` | 1,350 | official **TEST** splits only | one final evaluation, with T, prompts, rubric and policy frozen beforehand | choosing anything (`calibrate.py` refuses it) |
 
+**heldout_v2** (`data/heldout_v2.jsonl`, 1,350, seed 20261102, `build_heldout.py --fresh`): a FRESH held-out from TEST rows unused by heldout_v1 and dev (zero overlap by id, normalized text and CUAD excerpt span), because heldout_v1 was already used on 31 Oct 2026. PREPARED, NOT RUN; see `docs/fresh-heldout-plan.md`.
+
 The live50 set picked the stage policy and T = 0.45 and is replayed on stage, so it is **not** held out. Say "the same 50 synthetic requests" on stage.
 
 ## Composition (default build)

@@ -3,6 +3,9 @@
     uv run --group data python data/build_heldout.py            # defaults below, writes data/*.jsonl
     uv run --group data python data/build_heldout.py --check    # rebuild in memory, fail if files differ
     uv run --group data python data/build_heldout.py --help     # all per-source options
+    uv run --group data python data/build_heldout.py --fresh            # FRESH held-out v2 (see below), writes
+                                                                        # data/heldout_v2.jsonl + manifest only
+    uv run --group data python data/build_heldout.py --fresh --check    # rebuild v2 in memory, compare
 
 No model is called. Every source file is downloaded from Hugging Face at a PINNED commit and checked against a
 pinned sha256, so the same command always gives byte-identical output.
@@ -20,6 +23,15 @@ Slice mapping (= routing tier in config.json "policy"):
   gsm8k      -> reasoning     (hard,     large)    final numeric answer as reference
   cuad       -> extraction    (medium,   medium)   CUAD clause spans as reference; excerpt-sized prompts
   synthetic  -> extraction    (alternative to cuad: deterministic templates with expected JSON)
+
+FRESH held-out (--fresh, added 2026-11-02): heldout_v1 was evaluated once on 31 Oct 2026 and configurations were
+chosen AFTER seeing it, so it is no longer clean. --fresh draws heldout_v2 with a NEW seed (FRESH_SEED) from the same
+pinned TEST splits, excluding every item already used:
+  * every heldout_v1 item, by source id AND by normalized text (and, for CUAD, any excerpt whose character span
+    overlaps a heldout_v1 excerpt of the same contract, so no contract text is shown twice);
+  * every dev item (TRAIN splits, so disjoint by construction; re-checked by id and text) and every live50 text.
+Same per-source sizes as v1 when enough unused items exist; otherwise the maximum available (reported in the
+manifest under "shortfall"). heldout_v1 / dev files are read, never rewritten. Nothing is called.
 """
 from __future__ import annotations
 
@@ -41,6 +53,10 @@ OUT_MANIFEST = HERE / "heldout_v1.manifest.json"
 LIVE50 = HERE / "demo_live_50.jsonl"
 
 DEFAULT_SEED = 20261202  # talk date; fixed before any held-out result was produced
+# Fresh held-out v2 (--fresh): seed = the date it was prepared (2026-11-02), fixed before any v2 result exists.
+FRESH_SEED = 20261102
+FRESH_NAME = "heldout_v2"
+FRESH_ID_PREFIX = "ho2"
 
 # ------------------------------------------------------------------ pinned sources
 SOURCES = {
@@ -162,11 +178,13 @@ def stratified(rows: list[dict], key, n: int, rng: random.Random, equal: bool = 
 
 
 # ------------------------------------------------------------------ per-source builders
-def build_banking77(split: str, n: int, rng, exclude: set[str]) -> list[dict]:
+def build_banking77(split: str, n: int, rng, exclude: set[str], exclude_ids=frozenset(), clamp: bool = False) -> list[dict]:
     rows, meta = read_split("banking77", split)
     names = label_names(meta, "label")
-    rows = [r for r in rows if norm(r["text"]) not in exclude]
+    rows = [r for r in rows if norm(r["text"]) not in exclude and f"{split}:{r['_idx']}" not in exclude_ids]
     rows = dedupe_text(rows, "text")
+    if clamp:
+        n = min(n, len(rows))
     pick = stratified(rows, lambda r: names[r["label"]], n, rng, equal=True)  # ~equal per intent (77)
     return [{
         "slice": "faq", "prompt": r["text"].strip(), "expected": names[r["label"]], "label": names[r["label"]],
@@ -176,11 +194,14 @@ def build_banking77(split: str, n: int, rng, exclude: set[str]) -> list[dict]:
     } for r in pick]
 
 
-def build_clinc_oos(split: str, n: int, rng, exclude: set[str]) -> list[dict]:
+def build_clinc_oos(split: str, n: int, rng, exclude: set[str], exclude_ids=frozenset(), clamp: bool = False) -> list[dict]:
     rows, meta = read_split("clinc150", split)
     oos = label_names(meta, "intent").index("oos")
-    rows = [r for r in rows if r["intent"] == oos and norm(r["text"]) not in exclude]
+    rows = [r for r in rows if r["intent"] == oos and norm(r["text"]) not in exclude
+            and f"{split}:{r['_idx']}" not in exclude_ids]
     rows = dedupe_text(rows, "text")
+    if clamp:
+        n = min(n, len(rows))
     if n > len(rows):
         raise SystemExit(f"clinc150 {split} has only {len(rows)} out-of-scope rows, asked for {n}")
     pick = rng.sample(sorted(rows, key=lambda r: r["_idx"]), n)
@@ -198,10 +219,12 @@ def gsm_steps(answer: str) -> str:
     return "1-2" if k <= 2 else ("3" if k == 3 else ("4" if k == 4 else "5+"))
 
 
-def build_gsm8k(split: str, n: int, rng, exclude: set[str]) -> list[dict]:
+def build_gsm8k(split: str, n: int, rng, exclude: set[str], exclude_ids=frozenset(), clamp: bool = False) -> list[dict]:
     rows, _ = read_split("gsm8k", split)
-    rows = [r for r in rows if norm(r["question"]) not in exclude]
+    rows = [r for r in rows if norm(r["question"]) not in exclude and f"{split}:{r['_idx']}" not in exclude_ids]
     rows = dedupe_text(rows, "question")
+    if clamp:
+        n = min(n, len(rows))
     pick = stratified(rows, lambda r: gsm_steps(r["answer"]), n, rng)  # proportional by #calc steps
     out = []
     for r in pick:
@@ -229,9 +252,36 @@ def cuad_window(ctx: str, center: int, length: int, rng) -> tuple[int, int]:
     return start, end
 
 
-def build_cuad(split: str, n: int, rng, neg_frac: float, window: int, exclude_contracts: set[str]) -> list[dict]:
+def _overlaps(a: int, b: int, spans) -> bool:
+    return any(a < y and x < b for x, y in spans)
+
+
+def build_cuad(split: str, n: int, rng, neg_frac: float, window: int, exclude_contracts: set[str],
+               exclude_ids=frozenset(), avoid_spans: dict | None = None) -> list[dict]:
+    """avoid_spans {contract: [(a, b), ...]}: excerpts already shown (fresh mode). Positive rows whose excerpt would
+    overlap one are dropped from the pool; negative rows re-draw their random window (bounded tries) and are dropped
+    if none fits. With the defaults (v1 build) the RNG stream and the output are unchanged."""
+    avoid_spans = avoid_spans or {}
     rows, _ = read_split("cuad", split)
-    rows = [r for r in rows if r["title"] not in exclude_contracts]
+    rows = [r for r in rows if r["title"] not in exclude_contracts and r["id"] not in exclude_ids]
+    free_centers: dict = {}   # fresh mode: contract -> centers whose no-clause window avoids every shown excerpt
+    if avoid_spans:
+        keep = []
+        for r in rows:
+            sp = avoid_spans.get(r["title"])
+            if sp and r["answers"]["text"]:
+                t0, s0 = r["answers"]["text"][0], r["answers"]["answer_start"][0]
+                if _overlaps(*cuad_window(r["context"], s0 + len(t0) // 2, max(window, len(t0) + 400), rng), sp):
+                    continue
+            if sp and not r["answers"]["text"]:
+                if r["title"] not in free_centers:
+                    ctx = r["context"]
+                    free_centers[r["title"]] = [c for c in range(0, len(ctx), 50)
+                                                if not _overlaps(*cuad_window(ctx, c, window, rng), sp)]
+                if not free_centers[r["title"]]:
+                    continue
+            keep.append(r)
+        rows = keep
     for r in rows:
         m = CUAD_Q.search(r["question"])
         r["_cat"], r["_det"] = m["cat"], m["det"].strip()
@@ -278,7 +328,10 @@ def build_cuad(split: str, n: int, rng, neg_frac: float, window: int, exclude_co
             expected = [t for t, s in spans if s >= a and s + len(t) <= b]
         else:
             length = window
-            a, b = cuad_window(ctx, rng.randrange(len(ctx)), length, rng)
+            if avoid_spans.get(r["title"]):   # fresh mode: random window among those that avoid shown excerpts
+                a, b = cuad_window(ctx, rng.choice(free_centers[r["title"]]), length, rng)
+            else:
+                a, b = cuad_window(ctx, rng.randrange(len(ctx)), length, rng)
             expected = []
         excerpt = ctx[a:b].strip()
         prompt = (f'From the contract excerpt below, extract every clause related to "{r["_cat"]}" '
@@ -403,6 +456,117 @@ def overlap_report(dev: list[dict], heldout: list[dict], live50: list[dict]) -> 
     }
 
 
+def fresh_overlap_report(new: list[dict], old: list[dict], dev: list[dict], live50: list[dict]) -> dict:
+    """Fresh held-out (v2) vs everything already used. Every value must be 0."""
+    def ids(rows):
+        return {(r["source"], r["source_id"]) for r in rows}
+    def texts(rows):
+        return {norm(r["prompt"]) for r in rows}
+    old_spans: dict = defaultdict(list)
+    for r in old:
+        if r.get("contract"):
+            old_spans[r["contract"]].append(tuple(r["excerpt_span"]))
+    return {
+        "new_x_old_heldout_source_ids": len(ids(new) & ids(old)),
+        "new_x_old_heldout_text": len(texts(new) & texts(old)),
+        "new_x_old_heldout_cuad_excerpt_overlap": sum(
+            _overlaps(*r["excerpt_span"], old_spans.get(r["contract"], [])) for r in new if r.get("contract")),
+        "new_x_dev_source_ids": len({(r["source"], r["source_split"], r["source_id"]) for r in new}
+                                    & {(r["source"], r["source_split"], r["source_id"]) for r in dev}),
+        "new_x_dev_text": len(texts(new) & texts(dev)),
+        "new_x_dev_cuad_contracts": len({r["contract"] for r in new if r.get("contract")}
+                                        & {r["contract"] for r in dev if r.get("contract")}),
+        "new_x_live50_text": len(texts(new) & texts(live50)),
+        "new_internal_text_dupes": len(new) - len(texts(new)),
+        "new_internal_source_id_dupes": len(new) - len(ids(new)),
+        "new_non_test_rows": sum(r["source_split"] != "test" for r in new),
+    }
+
+
+def read_jsonl(path: pathlib.Path) -> list[dict]:
+    return [json.loads(l) for l in path.read_text().splitlines() if l.strip()]
+
+
+def build_fresh(args) -> tuple[list[dict], dict, dict]:
+    """Fresh held-out from TEST rows not used by heldout_v1 nor dev. -> (rows, overlap report, size info)."""
+    if args.extraction_source != "cuad":
+        raise SystemExit("--fresh supports the default CUAD extraction source only")
+    old = read_jsonl(HERE / OUT_HELDOUT.name)
+    dev = read_jsonl(HERE / OUT_DEV.name)
+    live50 = read_jsonl(LIVE50)
+    exclude = {norm(r["prompt"]) for r in old + dev + live50}
+    old_ids = defaultdict(set)
+    spans: dict = defaultdict(list)
+    for r in old:
+        old_ids[r["source"]].add(r["source_id"])
+        if r.get("contract"):
+            spans[r["contract"]].append(tuple(r["excerpt_span"]))
+    asked = {"banking77": args.banking77, "clinc150": args.clinc_oos, "gsm8k": args.gsm8k, "cuad": args.extraction}
+    rows: list[dict] = []
+    for src, n in asked.items():
+        if not n:
+            continue
+        rng = random.Random(f"{args.seed}:{src}:test:fresh")   # independent stream per source; "fresh" tag
+        if src == "banking77":
+            rows += build_banking77("test", n, rng, exclude, old_ids[src], clamp=True)
+        elif src == "clinc150":
+            rows += build_clinc_oos("test", n, rng, exclude, old_ids[src], clamp=True)
+        elif src == "gsm8k":
+            rows += build_gsm8k("test", n, rng, exclude, old_ids[src], clamp=True)
+        else:
+            rows += build_cuad("test", n, rng, args.cuad_neg_frac, args.cuad_window, set(), old_ids[src], spans)
+    counters: Counter = Counter()
+    for r in rows:
+        counters[r["source"]] += 1
+        r["id"] = f"{FRESH_ID_PREFIX}-{r['source'][:4]}-{counters[r['source']]:04d}"
+        r["set"] = FRESH_NAME
+        r["split"] = "test"
+    rep = fresh_overlap_report(rows, old, dev, live50)
+    got = dict(Counter(r["source"] for r in rows))
+    sizes = {s: {"asked": n, "got": got.get(s, 0)} for s, n in asked.items()}
+    return rows, rep, sizes
+
+
+def main_fresh(args) -> None:
+    f_new, f_man = HERE / f"{FRESH_NAME}.jsonl", HERE / f"{FRESH_NAME}.manifest.json"
+    rows, rep, sizes = build_fresh(args)
+    bad = {k: v for k, v in rep.items() if v}
+    if bad:
+        raise SystemExit(f"fresh overlap check FAILED: {bad}")
+    if args.check:
+        same = f_new.exists() and f_new.read_text() == dump(rows)
+        print("reproducible: files match" if same else "MISMATCH: committed heldout_v2 differs from a fresh build")
+        sys.exit(0 if same else 1)
+    manifest = {
+        "builder": "demo/data/build_heldout.py --fresh",
+        "status": "PREPARED, NOT RUN (no model has seen these items in this project)",
+        "seed": args.seed,
+        "rng_stream": "random.Random(f'{seed}:{source}:test:fresh')",
+        "excludes": {"heldout_v1.jsonl": "source id + normalized text + overlapping CUAD excerpt span",
+                     "dev_calib_v1.jsonl": "normalized text (TRAIN split, so ids are disjoint by construction)",
+                     "demo_live_50.jsonl": "normalized text"},
+        "args": {k: v for k, v in vars(args).items() if k not in ("check", "out_dir", "fresh", "dev_size")},
+        "sizes": sizes,
+        "shortfall": {s: v for s, v in sizes.items() if v["got"] < v["asked"]},
+        "counts": {
+            "total": len(rows),
+            "by_source_slice": dict(Counter(f"{r['source']}/{r['slice']}" for r in rows)),
+            "clusters": len({r["cluster"] for r in rows}),
+            "cuad_contracts": len({r["contract"] for r in rows if r.get("contract")}),
+            "cuad_positive": sum(bool(r.get("positive")) for r in rows if r["source"] == "cuad"),
+            "cuad_contracts_also_in_v1": len({r["contract"] for r in rows if r.get("contract")}
+                                             & {r["contract"] for r in read_jsonl(HERE / OUT_HELDOUT.name)
+                                                if r.get("contract")}),
+        },
+        "overlap_check": rep,
+        "sha256": {f"{FRESH_NAME}.jsonl": hashlib.sha256(dump(rows).encode()).hexdigest()},
+    }
+    f_new.write_text(dump(rows))
+    f_man.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+    print(json.dumps({"sizes": sizes, "counts": manifest["counts"]}, indent=2))
+    print("overlap check:", rep)
+
+
 # ------------------------------------------------------------------ main
 def build(args) -> tuple[list[dict], list[dict], dict]:
     held_n = {"banking77": args.banking77, "clinc150": args.clinc_oos, "gsm8k": args.gsm8k,
@@ -471,7 +635,15 @@ def main() -> None:
     ap.add_argument("--out-dir", type=pathlib.Path, default=HERE,
                     help="where to write; use another dir for non-default configurations (evalsets.py reads data/)")
     ap.add_argument("--check", action="store_true", help="rebuild and fail if the committed files differ")
+    ap.add_argument("--fresh", action="store_true",
+                    help=f"build the FRESH held-out ({FRESH_NAME}) from TEST rows unused by heldout_v1 and dev; "
+                         f"default seed {FRESH_SEED}; never rewrites v1/dev")
     args = ap.parse_args()
+    if args.fresh:
+        if args.seed == DEFAULT_SEED:
+            args.seed = FRESH_SEED
+        main_fresh(args)
+        return
     out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     f_held, f_dev, f_man = out_dir / OUT_HELDOUT.name, out_dir / OUT_DEV.name, out_dir / OUT_MANIFEST.name
