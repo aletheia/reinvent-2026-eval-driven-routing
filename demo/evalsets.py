@@ -8,6 +8,9 @@
                                      for any tuning (prompts, rubric, policy).
   heldout  data/heldout_v1.jsonl     built from the official TEST splits. Evaluated once, with T and the
                                      policy frozen beforehand. Never used to choose anything.
+                                     NOTE: already used once (31 Oct 2026) and configs were chosen afterwards.
+  heldout_v2 data/heldout_v2.jsonl   FRESH held-out (build_heldout.py --fresh, seed 20261102): TEST rows not in
+                                     heldout_v1 nor dev (id + text + CUAD excerpt span). PREPARED, NOT RUN.
 """
 from __future__ import annotations
 
@@ -21,17 +24,20 @@ SETS = {
     "live50": DATA_DIR / "demo_live_50.jsonl",
     "dev": DATA_DIR / "dev_calib_v1.jsonl",
     "heldout": DATA_DIR / "heldout_v1.jsonl",
+    "heldout_v2": DATA_DIR / "heldout_v2.jsonl",
 }
 # live50 keeps its historical artifact names, so the cached numbers behind the slides stay where they were.
 BENCHMARK_OUT = {
     "live50": DATA_DIR / "benchmark.json",
     "dev": DATA_DIR / "benchmark.dev_calib_v1.json",
     "heldout": DATA_DIR / "benchmark.heldout_v1.json",
+    "heldout_v2": DATA_DIR / "benchmark.heldout_v2.json",
 }
 ROUTER_OUT = {
     "live50": DATA_DIR / "router_decisions.json",
     "dev": DATA_DIR / "router_decisions.dev_calib_v1.json",
     "heldout": DATA_DIR / "router_decisions.heldout_v1.json",
+    "heldout_v2": DATA_DIR / "router_decisions.heldout_v2.json",
 }
 THRESHOLD_FILE = DATA_DIR / "threshold.dev_calib_v1.json"  # written by calibrate.py --set dev, read for held-out
 
@@ -52,4 +58,4 @@ def load(name: str) -> list[dict]:
 
 
 def is_test_split(rows: list[dict]) -> bool:
-    return any(r.get("split") == "test" or r.get("set") == "heldout" for r in rows)
+    return any(r.get("split") == "test" or str(r.get("set", "")).startswith("heldout") for r in rows)

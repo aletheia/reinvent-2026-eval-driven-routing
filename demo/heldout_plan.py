@@ -2,6 +2,8 @@
 explicit authorisation (Luca 2026-11-01 00:51: "YES in principle, but FIRST only an estimate").
 
     uv run python heldout_plan.py estimate          # $0, dev data only, opens NO held-out file
+    uv run python heldout_plan.py estimate-fresh    # $0, fresh held-out (heldout_v2) cost table; reads only the
+                                                    # v2 MANIFEST (slice counts), the dev cells and the ledger
     uv run python heldout_plan.py collect --confirm LUCA-AUTHORISED-HELDOUT-ONCE --scope a|b --cap-usd X   # PAID
 
 Estimate method (assumptions labelled):
@@ -118,6 +120,84 @@ def estimate(rule: str = "final") -> dict:
     return res
 
 
+# ------------------------------------------------------------------ fresh held-out (heldout_v2) estimate, $0
+FRESH_OUT = gm.DIR / "heldout_v2.estimate.json"
+FRESH_CONFIG = "routed:sonnet-5.5:medium@0.98"
+FRESH_SOURCE = gm.DIR / "frontier.dev.no_nova.opus_only.json"   # RESULTS.md section 5, out of fold, Opus-only rule
+SRC_SLICE = {"banking77": "faq", "clinc150": "out_of_scope", "gsm8k": "reasoning", "cuad": "extraction"}
+
+
+def fresh_counts() -> dict:
+    import evalsets
+    man = json.loads((evalsets.DATA_DIR / "heldout_v2.manifest.json").read_text())
+    return {SRC_SLICE[s]: v["got"] for s, v in man["sizes"].items()}
+
+
+def fresh_estimate() -> dict:
+    """$ for ONE run of heldout_v2, from measured dev per-item costs (answers incl. the Ministral learning-judge
+    call of the routed config, Sol verdicts, Opus 5.5 verdicts). Per slice: dev mean cost per item x v2 items, so
+    the dev Decider misrouting mix is carried over as measured. Decider = local, $0. High = typical x 1.3."""
+    import frontier as fr
+    n = fresh_counts()
+    cm = _cellmap()
+    pick = {t: tuple(v) for t, v in json.loads(FRESH_SOURCE.read_text())["recommended"]["pick"].items()}
+    rec = json.loads(FRESH_SOURCE.read_text())["recommended"]["config"]
+    if rec != FRESH_CONFIG:
+        raise SystemExit(f"{FRESH_SOURCE.name} recommends {rec}, not {FRESH_CONFIG}")
+    complete, _ = gm.complete_cells()
+    complete = {c: d for c, d in complete.items() if c[0] != "nova-micro"}
+    always, typ, arms, ids = fr.outcomes(complete)
+    for a in arms:
+        a["full"] = fr.arm_items(a)
+    routed = fr.pick_items(arms, pick, typ, ids)
+    son, opu = cm["sonnet-5.5:medium"], cm["opus-5.5:medium"]
+    d_son, d_opu = gm.load_cell(*son), gm.load_cell(*opu)
+    oj = {c: json.loads((gm.DIR / "opus_judge" / f"{m['key']}.{lv}.json").read_text())
+          for c, (m, lv) in (("sonnet-5.5:medium", son), ("opus-5.5:medium", opu))}
+    rows = {r["id"]: r for r in gm.dev_rows()}
+
+    def served(rid):   # routed answer served by Opus when it cost more than Sonnet + Ministral (escalated)
+        e = d_son[rid]
+        return "opus-5.5:medium" if routed[rid][1] > e["cost_usd"] + (e.get("lj_cost_usd") or 0) + 1e-12 \
+            else "sonnet-5.5:medium"
+
+    cells = {"sonnet-5.5:medium": d_son, "opus-5.5:medium": d_opu}
+    per = {"routed_answers": {}, "opus_answers": {}, "sol_judge_routed": {}, "opus_judge_routed": {},
+           "sol_judge_opus": {}, "opus_judge_opus": {}, "escalated_share": {}}
+    for sl in HELDOUT_N:
+        rs = [r for r in ids if rows[r]["slice"] == sl]
+        k = len(rs)
+        sv = {r: served(r) for r in rs}
+        per["routed_answers"][sl] = sum(routed[r][1] for r in rs) / k
+        per["opus_answers"][sl] = sum(d_opu[r]["cost_usd"] for r in rs) / k
+        per["sol_judge_routed"][sl] = sum(cells[sv[r]][r]["judge_cost_usd"] for r in rs) / k
+        per["opus_judge_routed"][sl] = sum(oj[sv[r]][r]["judge_cost_usd"] for r in rs) / k
+        per["sol_judge_opus"][sl] = sum(d_opu[r]["judge_cost_usd"] for r in rs) / k
+        per["opus_judge_opus"][sl] = sum(oj["opus-5.5:medium"][r]["judge_cost_usd"] for r in rs) / k
+        per["escalated_share"][sl] = sum(v == "opus-5.5:medium" for v in sv.values()) / k
+    tot = {k: sum(v[sl] * n[sl] for sl in n) for k, v in per.items() if k != "escalated_share"}
+    warm = {c: gm.WARMUP_N * sum(cells[c][r]["cost_usd"] for r in ids) / len(ids) for c in cells}
+    tot["warmup_routed"] = warm["sonnet-5.5:medium"]          # 10 warm-up DEV answers per answering cell, discarded
+    tot["warmup_opus"] = warm["opus-5.5:medium"]
+    judges = {"opus_only": ("opus_judge",), "sol_only": ("sol_judge",), "sol_and_opus": ("sol_judge", "opus_judge")}
+    spent, cap = gm.models.spent_usd(), gm.models.budget_usd()
+    left = cap - spent
+    table = []
+    for scope, parts in (("routed only", ("routed",)), ("routed + always-Opus baseline", ("routed", "opus"))):
+        for jn, js in judges.items():
+            ans = sum(tot[f"{p}_answers"] + tot[f"warmup_{p}"] for p in parts)
+            jud = sum(tot[f"{j}_{p}"] for j in js for p in parts)
+            t = ans + jud
+            table.append({"answers": scope, "judging": jn, "answer_usd": ans, "judge_usd": jud, "typical_usd": t,
+                          "high_usd": t * 1.3, "fits_typical": t <= left, "fits_high": t * 1.3 <= left,
+                          "fits_guard": t * 1.3 + gm.HARD_MARGIN <= left,   # collect()'s own refusal rule
+                          "spent_after_high": spent + t * 1.3})
+    return {"_label": "ESTIMATE ($0): dev measured per-item costs x heldout_v2 slice counts; NOT RUN",
+            "config": FRESH_CONFIG, "pick": pick, "source": str(FRESH_SOURCE.relative_to(gm.DIR.parent.parent)), "heldout_v2_n": n, "per_item_dev_mean": per,
+            "totals_by_component": tot, "decider_usd": 0.0, "ledger_spent_usd": spent, "cap_usd": cap,
+            "remaining_usd": left, "table": table}
+
+
 def collect(confirm: str | None, scope: str, cap_usd: float, workers: int = 6) -> None:
     """PAID. The ONE held-out collection. Refuses unless Luca's explicit authorisation is passed. Only after that
     check does it open the held-out request set (prompts) and the held-out Decider decisions; it never opens the
@@ -182,12 +262,22 @@ def collect(confirm: str | None, scope: str, cap_usd: float, workers: int = 6) -
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["estimate", "collect"])
+    ap.add_argument("cmd", choices=["estimate", "estimate-fresh", "collect"])
     ap.add_argument("--rule", default="final", choices=["final", "symmetric"])
     ap.add_argument("--scope", default="a")
     ap.add_argument("--cap-usd", type=float, default=0.0)
     ap.add_argument("--confirm")
     a = ap.parse_args()
+    if a.cmd == "estimate-fresh":
+        r = fresh_estimate()
+        FRESH_OUT.write_text(json.dumps(r, indent=1) + "\n")
+        print(f"{r['config']} on heldout_v2 {r['heldout_v2_n']}  (ESTIMATE, not run)")
+        for t in r["table"]:
+            print(f"  {t['answers']:30s} judge {t['judging']:13s} answers ${t['answer_usd']:6.2f} + judge "
+                  f"${t['judge_usd']:6.2f} = ${t['typical_usd']:6.2f} (high ${t['high_usd']:6.2f})  "
+                  f"fits: {'yes' if t['fits_guard'] else ('high' if t['fits_high'] else ('typical only' if t['fits_typical'] else 'NO'))}")
+        print(f"ledger ${r['ledger_spent_usd']:.2f} / cap ${r['cap_usd']:.2f}, remaining ${r['remaining_usd']:.2f}")
+        return
     if a.cmd == "estimate":
         r = estimate(a.rule)
         OUT.write_text(json.dumps(r, indent=1) + "\n")
