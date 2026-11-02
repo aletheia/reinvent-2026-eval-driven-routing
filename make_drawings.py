@@ -488,22 +488,27 @@ def d7():
 
 
 def d7b():
-    # Numbers: REPORT.md §4 (classifier misroutes), §5 (Sol vs Opus agreement, kappa, pass rates per type),
-    # §7.2 (the 42 misrouted FAQs, why Nova Micro was dropped); same figures in RESULTS.md §3-4 (PR #3).
+    # Route = routed:sonnet-5.5:medium@0.98, the out-of-fold pick under the Opus judge (REPORT.md §7.4-7.5). Its full-dev
+    # pick (demo/data/generic/frontier.dev.no_nova.opus_only.md): faq, reasoning, out_of_scope always_small (Sonnet
+    # medium); extraction static:0.9 (event_router.route: Decider confidence >= 0.90 -> Sonnet medium, else Opus medium).
+    # 0.98 is rel (frontier.py): per type, the cheapest policy with dev quality >= 0.98 x always-Opus; not a threshold.
+    # Numbers: REPORT.md §5 (Sol vs Opus agreement, kappa, pass rates per type), §7.2 (Nova on the 42 misrouted FAQs);
+    # same figures in RESULTS.md §3-4 (PR #3).
     # DECISIONS.md "Open": the Decider-uncertainty filter (decision 19) was dropped on 31 Oct; Nova Micro dropped 1 Nov.
     s = Svg("Drawing 7b · Who judges the judge? What does judging cost?", "Part 9 · B draws, A asks · dev, 360 requests")
     s.text(90, 194, "request", 36)
     s.arrow(160, 180, 200, 180)
     s.box(200, 125, 220, 110, "Decider", K, 40, weight=700); s.step(200, 125, 1)
     s.arrow(420, 160, 520, 138); s.arrow(420, 200, 520, 246)
-    s.box(520, 92, 300, 92, "Sonnet 5.5", K, 34, sub="FAQ + extraction", sub_size=22)
-    s.text(835, 150, "$$", 40, R, "start", weight=700)
-    s.box(520, 200, 300, 92, "GPT-6 Luna none", K, 34, sub="reasoning + out-of-scope", sub_size=22)
-    s.text(835, 258, "$", 40, R, "start", weight=700)
-    s.arrow(910, 138, 1000, 165); s.arrow(880, 246, 1000, 205)
-    s.box(1000, 125, 220, 110, "answer", K, 40)
-    s.step(1240, 125, 2)
-    s.arrow(1110, 235, 760, 380); s.arrow(1110, 235, 1240, 380)
+    s.box(520, 92, 340, 92, "Sonnet 5.5 medium", K, 34, sub="FAQ · reasoning · OOS", sub_size=22)
+    s.text(875, 150, "$$", 40, R, "start", weight=700)
+    s.box(520, 200, 340, 92, "Opus 5.5 medium", K, 34, sub="extraction, confidence < 0.90", sub_size=22)
+    s.text(875, 258, "$$$", 40, R, "start", weight=700)
+    s.text(250, 322, "extraction with confidence ≥ 0.90 → Sonnet", 24, GREY, "start")
+    s.arrow(950, 138, 1060, 165); s.arrow(980, 246, 1060, 205)
+    s.box(1060, 125, 220, 110, "answer", K, 40)
+    s.step(1300, 125, 2)
+    s.arrow(1170, 235, 760, 380); s.arrow(1170, 235, 1240, 380)
     s.box(520, 380, 420, 110, "GPT-5.6 Sol", K, 40, weight=700, sub="judges every answer", sub_size=26)
     s.box(1000, 380, 420, 110, "Opus 5.5", K, 40, weight=700, sub="judges every answer", sub_size=26)
     s.step(70, 400, 3)
@@ -517,9 +522,9 @@ def d7b():
     s.box(50, 700, 690, 130, "", R, sw=5.5, fill=FILL_R); s.step(50, 700, 5)
     s.text(395, 755, "judge cost counts in total cost", 42, R, weight=700)
     s.text(395, 805, "total = $ answers + $ judging", 34, R)
-    s.text(800, 735, "why Nova Micro was dropped: 42 FAQs misrouted to OOS,", 28, GREY, "start")
-    s.text(800, 773, "Opus passes 16.7% of Nova's answers vs 52.4% of Luna's", 28, GREY, "start")
-    s.text(800, 811, "→ out-of-scope now goes to GPT-6 Luna none", 28, GREY, "start")
+    s.text(800, 745, "routed Sonnet medium @0.98: 0.98 = quality target", 28, GREY, "start")
+    s.text(800, 783, "vs Opus per type, not a confidence cut", 28, GREY, "start")
+    s.text(800, 821, "Nova Micro dropped: Opus passed 16.7% of its misrouted FAQs", 24, GREY, "start")
     s.note("where the two judges disagree is where the routing errors are", y=868)
     return s.save("d7b-judge")
 
