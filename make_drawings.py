@@ -339,63 +339,79 @@ def d3():
 
 
 def d4():
-    s = Svg("Drawing 4 · The floor + proving it", "Part 4 · A draws the top (blue), B the bottom · illustrative numbers")
+    # Numbers: demo/data/generic/report.md (cells), REPORT.md §3 and §7.3 (always-Opus under both judges),
+    # DECISIONS.md "Open" (no strategy reaches the 90% floor; decision 22: floor set relative to Opus).
+    s = Svg("Drawing 4 · The floor + proving it", "Part 4 · A draws the top (blue), B the bottom · dev, 360 requests")
     s.stick(130, 135, B); s.step(70, 135, 1)
     s.text(130, 300, "owner", 30, B)
     s.arrow(185, 190, 300, 190, B)
-    s.box(300, 120, 520, 140, "FLOOR ≥ 90%", B, 64, sw=5.5, weight=700)
+    s.box(300, 120, 520, 140, "FLOOR ≥ 90% ?", B, 64, sw=5.5, weight=700)
     s.step(860, 130, 2)
     s.text(900, 175, "regulated →", 40, B, "start")
     s.text(900, 230, "pinned to Large", 40, B, "start")
-    y = 560
-    x0, x1, lo, hi = 200, 1400, 85, 100
+    y = 520
+    x0, x1, lo, hi = 200, 1400, 60, 100
     X = lambda v: x0 + (v - lo) / (hi - lo) * (x1 - x0)
-    s.step(150, 390, 3)
-    s.text(190, 405, "Small on FAQ:  93%  on  n = 200", 44, K, "start", weight=700)
+    s.step(150, 345, 3)
+    s.text(190, 360, "best of 26 cells, Sol judge:  Sonnet 5.5 high  76.7%", 40, K, "start", weight=700)
     s.line(x0, y, x1, y, GREY, 3)
-    for v in [85, 90, 95, 100]:
+    for v in [60, 70, 80, 90, 100]:
         s.line(X(v), y - 12, X(v), y + 12, GREY, 3, check=False)
         s.text(X(v), y + 52, f"{v}", 30, GREY)
-    s.line(X(90), y - 95, X(90), y + 18, B, 5, dash=True, check=False)
-    s.text(X(90) + 14, y - 72, "floor 90", 30, B, "start")
-    s.line(X(89.4), y - 28, X(93), y - 28, K, 5.5, check=False)
-    s.line(X(89.4), y - 48, X(89.4), y - 8, K, 5.5, check=False)
-    s.circle(X(93), y - 28, 15, G, 5, fill=G)
-    s.text(X(93) + 30, y - 16, "93 measured", 34, G, "start")
-    s.text(X(89.4), y + 120, "lower bound 89.4 < 90 ✗", 42, R, weight=700)
-    s.step(150, 785, 4)
-    s.box(260, 730, 1080, 115, "RULE:  LOWER BOUND  ≥  FLOOR", K, 56, sw=6, weight=700)
+    s.line(X(90), y - 110, X(90), y + 18, B, 5, dash=True, check=False)
+    s.text(X(90) + 14, y - 82, "floor 90", 30, B, "start")
+    s.circle(X(72.5), y - 28, 15, K, 5, fill=K)
+    s.text(X(72.5) - 22, y - 62, "Opus 72.5", 30, K, "end")
+    s.circle(X(76.7), y - 28, 15, G, 5, fill=G)
+    s.text(X(76.7) + 4, y - 62, "Sonnet 76.7", 30, G, "start")
+    s.text(X(90) + 14, y - 20, "nobody reaches it ✗", 36, R, "start", weight=700)
+    s.step(150, 700, 4)
+    s.box(180, 620, 1240, 160, "FLOOR = always-Opus medium", K, 52, sw=6, weight=700,
+          sub="72.5% Sol judge · 72.2% Opus judge · $3.81 / 360 req · p50 4.2 s · p95 9.3 s", sub_size=30, sub_color=K)
+    s.note("a floor nobody reaches cannot drive routing: the floor becomes the model you would have paid for", y=850)
     return s.save("d4-floor")
 
 
 def d5():
-    s = Svg("Drawing 5 · Decision table", "Part 5 · grid pre-drawn, numbers filled live · illustrative numbers")
-    cols = [640, 920, 1200]
-    for c, lab in zip(cols, ["Large", "Medium", "Small"]):
-        s.text(c, 165, lab, 40, weight=700)
-    s.line(80, 195, 1300, 195, K, 3.5, check=False)
-    s.line(430, 115, 430, 580, K, 3.5, check=False)
-    rows = [("FAQ  60%", [97, 96, 93]), ("Extract  25%", [96, 94, 85]), ("Reason  15%", [95, 86, 70])]
-    for i, (name, vals) in enumerate(rows):
-        yy = 265 + i * 90
-        s.text(100, yy, name, 38, K, "start")
-        for c, v in zip(cols, vals):
-            s.text(c, yy, str(v), 42, G, weight=700)
-        s.line(80, yy + 38, 1300, yy + 38, EDGE, 2.5, rough=False, check=False)
-    s.text(100, 545, "cost / req", 38, R, "start")
-    for c, v in zip(cols, ["1.0", "0.2", "0.02"]):
-        s.text(c, 545, v, 42, R, weight=700)
-    s.step(70, 140, 1)
-    s.ellipse(cols[1], 251, 78, 42, K); s.ellipse(cols[1], 341, 78, 42, K); s.ellipse(cols[0], 431, 78, 42, K)
-    s.ellipse(cols[2], 251, 78, 42, B, 5.5)
-    s.arrow(cols[1] + 90, 226, cols[2] - 90, 226, B, 4.5, dash=True, check=False)
-    s.text(1330, 245, "n=500", 34, B, "start", weight=700)
-    s.text(1330, 290, "LB 90.9 ✓", 34, B, "start", weight=700)
-    s.step(70, 668, 2)
-    s.text(110, 682, "n = 200:  0.6×0.2 + 0.25×0.2 + 0.15×1.0 = 0.32  → −68%", 40, R, "start", weight=700)
-    s.step(70, 768, 3)
-    s.text(110, 782, "n = 500:  0.6×0.02 + 0.25×0.2 + 0.15×1.0 = 0.212  → −79%", 40, R, "start", weight=700)
-    s.note("black circles = round 1 (n=200) · blue = round 2 after more FAQ data")
+    # Numbers: REPORT.md §7.3 (in-sample, no-Nova configs a and e, Sol only / Opus only) and §7.4
+    # (out of fold, nested CV, Opus only); same figures in RESULTS.md §5 (PR #3).
+    s = Svg("Drawing 5 · Decision table", "Part 5 · grid pre-drawn, numbers filled live · dev, 360 requests")
+    cs, co, cc = 920, 1180, 1440                     # column centres: Sol judge, Opus judge, cost
+    s.text(80, 140, "vs always-Opus medium:  72.5% Sol · 72.2% Opus · $3.81", 32, GREY, "start")
+    s.text(cs, 200, "Sol judge", 36, G, weight=700)
+    s.text(co, 200, "Opus judge", 36, G, weight=700)
+    s.text(cc, 200, "cost", 36, R, weight=700)
+    s.line(60, 225, 1560, 225, K, 3.5, check=False)
+    s.line(780, 160, 780, 640, K, 3.5, check=False)
+    s.step(70, 270, 1)
+    s.text(105, 280, "IN-SAMPLE", 30, K, "start", weight=700)
+    s.text(280, 280, "(chosen + scored on the same data)", 26, GREY, "start")
+    rows = [(345, "a) per type", "FAQ Sonnet low · extract Sonnet high · reason + OOS Luna 6",
+             "+6.1 pp", "−4.2 pp", "[−7.5, −0.8]", "−79%"),
+            (450, "always Sonnet medium", "", "+2.5 pp", "−1.1 pp", "", "−65%")]
+    for yy, name, sub, vs, vo, ci, cost in rows:
+        s.text(105, yy, name, 38, K, "start", weight=700)
+        if sub:
+            s.text(105, yy + 36, sub, 24, GREY, "start")
+        s.text(cs, yy, vs, 40, G, weight=700)
+        s.text(co, yy, vo, 40, G, weight=700)
+        if ci:
+            s.text(co, yy + 38, ci, 26, GREY)
+        s.text(cc, yy, cost, 40, R, weight=700)
+    s.line(60, 495, 1560, 495, EDGE, 2.5, rough=False, check=False)
+    s.step(70, 535, 2)
+    s.text(105, 545, "OUT OF FOLD", 30, K, "start", weight=700)
+    s.text(320, 545, "(nested CV)", 26, GREY, "start")
+    s.text(105, 610, "routed Sonnet medium @0.98", 38, K, "start", weight=700)
+    s.text(cs, 610, "—", 40, GREY)
+    s.text(co, 610, "+0.8 pp", 40, G, weight=700)
+    s.text(co, 668, "[−0.8, +2.5]", 26, GREY)
+    s.text(cc, 610, "−50%", 40, R, weight=700)
+    s.ellipse(co, 598, 100, 34, K)
+    s.step(70, 735, 3)
+    s.text(110, 735, "Opus quality at half the cost holds under the strict judge;", 38, K, "start", weight=700)
+    s.text(110, 790, "−79% holds only under the lenient judge (in-sample).", 38, K, "start", weight=700)
+    s.note("[ ] = 95% CI of the difference in points · Luna 6 = GPT-6 Luna none · OOS = out-of-scope", y=860)
     return s.save("d5-table")
 
 
@@ -472,41 +488,39 @@ def d7():
 
 
 def d7b():
-    s = Svg("Drawing 7b · Who judges the judge? What does judging cost?", "Part 9 · B draws, A asks, column 5 bottom")
-    s.text(90, 214, "request", 36)
-    s.arrow(160, 200, 200, 200)
-    s.box(200, 145, 220, 110, "Decider", K, 40, weight=700); s.step(200, 145, 1)
-    s.arrow(420, 180, 520, 140); s.arrow(420, 220, 520, 260)
-    s.box(520, 100, 270, 85, "Nova Micro", K, 36); s.text(805, 155, "$", 40, R, "start", weight=700)
-    s.box(520, 220, 270, 85, "Opus 5.5", K, 36); s.text(805, 275, "$$$", 40, R, "start", weight=700)
-    s.arrow(840, 142, 930, 185); s.arrow(890, 262, 930, 215)
-    s.box(930, 145, 200, 110, "answer", K, 40)
-    s.arrow(1030, 255, 1030, 320)
-    s.box(890, 320, 280, 95, "judge which?", K, 36); s.step(890, 320, 2)
-    s.text(1195, 357, "low confidence (filter)", 30, K, "start")
-    s.text(1195, 397, "+ ~5% random, weighted", 30, K, "start")
-    s.text(1195, 440, "catches confident mistakes", 26, GREY, "start")
-    s.arrow(1030, 415, 1030, 490)
-    s.box(830, 490, 400, 130, "cheap judge", G, 40, sw=5.5, weight=700, sub="other family · sees Q + A", sub_size=30, sub_color=G)
-    s.step(830, 490, 3)
-    s.arrow(830, 555, 590, 555, G, 5.5)
-    s.text(710, 535, "learning signal", 30, G, weight=700)
-    s.box(260, 500, 330, 115, "threshold\nper request type", K, 34)
-    s.arrow(330, 500, 330, 255, G, 5.5)
-    s.text(60, 340, "Decider can’t", 30, R, "start", weight=700)
-    s.text(60, 378, "judge itself:", 30, R, "start", weight=700)
-    s.text(60, 416, "circular ✗", 30, R, "start", weight=700)
-    s.line(1030, 620, 1030, 700, K, 4, dash=True)
-    s.text(1050, 668, "agreement per type, on a sample", 28, K, "start")
-    s.box(830, 700, 400, 115, "GPT-5.6 Sol", K, 38, dash=True, weight=700, sub="reference grader", sub_size=30, sub_color=K)
-    s.step(830, 700, 4)
-    s.text(1255, 735, "bar set in advance:", 28, B, "start", weight=700)
-    s.text(1255, 772, "below it, no dynamic", 28, B, "start")
-    s.text(1255, 809, "routing for that type", 28, B, "start")
-    s.box(50, 675, 690, 140, "", R, sw=5.5, fill=FILL_R); s.step(50, 675, 5)
-    s.text(395, 735, "judge cost counts in total cost", 42, R, weight=700)
-    s.text(395, 789, "total = $ answers + $ judging", 34, R)
-    s.note("green = learning signal · dashed = sample only · blue = decided before the run", y=862)
+    # Numbers: REPORT.md §4 (classifier misroutes), §5 (Sol vs Opus agreement, kappa, pass rates per type),
+    # §7.2 (the 42 misrouted FAQs, why Nova Micro was dropped); same figures in RESULTS.md §3-4 (PR #3).
+    # DECISIONS.md "Open": the Decider-uncertainty filter (decision 19) was dropped on 31 Oct; Nova Micro dropped 1 Nov.
+    s = Svg("Drawing 7b · Who judges the judge? What does judging cost?", "Part 9 · B draws, A asks · dev, 360 requests")
+    s.text(90, 194, "request", 36)
+    s.arrow(160, 180, 200, 180)
+    s.box(200, 125, 220, 110, "Decider", K, 40, weight=700); s.step(200, 125, 1)
+    s.arrow(420, 160, 520, 138); s.arrow(420, 200, 520, 246)
+    s.box(520, 92, 300, 92, "Sonnet 5.5", K, 34, sub="FAQ + extraction", sub_size=22)
+    s.text(835, 150, "$$", 40, R, "start", weight=700)
+    s.box(520, 200, 300, 92, "GPT-6 Luna none", K, 34, sub="reasoning + out-of-scope", sub_size=22)
+    s.text(835, 258, "$", 40, R, "start", weight=700)
+    s.arrow(910, 138, 1000, 165); s.arrow(880, 246, 1000, 205)
+    s.box(1000, 125, 220, 110, "answer", K, 40)
+    s.step(1240, 125, 2)
+    s.arrow(1110, 235, 760, 380); s.arrow(1110, 235, 1240, 380)
+    s.box(520, 380, 420, 110, "GPT-5.6 Sol", K, 40, weight=700, sub="judges every answer", sub_size=26)
+    s.box(1000, 380, 420, 110, "Opus 5.5", K, 40, weight=700, sub="judges every answer", sub_size=26)
+    s.step(70, 400, 3)
+    s.text(105, 418, "agree?", 40, K, "start", weight=700)
+    s.text(105, 470, "86.3%", 44, G, "start", weight=700)
+    s.text(105, 512, "kappa 0.69", 30, G, "start")
+    s.step(520, 555, 4)
+    s.text(560, 570, "out-of-scope only:  agree 63.4%  ·  kappa 0.27", 38, R, "start", weight=700)
+    s.text(560, 625, "OOS answers passed:  Sol 49.9%  ·  Opus 13.3%", 36, K, "start")
+    s.text(560, 665, "Opus wants an explicit scope statement", 26, GREY, "start")
+    s.box(50, 700, 690, 130, "", R, sw=5.5, fill=FILL_R); s.step(50, 700, 5)
+    s.text(395, 755, "judge cost counts in total cost", 42, R, weight=700)
+    s.text(395, 805, "total = $ answers + $ judging", 34, R)
+    s.text(800, 735, "why Nova Micro was dropped: 42 FAQs misrouted to OOS,", 28, GREY, "start")
+    s.text(800, 773, "Opus passes 16.7% of Nova's answers vs 52.4% of Luna's", 28, GREY, "start")
+    s.text(800, 811, "→ out-of-scope now goes to GPT-6 Luna none", 28, GREY, "start")
+    s.note("where the two judges disagree is where the routing errors are", y=868)
     return s.save("d7b-judge")
 
 
