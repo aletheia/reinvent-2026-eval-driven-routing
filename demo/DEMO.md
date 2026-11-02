@@ -29,6 +29,12 @@ uv run python cli.py run --config no-nova --speed 1.5
 # 2. The old frozen per-type@0.92 with Nova Micro, same requests (same seed) for a side-by-side
 uv run python cli.py run --config old-nova --speed 1.5
 
+# 2b. The headline route (frontier recommended under the Opus judge): routed Sonnet 5.5 medium @0.98.
+#     faq, reasoning, out_of_scope -> Sonnet 5.5 medium; extraction -> Sonnet 5.5 medium if the Decider
+#     confidence >= 0.90, else Opus 5.5 medium (static:0.9). 0.98 is the per-type quality target (>= 98% of
+#     always-Opus on dev), not a confidence threshold. Adds a panel quoting data/generic/frontier.dev.opus_only.json.
+uv run python cli.py run --config headline --rule opus --speed 1.5
+
 # 3. The reference: always Opus 5.5 medium
 uv run python cli.py run --config always-opus --speed 1.0
 
@@ -58,6 +64,8 @@ From the repo root, the same commands work as `uv run --project demo python -m d
 
 **Full-dev reference table.** All 360 dev requests, with latency from the clean pass, taken from `data/generic/no_nova.dev.json`.
 
+**Headline figures** (only `--config headline`). The full-dev point quoted from `data/generic/frontier.dev.opus_only.json`, not recomputed: out-of-fold quality delta vs always-Opus with its 95% CI, cost, and p50/p95 from the clean latency pass. With `--limit 360` the replay's own Opus-only quality and cost equal that file (and its Sol-only quality equals `frontier.dev.json`); its latency differs because the replay uses each answer's recorded latency, not the clean pass.
+
 **Chart.** Cost vs quality bars per config. The quality axis runs from 50% to 85% and is labelled on screen.
 
 ## Flags
@@ -66,7 +74,7 @@ From the repo root, the same commands work as `uv run --project demo python -m d
 
 | Flag | Effect |
 |---|---|
-| `--config NAME` | One of: `old-nova`, `no-nova` (default), `luna-ext-sonnet`, `luna-faq-ext-sonnet`, `always-luna`, `always-sonnet`, `best-mix-opus`, `always-opus` |
+| `--config NAME` | One of: `old-nova`, `no-nova` (default), `luna-ext-sonnet`, `luna-faq-ext-sonnet`, `always-luna`, `always-sonnet`, `best-mix-opus`, `always-opus`, `headline` (routed Sonnet 5.5 medium @0.98) |
 | `--limit N` | Number of requests (default 12, stratified by type; 360 = the whole dev set) |
 | `--seed S` | Seed for the request sample (default 20261101) |
 | `--speed SEC` | Stage pacing per request (0 = as fast as possible) |

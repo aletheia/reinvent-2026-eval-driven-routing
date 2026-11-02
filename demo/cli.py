@@ -2,6 +2,7 @@
 
   uv run python cli.py list                                     # configs you can run
   uv run python cli.py run --config no-nova                     # REPLAY (default): $0, offline, cached dev data
+  uv run python cli.py run --config headline                    # routed Sonnet 5.5 medium @0.98 (frontier recommended)
   uv run python cli.py run --config old-nova --speed 1.5        # stage pacing: seconds per request
   uv run python cli.py run --config no-nova --limit 360 --speed 0   # the whole dev set, no pacing
   uv run python cli.py run --config no-nova --export artifacts/demo   # also writes .svg / .html / .cast
@@ -48,6 +49,45 @@ SEED = 20261101
 OPUS_CELL = ("opus-5.5", "medium")
 
 S, H, L, N, NV = ("sonnet-5.5", "low"), ("sonnet-5.5", "high"), ("gpt-6-luna", "none"), ("nova-micro", "none"), None
+SM = ("sonnet-5.5", "medium")
+FRONTIER_OPUS = GEN / "frontier.dev.opus_only.json"            # Opus-judge frontier: source of the headline figures
+FRONTIER_OPUS_NO_NOVA = GEN / "frontier.dev.no_nova.opus_only.json"
+HEADLINE_POINT = "routed:sonnet-5.5:medium@0.98"
+
+
+class Static:
+    """A per-type static rule (frontier.py / event_router.py "static:T"): cheap cell if the Decider confidence >= T,
+    else the strong cell. The confidence is the cached Decider confidence of the predicted type."""
+
+    def __init__(self, cheap, strong, t: float):
+        self.cheap, self.strong, self.t = cheap, strong, float(t)
+
+    def cell(self, conf: float):
+        return self.cheap if conf >= self.t else self.strong
+
+    def cells(self):
+        return [self.cheap, self.strong]
+
+    def __str__(self):
+        return f"{cname(self.cheap)} if conf>={self.t:.2f} else {cname(self.strong)}"
+
+
+def route(spec, conf: float):
+    """The cell a mapping entry sends a request to: a fixed cell, or a Static rule evaluated on the confidence."""
+    return spec.cell(conf) if isinstance(spec, Static) else spec
+
+
+def spec_cells(mapping: dict) -> list:
+    out = []
+    for v in mapping.values():
+        out += v.cells() if isinstance(v, Static) else [v]
+    return out
+
+
+def spec_name(spec) -> str:
+    return str(spec) if isinstance(spec, Static) else cname(spec)
+
+
 CONFIGS = {
     "old-nova": ("old_per_type_0.92_nova", "Old frozen per-type@0.92 (OOS -> Nova Micro)",
                  {"faq": S, "extraction": H, "reasoning": L, "out_of_scope": N}),
@@ -63,6 +103,11 @@ CONFIGS = {
                       {"faq": ("sonnet-5.5", "medium"), "extraction": ("gpt-6-luna", "medium"),
                        "reasoning": ("gpt-6-luna", "low"), "out_of_scope": ("sonnet-5.5", "medium")}),
     "always-opus": ("always_opus_medium", "Always Opus 5.5 medium (reference)", {t: OPUS_CELL for t in TYPES}),
+    # Headline route = frontier.dev.opus_only.json "recommended" (routed:sonnet-5.5:medium@0.98). 0.98 is the per-type
+    # quality target (>= 98% of always-Opus on dev), NOT a confidence threshold; the only confidence rule is
+    # extraction static:0.9 (Sonnet medium if Decider conf >= 0.90, else Opus medium).
+    "headline": (HEADLINE_POINT, "Headline: routed Sonnet 5.5 medium @0.98 (frontier recommended, Opus judge)",
+                 {"faq": SM, "extraction": Static(SM, OPUS_CELL, 0.90), "reasoning": SM, "out_of_scope": SM}),
 }
 
 
@@ -184,6 +229,40 @@ def card(i: int, n: int, x: dict, step_log: bool = True) -> Group:
         out.append(Text.assemble(("     Sol:  ", "dim bold"), (clip(x["sol_reason"], WIDTH - 12), "dim")))
         out.append(Text.assemble(("     Opus: ", "dim bold"), (clip(x["opus_reason"], WIDTH - 12), "dim")))
     return Group(*out, Text(""))
+
+
+def frontier_point(path: pathlib.Path, config: str) -> dict | None:
+    if not path.exists():
+        return None
+    d = _read(path)
+    p = next((x for x in d["points"] if x["config"] == config), None)
+    if p is None:
+        return None
+    return {"ref": d["reference_metrics"], "point": p, "recommended": d.get("recommended", {}).get("config"),
+            "file": path.name}
+
+
+def headline_panel(sel_key: str) -> Panel | None:
+    """Full-dev figures of a frontier point, QUOTED from the frontier file (Opus judge); nothing recomputed here."""
+    fp = frontier_point(FRONTIER_OPUS, sel_key)
+    if fp is None:
+        return None
+    p, ref, o = fp["point"], fp["ref"], fp["point"]["oof"]
+    ci = p.get("ci95_oof_vs_opus", {}).get("dquality_pp", {})
+    t = Table(expand=True, header_style="bold")
+    for c in ("full dev, n=360", "quality", "delta vs always-Opus", "$ / 360", "cost vs Opus",
+              "p50 s", "p95 s"):
+        t.add_column(c)
+    t.add_row("always-Opus 5.5 medium", f"{ref['quality']:.1%}", "", f"${ref['cost']:.3f}", "",
+              f"{ref['p50_ms'] / 1000:.2f}", f"{ref['p95_ms'] / 1000:.2f}")
+    civ = f" [{ci['lo95']:+.1f}, {ci['hi95']:+.1f}]" if ci else ""
+    t.add_row(Text("this route", style="bold"), f"{o['quality']:.1%}", Text(f"{o['dquality_pp']:+.1f} pp{civ} (OOF)", style="bold"),
+              f"${o['cost']:.3f}", Text(f"{o['dcost_pct']:+.0f}%", style="bold green"),
+              f"{o['p50_ms'] / 1000:.2f} ({o['dp50_pct']:+.1f}%)", f"{o['p95_ms'] / 1000:.2f} ({o['dp95_pct']:+.1f}%)")
+    rec = " (recommended)" if fp["recommended"] == sel_key else ""
+    note = Text(f"{sel_key}, quoted from data/generic/{fp['file']}{rec}: out-of-fold (5x5 nested CV) quality delta with its 95% CI; "
+                f"latency = clean pass, warm-up excluded (n_latency {o.get('n_latency', p['n_latency'])}).", style="dim")
+    return Panel(Group(t, note), title="[bold]Headline figures (frontier file, Opus 5.5 judge)", border_style="green")
 
 
 def summary_panel(cfg: str, sm: dict, mode: str, rule: str) -> Panel:
@@ -320,12 +399,12 @@ def run(a) -> dict:
                   color_system=None if a.no_color else "truecolor", highlight=False)
     mode = "LIVE (paid, capped)" if a.live else "REPLAY ($0, cached dev answers and verdicts)"
     con.print(Panel(Text.assemble((f"{title}\n", "bold"),
-                                  ("Routing: " + "   ".join(f"{t} -> {cname(c)}" for t, c in mapping.items()), "cyan"),
+                                  ("Routing: " + "   ".join(f"{t} -> {spec_name(c)}" for t, c in mapping.items()), "cyan"),
                                   f"\nMode: {mode}   Rule highlighted: {RULES[a.rule]}   Seed {a.seed}"),
                     title="[bold]COM322  Eval-driven LLM routing", border_style="cyan"))
     step = lambda s: con.print(Text.assemble((f"[{time.strftime('%H:%M:%S')}] ", "dim"), s))  # noqa: E731
     step("Loading the dev set, the router's cached predictions and cached answers ...")
-    rp = Replay(list(mapping.values()))
+    rp = Replay(spec_cells(mapping))
     ids = pick_ids(rp.rows, a.limit, a.seed)
     step(f"Picked {len(ids)} dev requests (stratified by type, seed {a.seed}). Router = local Decider classifier "
          "(predicted type, not the dataset label).")
@@ -336,7 +415,7 @@ def run(a) -> dict:
     with Live(prog, console=con, refresh_per_second=8, transient=True):
         for i, rid in enumerate(ids, 1):
             pred = rp.router[rid]["pred"]
-            cell = mapping[pred]
+            cell = route(mapping[pred], rp.router[rid]["conf"])
             if a.speed > 0:   # stage pacing: show what the pipeline is doing, phase by phase
                 for ph in (f"#{i} routing: router says {pred} ({rp.router[rid]['conf']:.2f})",
                            f"#{i} answering with {cname(cell)}", f"#{i} judging with Sol and Opus"):
@@ -364,7 +443,7 @@ def run(a) -> dict:
     step("Scoring against always-Opus 5.5 medium on the same requests (cached), bootstrap 95% CI ...")
     sm = summarize(items, ref, a.seed)
     con.print(summary_panel(a.config, sm, mode, a.rule))
-    for p in (reference_table(key), chart(key, a.rule)):
+    for p in (headline_panel(key), reference_table(key), chart(key, a.rule)):
         if p is not None:
             con.print(p)
     if a.live:
@@ -388,7 +467,7 @@ def list_configs() -> None:
     t.add_column("description")
     t.add_column("routing (faq / extraction / reasoning / out_of_scope)")
     for k, (_, title, mp) in CONFIGS.items():
-        t.add_row(k, title, " / ".join(cname(mp[x]) for x in TYPES))
+        t.add_row(k, title, " / ".join(spec_name(mp[x]) for x in TYPES))
     con.print(t)
 
 

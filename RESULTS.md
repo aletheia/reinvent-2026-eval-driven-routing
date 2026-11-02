@@ -96,15 +96,17 @@ Reference: always-Opus medium = 72.5% (Sol), 72.2% (Opus), $3.811 per 360, p50 4
 | d) Always Luna 6 none | +1.9 [−2.8, +6.7] | −10.6 [−14.4, −6.7] | −9.4 [−13.3, −5.6] | $0.024 (−99%) |
 | e) Always Sonnet medium | +2.5 [−1.1, +6.1] | −1.1 [−3.3, +1.1] | −0.8 [−3.6, +1.7] | $1.322 (−65%) |
 
-**Out of fold** (nested cross-validation: each config is scored on data it was not chosen from; these are the numbers to quote):
+**Out of fold** (nested cross-validation: each config is scored on data it was not chosen from; these are the numbers to quote). Frontier re-selected **without Nova** (`demo/data/generic/frontier.dev.no_nova*.json`):
 
 | Judge rule | Recommended | ΔQ pp [95% CI] | Δcost |
 |---|---|---|---|
-| final (frozen basis) | routed per-type@0.92 | +0.8 [−3.9, +5.6] | −80% |
+| final (frozen basis) | routed per-type@0.92 without Nova (= config a, OOS → Luna 6) | +0.8 [−3.9, +5.6] | −80% |
 | Sol only | always GPT-6 Luna none | +1.9 [−2.8, +6.7] | −99% |
 | **Opus only** | **routed Sonnet 5.5 medium@0.98** | **+0.8 [−0.8, +2.5]** | **−50%** |
 | Sol AND Opus | routed Sonnet 5.5 medium@0.96 | +0.3 [−1.9, +2.5] | −52% |
 | Sol OR Opus | always GPT-6 Luna none | +0.8 [−3.9, +5.6] | −99% |
+
+The old frozen per-type@0.92 **with** Nova Micro (`frontier.dev.json`, `frontier.frozen.json`) is +0.8 [−3.9, +5.3] out of fold on the same basis; both intervals are correct, for different configs.
 
 The best "mixes" picked in-sample lose 1.9 to 2.9 points out of fold (overfit), so they are not quoted.
 
@@ -113,7 +115,7 @@ The best "mixes" picked in-sample lose 1.9 to 2.9 points out of fold (overfit), 
 1. **Routing cuts cost by 50–80%.** Without a significant quality loss it holds only for the config that matches the judge you trust. Under the strict Opus judge, the decided per-type config is −4.2 pp with a CI that excludes zero, so it is a real drop. Routed Sonnet medium is the config that holds parity under Opus (+0.8 pp out of fold, −50% cost).
 2. **The judge is part of the experiment.** Sol and Opus agree on 86% overall but only 63% on out-of-scope (κ 0.27). Where they disagree is where the routing errors are.
 3. **Nova Micro was a trap.** It looked cheap and fine until the Opus judge exposed the 42 misrouted FAQs. Luna costs the same and is better under every judge.
-4. **More reasoning does not buy quality**, and on this set Sonnet beats Opus.
+4. **More reasoning does not buy quality.** Sonnet vs Opus depends on the judge: always-Sonnet 5.5 medium vs always-Opus 5.5 medium is +2.5 pp [−1.1, +6.1] under Sol (75.0% vs 72.5%) but −1.1 pp [−3.3, +1.1] under the Opus judge (71.1% vs 72.2%). Neither CI excludes zero, so "Sonnet beats Opus" holds only as a Sol point estimate (in-sample, full dev, `demo/data/generic/no_nova.dev.md`).
 5. **Dynamic routing adds nothing** over static per-type routing, and the small Ministral judge failed its agreement gate on every type.
 6. **Headline that survives the strict judge:** "Opus quality at half the cost." The −80% holds only under Sol.
 
