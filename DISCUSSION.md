@@ -811,3 +811,17 @@ The free dev replay with cross-validation shows a per-type rule with the same qu
 - **Marketplace agreements (decision 36).** Luca's stated intent is that the agreements should be accepted.
   Open question 3 stays open: the engineer waits for Luca's explicit, direct yes before accepting the agreements for
   Haiku 4.5, Haiku 5.5, GPT-5.6 Luna and GPT-6 Luna (and Sonnet / GPT Terra if needed), because acceptance cannot be undone.
+
+## 2026-11-03
+
+### Datasets v2: does "Sonnet is always fine" hold on other tasks?
+- On v1 dev, always-Sonnet 5.5 medium vs always-Opus is −1.1 pp [−3.3, +1.1] under the Opus judge at −65% cost. But
+  v1 has four short single-turn types, so the claim is only as broad as v1 (Luca 22:28: "Recuperiamo e proviamo altri
+  dataset vari e differenti").
+- Six new public types are built and pre-registered in [DATASETS-v2.md](DATASETS-v2.md): MATH Level 5, MBPP code
+  (unit tests), QuALITY long-document QA, MT-Bench-101 multi-turn, BillSum summarization, JRC-Acquis EN→IT. Dev 428,
+  held-out 871 (sealed, gitignored, never inspected). $0 so far.
+- Expected before any result: a real Opus margin on `math_hard` and on the hard half of `long_doc_qa`; parity on code,
+  summarization and translation. All six are reported whatever the outcome.
+- Estimate (no calls): Opus + Sonnet + GPT-6 Luna + router with the Opus judge on dev ≈ $23 typical, within the
+  $43.95 left; minimal Opus + Sonnet + judge at 40 items per type ≈ $9. Nothing runs without Luca's go.
