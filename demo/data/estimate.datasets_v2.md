@@ -37,11 +37,16 @@ Mean tokens per item (input fit / assumed output):
 | Sol second judge, held-out, 40/type x 3 types x Opus+Sonnet | 1.64 | 8.53 |
 | Sol second judge, held-out, 20/type x 3 types x Opus+Sonnet | 0.82 | 4.26 |
 | config-a router as its own cell (Sonnet low/high + Luna), held-out | 11.88 | 53.14 |
+| ORIGINAL held-out (heldout_v2, 1,350): routed Sonnet medium@0.98 + always-Opus + always-Sonnet medium, Opus judge | 58.39 | 516.39 |
+| ORIGINAL held-out, always-Sonnet reusing the routed run's Sonnet first-tier answers (needs Luca's OK) | 45.55 | 432.14 |
 
-| plan | typical | worst | typical fits | worst fits | cap raise for worst |
-|---|---|---|---|---|---|
-| A  full: dev all 428 + held-out all 871 (3 cells) + Sol 40/type | 58.98 | 340.31 | NO | NO | 296.36 |
-| B  lean: dev 40/type (3 cells) + held-out all 871 (3 cells) + Sol 40/type | 51.89 | 289.82 | NO | NO | 245.87 |
-| C  fits: dev 30/type (3 cells) + held-out 70/type (3 cells) + Sol 20/type | 28.19 | 154.99 | yes | NO | 111.04 |
+| plan | typical | high (x1.3) | worst | fits $43.95 (typical) | cap needed (typical) | cap needed (high + $3 guard) |
+|---|---|---|---|---|---|---|
+| A  original + v2 full (dev 428 + held-out v3 871 + Sol 40/type) | 117.37 | 152.58 | 856.70 | NO | 273.42 | 311.63 |
+| B  original + v2 lean dev (dev 40/type + held-out v3 871 + Sol 40/type) | 110.28 | 143.36 | 806.21 | NO | 266.33 | 302.41 |
+| C  original + v2 small (dev 30/type + held-out v3 70/type + Sol 20/type) | 86.58 | 112.55 | 671.38 | NO | 242.63 | 271.60 |
+| D  original + v2 dev 40/type now; held-out v3 stays sealed for a later full run | 69.34 | 90.14 | 576.68 | NO | 225.39 | 249.19 |
+| D30  original + v2 dev 30/type now; held-out v3 sealed | 66.60 | 86.58 | 561.61 | NO | 222.65 | 245.63 |
+| D30-reuse  original (Sonnet reuse) + v2 dev 30/type; held-out v3 sealed | 53.76 | 69.89 | 477.36 | NO | 209.81 | 228.94 |
 
 Held-out = dev per-type mean x held-out count (manifest). Router on held-out = replay of the three cells' answers ($0) once its per-type choice is frozen on dev. Worst = every answer at the type cap and every verdict at its max tokens; models.check_budget() stops any run at the ledger cap.

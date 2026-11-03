@@ -832,3 +832,53 @@ The free dev replay with cross-validation shows a per-type rule with the same qu
 - Full plan (dev + held-out + Sol) is ≈ $59 typical and B (dev 40/type) ≈ $52; both need a cap raise to about
   $215–220. Plan C (dev 30/type + held-out 70/type + Sol 20/type) ≈ $28 fits the $43.95 left, at the cost of
   ±10–11 pp per type.
+
+### Plans including the original held-out run (Tech-e-lla, 3 Nov)
+The v2 plans left out the queued held-out run of the **original 4 types**: the run that confirms the talk's headline
+on the fresh `heldout_v2` (1,350 items, PR #5). It compares routed Sonnet 5.5 medium@0.98, always-Opus 5.5 medium and
+always-Sonnet 5.5 medium under the Opus judge. Every plan below now includes it. All figures are $0 estimates and
+nothing was run.
+
+**Existing estimate.** PR #5 (`docs/fresh-heldout-plan.md`, `demo/data/generic/heldout_v2.estimate.json`, from
+`heldout_plan.py estimate-fresh`) priced routed + always-Opus with the Opus judge at **$42.88 typical / $55.74 high**.
+That already fails the `collect()` guard (ledger + high + $3 ≤ cap). It had **no always-Sonnet medium arm and no
+at-cap worst case**. Both are added by `heldout_plan.py estimate-headline` ($0, same method: dev measured per-item
+cost × v2 slice counts from the manifest, +10 warm-ups per cell; worst = every answer at the 6,000-token medium cap
+with dev input × 1.3 and every Opus verdict at 1,200 tokens) → `demo/data/generic/heldout_v2.headline.estimate.json`.
+The routed + always-Opus arms reproduce PR #5 to the cent (test).
+
+| Original held-out arm (1,350, Opus judge) | Answers $ | Opus judge $ | Typical $ | High $ (×1.3) | Worst $ |
+|---|---|---|---|---|---|
+| routed Sonnet 5.5 medium@0.98 | 7.18 | 10.50 | 17.69 | 22.99 | 168.29 |
+| always-Opus 5.5 medium | 14.40 | 10.79 | 25.19 | 32.75 | 223.71 |
+| always-Sonnet 5.5 medium (baseline, new) | 5.00 | 10.52 | 15.51 | 20.17 | 124.39 |
+| **Total** | | | **58.39** | **75.91** | 516.39 |
+
+Option, which needs Luca's OK because it changes the procedure: the routed run already calls Sonnet medium first on
+every item. That is the whole route for faq, reasoning and OOS, and the first tier of the extraction cascade. If those
+first-tier answers are kept, always-Sonnet needs no new answers, only Opus verdicts on the ~262 escalated extraction
+items: **$2.68** instead of $15.51, so the original run costs **$45.55**. The two arms then share answers (a paired
+comparison), and always-Sonnet's latency comes from the routed run.
+
+**Plans (USD; cap needed = $156.05 spent + plan cost).**
+
+| Plan | Original held-out | v2 dev (new types) | v2 held-out v3 | Sol 2nd judge | Typical | High ×1.3 | Worst | Fits $43.95? | Cap needed (typical) | Cap needed (high + $3 guard) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A | 3 arms ($58.39) | all 428 ($18.04) | all 871 ($39.30) | 40/type ($1.64) | **117.37** | 152.58 | 856.70 | no | 273.42 | 311.63 |
+| B | 3 arms | 40/type ($10.95) | all 871 | 40/type | **110.28** | 143.36 | 806.21 | no | 266.33 | 302.41 |
+| C | 3 arms | 30/type ($8.21) | 70/type subsample ($19.16) | 20/type ($0.82) | **86.58** | 112.55 | 671.38 | no | 242.63 | 271.60 |
+| **D** | 3 arms | 40/type ($10.95) | **sealed, later full run** | none | **69.34** | 90.14 | 576.68 | no | 225.39 | 249.19 |
+| D30 | 3 arms | 30/type ($8.21) | sealed | none | **66.60** | 86.58 | 561.61 | no | 222.65 | 245.63 |
+| D30-reuse | 3 arms, Sonnet reused ($45.55) | 30/type | sealed | none | **53.76** | 69.89 | 477.36 | no | 209.81 | 228.94 |
+
+- v2 dev = Opus medium + Sonnet medium + GPT-6 Luna none + Opus judge, with equal per-type caps. On held-out the v2
+  router is a replay ($0).
+- **No plan fits $43.95.** The original run alone ($58.39) exceeds it, and so does the PR #5 two-arm version under
+  the guard. The closest is D30-reuse at $53.76 (cap ≈ $210 typical, ≈ $229 with the guard).
+- Recommendation: **plan D** (or D30). Run the original held-out now, since it is what the talk's headline needs. Run
+  v2 dev at 30–40 per type only to choose the routing for the new types. Keep held-out v3 sealed for a later full
+  run (≈ $41 incl. Sol 40/type) once the cap allows. Cap needed: **≈ $225 typical, ≈ $250 to pass the guard on the
+  ×1.3 high**. If Luca accepts the Sonnet reuse, ≈ $210 / $229.
+- Worst cases assume every answer at its cap and never fit. `models.check_budget()` stops any run at the cap.
+- Needs Luca: the cap raise, the plan, and whether the always-Sonnet arm may reuse the routed run's first-tier answers.
+

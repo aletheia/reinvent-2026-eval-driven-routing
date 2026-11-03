@@ -264,7 +264,10 @@ def main():
     print("\n".join(L))
 
 
-LEFT_USD = 200.0 - 156.05   # ledger $156.05 of the $200 cap (RESULTS.md, 2026-11-03)
+SPENT_USD = 156.05          # ledger $156.05 of the $200 cap (RESULTS.md, 2026-11-03)
+LEFT_USD = 200.0 - SPENT_USD
+GUARD_USD = 3.0             # heldout_plan.collect(): ledger + high + $3 must stay under the cap
+HEADLINE = GEN / "heldout_v2.headline.estimate.json"
 MINIMAL_PER_TYPE = 40
 HO_SUB = 70    # plan C: fixed-seed held-out subsample per type (seed f"{SEED}:heldout-sub:{type}", ids drawn by id hash)
 
@@ -306,26 +309,45 @@ def plans(out):
         "Sol second judge, held-out, 20/type x 3 types x Opus+Sonnet": block([], {}, 20),
         "config-a router as its own cell (Sonnet low/high + Luna), held-out": block(["router (config a, ASSUMED class mapping)"], HO_N),
     }
+    H = json.loads(HEADLINE.read_text())   # heldout_plan.py estimate-headline ($0); original 4 types, heldout_v2
+    hr = H["always_sonnet_if_reusing_routed_sonnet_answers"]
+    orig = (round(H["total"]["typical"], 2), round(H["total"]["worst"], 2))
+    arms = H["arms"]
+    orig_reuse = (round(arms["routed Sonnet 5.5 medium@0.98"]["typical"] + arms["always-Opus 5.5 medium"]["typical"]
+                        + hr["typical"], 2),
+                  round(arms["routed Sonnet 5.5 medium@0.98"]["worst"] + arms["always-Opus 5.5 medium"]["worst"]
+                        + hr["typical"] * 1200 / 80, 2))
+    O = "ORIGINAL held-out (heldout_v2, 1,350): routed Sonnet medium@0.98 + always-Opus + always-Sonnet medium, Opus judge"
+    OR = "ORIGINAL held-out, always-Sonnet reusing the routed run's Sonnet first-tier answers (needs Luca's OK)"
+    steps[O] = orig
+    steps[OR] = orig_reuse
+    sol40 = f"Sol second judge, held-out, {sj['sample_per_type']}/type x 3 types x Opus+Sonnet"
     P = {
-        "A  full: dev all 428 + held-out all 871 (3 cells) + Sol 40/type": [
-            "dev, priority 3 cells, all 428", "held-out v3, priority 3 cells, all 871",
-            "router on held-out (replay of the 3 cells)", f"Sol second judge, held-out, {sj['sample_per_type']}/type x 3 types x Opus+Sonnet"],
-        "B  lean: dev 40/type (3 cells) + held-out all 871 (3 cells) + Sol 40/type": [
-            "dev, priority 3 cells, 40/type (240)", "held-out v3, priority 3 cells, all 871",
-            "router on held-out (replay of the 3 cells)", f"Sol second judge, held-out, {sj['sample_per_type']}/type x 3 types x Opus+Sonnet"],
-        f"C  fits: dev 30/type (3 cells) + held-out {HO_SUB}/type (3 cells) + Sol 20/type": [
-            "dev, priority 3 cells, 30/type (180)",
+        "A  original + v2 full (dev 428 + held-out v3 871 + Sol 40/type)": [
+            O, "dev, priority 3 cells, all 428", "held-out v3, priority 3 cells, all 871",
+            "router on held-out (replay of the 3 cells)", sol40],
+        "B  original + v2 lean dev (dev 40/type + held-out v3 871 + Sol 40/type)": [
+            O, "dev, priority 3 cells, 40/type (240)", "held-out v3, priority 3 cells, all 871",
+            "router on held-out (replay of the 3 cells)", sol40],
+        f"C  original + v2 small (dev 30/type + held-out v3 {HO_SUB}/type + Sol 20/type)": [
+            O, "dev, priority 3 cells, 30/type (180)",
             f"held-out v3, priority 3 cells, {HO_SUB}/type fixed-seed subsample ({6 * HO_SUB})",
             "router on held-out (replay of the 3 cells)",
             "Sol second judge, held-out, 20/type x 3 types x Opus+Sonnet"],
+        "D  original + v2 dev 40/type now; held-out v3 stays sealed for a later full run": [
+            O, "dev, priority 3 cells, 40/type (240)"],
+        "D30  original + v2 dev 30/type now; held-out v3 sealed": [O, "dev, priority 3 cells, 30/type (180)"],
+        "D30-reuse  original (Sonnet reuse) + v2 dev 30/type; held-out v3 sealed": [OR, "dev, priority 3 cells, 30/type (180)"],
     }
-    res = {"left_usd": round(LEFT_USD, 2), "steps": {k: {"typical": v[0], "worst": v[1]} for k, v in steps.items()},
-           "plans": {}}
+    res = {"left_usd": round(LEFT_USD, 2), "spent_usd": SPENT_USD,
+           "steps": {k: {"typical": v[0], "worst": v[1]} for k, v in steps.items()}, "plans": {}}
     for name, parts in P.items():
         t = round(sum(steps[p][0] for p in parts), 2)
         w = round(sum(steps[p][1] for p in parts), 2)
-        res["plans"][name] = {"parts": parts, "typical": t, "worst": w, "typical_fits": t <= LEFT_USD,
-                              "worst_fits": w <= LEFT_USD,
+        res["plans"][name] = {"parts": parts, "typical": t, "high": round(t * 1.3, 2), "worst": w,
+                              "typical_fits": t <= LEFT_USD, "worst_fits": w <= LEFT_USD,
+                              "cap_needed_typical": round(SPENT_USD + t, 2),
+                              "cap_needed_high_guard": round(SPENT_USD + t * 1.3 + GUARD_USD, 2),
                               "cap_raise_needed_for_worst": round(max(0.0, w - LEFT_USD), 2)}
     return res
 
@@ -335,9 +357,10 @@ def plan_md(out):
     L = ["", f"## Plans vs ${P['left_usd']:.2f} left on the $200 cap (typical / worst, USD)", "",
          "| step | typical | worst |", "|---|---|---|"]
     L += [f"| {k} | {v['typical']:.2f} | {v['worst']:.2f} |" for k, v in P["steps"].items()]
-    L += ["", "| plan | typical | worst | typical fits | worst fits | cap raise for worst |", "|---|---|---|---|---|---|"]
-    L += [f"| {k} | {v['typical']:.2f} | {v['worst']:.2f} | {'yes' if v['typical_fits'] else 'NO'} | "
-          f"{'yes' if v['worst_fits'] else 'NO'} | {v['cap_raise_needed_for_worst']:.2f} |" for k, v in P["plans"].items()]
+    L += ["", "| plan | typical | high (x1.3) | worst | fits $43.95 (typical) | cap needed (typical) | "
+          "cap needed (high + $3 guard) |", "|---|---|---|---|---|---|---|"]
+    L += [f"| {k} | {v['typical']:.2f} | {v['high']:.2f} | {v['worst']:.2f} | {'yes' if v['typical_fits'] else 'NO'} | "
+          f"{v['cap_needed_typical']:.2f} | {v['cap_needed_high_guard']:.2f} |" for k, v in P["plans"].items()]
     L += ["", "Held-out = dev per-type mean x held-out count (manifest). Router on held-out = replay of the three "
           "cells' answers ($0) once its per-type choice is frozen on dev. Worst = every answer at the type cap and every "
           "verdict at its max tokens; models.check_budget() stops any run at the ledger cap."]

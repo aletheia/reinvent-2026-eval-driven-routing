@@ -175,21 +175,11 @@ committed manifest (150 / 150 / 115 / 156 / 150 / 150). Full table: `demo/data/e
 | Sol second judge, 20/type (120 verdicts) | 0.82 | 4.26 |
 | Opus + Sonnet + Luna, 70/type fixed-seed subsample (420) | 19.16 | 105.51 |
 
-## 7. Plans vs the $43.95 left (ledger $156.05 of $200)
+## 7. Plans vs the $43.95 left (ledger $156.05 of $200), including the original held-out run
 
-| Plan | Dev | Held-out v3 | Second judge (Sol) | Typical $ | Worst $ | Fits $43.95? |
-|---|---|---|---|---|---|---|
-| **A, full** | all 428, Opus + Sonnet + Luna + Opus judge ($18.04) | all 871, same 3 cells ($39.30), router replay | 40/type ($1.64) | **58.98** | 340.31 | **no: cap raise ≥ $15 (to ≈ $215), ≈ $230 with margin** |
-| **B, lean dev** | 40/type (240), 3 cells ($10.95) | all 871, 3 cells ($39.30), router replay | 40/type ($1.64) | **51.89** | 289.82 | **no: cap raise ≥ $8 (to ≈ $208), ≈ $220 with margin** |
-| **C, fits** | 30/type (180), 3 cells ($8.21) | 70/type fixed-seed subsample (420), 3 cells ($19.16), router replay | 20/type ($0.82) | **28.19** | 154.99 | **yes**, $15.76 headroom (typical) |
-
-- Worst cases never fit; they assume every answer at the cap. `models.check_budget()` stops any run at the ledger cap,
-  so a worst-case run ends early and incomplete rather than overspending.
-- Plan C's price is less power: ±10–11 pp per type on held-out. It can confirm or refute only large margins
-  (e.g. the +5–15 pp expected on `math_hard`). Plans A and B give the full held-out power and need Luca to raise
-  the cap.
-- Recommendation: **B** if the cap can go to about $220 (dev at 40/type is enough to choose a per-type route among
-  three cells). Otherwise **C** now, and the remaining held-out items later if the cap is raised. The plan C
-  subsample is chosen by id hash, so it does not require reading the sealed items.
-- All plans: run dev, freeze `routing_choice.json` + caps + rubrics, then held-out once. Sol's promotional price must
-  be re-checked if the second judge runs after 21 Nov 2026.
+Every plan now includes the queued **original-4-types held-out run** on `heldout_v2` (1,350): routed Sonnet 5.5
+medium@0.98 vs always-Opus 5.5 medium vs always-Sonnet 5.5 medium, Opus judge. Its estimate and the full plan table
+(typical, high = ×1.3, worst, cap needed) are in DISCUSSION.md, 2026-11-03, "Plans including the original held-out
+run", and in `demo/data/estimate.datasets_v2.md`. Summary: the original run alone is $58.39 typical, so **no plan fits
+$43.95**. Plan D (original + v2 dev 30–40/type, held-out v3 sealed) needs a cap of about $223–225 typical and
+$246–249 with the collect guard.

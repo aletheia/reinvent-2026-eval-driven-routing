@@ -1,12 +1,12 @@
 {
  "prices_per_1M": {
-  "opus-5.5": [
-   4.4,
-   22.0
-  ],
   "sonnet-5.5": [
    2.0,
    10.0
+  ],
+  "opus-5.5": [
+   4.4,
+   22.0
   ],
   "haiku-4.5": [
    1.0,
@@ -471,6 +471,7 @@
  },
  "plans": {
   "left_usd": 43.95,
+  "spent_usd": 156.05,
   "steps": {
    "dev, priority 3 cells, all 428": {
     "typical": 18.04,
@@ -515,47 +516,109 @@
    "config-a router as its own cell (Sonnet low/high + Luna), held-out": {
     "typical": 11.88,
     "worst": 53.14
+   },
+   "ORIGINAL held-out (heldout_v2, 1,350): routed Sonnet medium@0.98 + always-Opus + always-Sonnet medium, Opus judge": {
+    "typical": 58.39,
+    "worst": 516.39
+   },
+   "ORIGINAL held-out, always-Sonnet reusing the routed run's Sonnet first-tier answers (needs Luca's OK)": {
+    "typical": 45.55,
+    "worst": 432.14
    }
   },
   "plans": {
-   "A  full: dev all 428 + held-out all 871 (3 cells) + Sol 40/type": {
+   "A  original + v2 full (dev 428 + held-out v3 871 + Sol 40/type)": {
     "parts": [
+     "ORIGINAL held-out (heldout_v2, 1,350): routed Sonnet medium@0.98 + always-Opus + always-Sonnet medium, Opus judge",
      "dev, priority 3 cells, all 428",
      "held-out v3, priority 3 cells, all 871",
      "router on held-out (replay of the 3 cells)",
      "Sol second judge, held-out, 40/type x 3 types x Opus+Sonnet"
     ],
-    "typical": 58.98,
-    "worst": 340.31,
+    "typical": 117.37,
+    "high": 152.58,
+    "worst": 856.7,
     "typical_fits": false,
     "worst_fits": false,
-    "cap_raise_needed_for_worst": 296.36
+    "cap_needed_typical": 273.42,
+    "cap_needed_high_guard": 311.63,
+    "cap_raise_needed_for_worst": 812.75
    },
-   "B  lean: dev 40/type (3 cells) + held-out all 871 (3 cells) + Sol 40/type": {
+   "B  original + v2 lean dev (dev 40/type + held-out v3 871 + Sol 40/type)": {
     "parts": [
+     "ORIGINAL held-out (heldout_v2, 1,350): routed Sonnet medium@0.98 + always-Opus + always-Sonnet medium, Opus judge",
      "dev, priority 3 cells, 40/type (240)",
      "held-out v3, priority 3 cells, all 871",
      "router on held-out (replay of the 3 cells)",
      "Sol second judge, held-out, 40/type x 3 types x Opus+Sonnet"
     ],
-    "typical": 51.89,
-    "worst": 289.82,
+    "typical": 110.28,
+    "high": 143.36,
+    "worst": 806.21,
     "typical_fits": false,
     "worst_fits": false,
-    "cap_raise_needed_for_worst": 245.87
+    "cap_needed_typical": 266.33,
+    "cap_needed_high_guard": 302.41,
+    "cap_raise_needed_for_worst": 762.26
    },
-   "C  fits: dev 30/type (3 cells) + held-out 70/type (3 cells) + Sol 20/type": {
+   "C  original + v2 small (dev 30/type + held-out v3 70/type + Sol 20/type)": {
     "parts": [
+     "ORIGINAL held-out (heldout_v2, 1,350): routed Sonnet medium@0.98 + always-Opus + always-Sonnet medium, Opus judge",
      "dev, priority 3 cells, 30/type (180)",
      "held-out v3, priority 3 cells, 70/type fixed-seed subsample (420)",
      "router on held-out (replay of the 3 cells)",
      "Sol second judge, held-out, 20/type x 3 types x Opus+Sonnet"
     ],
-    "typical": 28.19,
-    "worst": 154.99,
-    "typical_fits": true,
+    "typical": 86.58,
+    "high": 112.55,
+    "worst": 671.38,
+    "typical_fits": false,
     "worst_fits": false,
-    "cap_raise_needed_for_worst": 111.04
+    "cap_needed_typical": 242.63,
+    "cap_needed_high_guard": 271.6,
+    "cap_raise_needed_for_worst": 627.43
+   },
+   "D  original + v2 dev 40/type now; held-out v3 stays sealed for a later full run": {
+    "parts": [
+     "ORIGINAL held-out (heldout_v2, 1,350): routed Sonnet medium@0.98 + always-Opus + always-Sonnet medium, Opus judge",
+     "dev, priority 3 cells, 40/type (240)"
+    ],
+    "typical": 69.34,
+    "high": 90.14,
+    "worst": 576.68,
+    "typical_fits": false,
+    "worst_fits": false,
+    "cap_needed_typical": 225.39,
+    "cap_needed_high_guard": 249.19,
+    "cap_raise_needed_for_worst": 532.73
+   },
+   "D30  original + v2 dev 30/type now; held-out v3 sealed": {
+    "parts": [
+     "ORIGINAL held-out (heldout_v2, 1,350): routed Sonnet medium@0.98 + always-Opus + always-Sonnet medium, Opus judge",
+     "dev, priority 3 cells, 30/type (180)"
+    ],
+    "typical": 66.6,
+    "high": 86.58,
+    "worst": 561.61,
+    "typical_fits": false,
+    "worst_fits": false,
+    "cap_needed_typical": 222.65,
+    "cap_needed_high_guard": 245.63,
+    "cap_raise_needed_for_worst": 517.66
+   },
+   "D30-reuse  original (Sonnet reuse) + v2 dev 30/type; held-out v3 sealed": {
+    "parts": [
+     "ORIGINAL held-out, always-Sonnet reusing the routed run's Sonnet first-tier answers (needs Luca's OK)",
+     "dev, priority 3 cells, 30/type (180)"
+    ],
+    "typical": 53.76,
+    "high": 69.89,
+    "worst": 477.36,
+    "typical_fits": false,
+    "worst_fits": false,
+    "cap_needed_typical": 209.81,
+    "cap_needed_high_guard": 228.94,
+    "cap_raise_needed_for_worst": 433.41
    }
   }
  }

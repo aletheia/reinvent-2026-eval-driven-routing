@@ -74,7 +74,9 @@ def test_truncation_counted_per_model_and_type(tmp_path, monkeypatch):
 def test_estimator_plans_use_equal_caps_and_manifest_counts():
     e = json.loads((evalsets.DATA_DIR / "estimate.datasets_v2.json").read_text())
     assert e["plans"]["left_usd"] == 43.95
-    assert any(v["typical_fits"] for v in e["plans"]["plans"].values())
+    for name, v in e["plans"]["plans"].items():   # every plan includes the original-4-types held-out run
+        assert any(x.startswith("ORIGINAL held-out") for x in v["parts"]), name
+    assert any(k.startswith("D ") for k in e["plans"]["plans"])
     for c in e["cells"].values():
         for s, v in c["per_type"].items():
             assert v["cap"] == run.CAP[s]
@@ -84,3 +86,13 @@ def test_crosscheck_auc_and_kappa():
     assert run.auc([0.9, 0.8], [0.1, 0.2]) == 1.0 and run.auc([0.1], [0.9]) == 0.0
     assert run.kappa([True, False, True], [True, False, True]) == 1.0
     assert run.auc([], [0.1]) is None
+
+
+def test_headline_estimate_matches_pr5_and_adds_sonnet():
+    h = json.loads((evalsets.DATA_DIR / "generic" / "heldout_v2.headline.estimate.json").read_text())
+    f = json.loads((evalsets.DATA_DIR / "generic" / "heldout_v2.estimate.json").read_text())
+    pr5 = next(t for t in f["table"] if t["answers"] == "routed + always-Opus baseline" and t["judging"] == "opus_only")
+    a = h["arms"]
+    assert abs(a["routed Sonnet 5.5 medium@0.98"]["typical"] + a["always-Opus 5.5 medium"]["typical"]
+               - pr5["typical_usd"]) < 0.01
+    assert a["always-Sonnet 5.5 medium"]["typical"] > 0 and h["heldout_v2_n"] == f["heldout_v2_n"]
