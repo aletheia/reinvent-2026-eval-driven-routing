@@ -72,6 +72,19 @@ def sample(rows: list[dict], per_type: int | None, salt: str) -> list[dict]:
     return out
 
 
+def sample_estimate(rows: list[dict], per_type: int) -> list[dict]:
+    """The SAME items `estimate_datasets_v2.py --per-type N` priced (estimate.datasets_v2.n<N>.subset.*): per type,
+    sorted by id, shuffled with random.Random(f"{SEED}:minimal:{type}"), first N. Copied so the runner does not import
+    the estimator; test_datasets_v2 checks both give the same ids."""
+    import random
+    out = []
+    for s in b2.SIZES:
+        rs = sorted((r for r in rows if r["slice"] == s), key=lambda r: r["id"])
+        random.Random(f"{b2.SEED}:minimal:{s}").shuffle(rs)
+        out += rs[:per_type]
+    return out
+
+
 def cell(name: str) -> tuple[dict, str]:
     k, lv = name.split(":")
     return gm.mods()[k], lv
@@ -107,13 +120,15 @@ def request(m: dict, lv: str, r: dict) -> dict:
     return kw
 
 
-def answer(set_name: str, rows: list[dict], cells: list[str]) -> None:
+def answer(set_name: str, rows: list[dict], cells: list[str], workers: int = 1) -> None:
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    lock = threading.Lock()
     for name in cells:
         m, lv = cell(name)
         have = load(set_name, name)
-        for r in rows:
-            if r["id"] in have:
-                continue
+
+        def one(r):
             models.check_budget(gm.HARD_MARGIN, f"v2 answer {name}")
             t0 = time.perf_counter()
             resp = models.client().converse(**request(m, lv, r))
@@ -125,27 +140,45 @@ def answer(set_name: str, rows: list[dict], cells: list[str]) -> None:
             rec = {"text": text, "in": tin, "out": tout, "cost_usd": usd, "stop": resp.get("stopReason"),
                    "cap": cap_for(r["slice"]), "latency_ms": round((time.perf_counter() - t0) * 1000, 1)}
             rec.update(scorers_v2.score_row(r, text))
-            have[r["id"]] = rec
-            save(set_name, name, have)
+            with lock:
+                have[r["id"]] = rec
+                save(set_name, name, have)
+
+        todo = [r for r in rows if r["id"] not in have]
+        if workers <= 1:
+            for r in todo:
+                one(r)
+        else:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                for f in [pool.submit(one, r) for r in todo]:
+                    f.result()
 
 
 def needs_judge(r: dict, rec: dict) -> bool:
     return r["metric"] in JUDGED or (r["metric"] == "math_equiv" and rec.get("pass") is False)
 
 
-def judge(set_name: str, rows: list[dict], cells: list[str], jm: dict | None, key: str) -> None:
+def judge(set_name: str, rows: list[dict], cells: list[str], jm: dict | None, key: str, workers: int = 1) -> None:
     """jm None = config judge (GPT-5.6 Sol); else an explicit model dict (Opus)."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    lock = threading.Lock()
     for name in cells:
         d = load(set_name, name)
-        for r in rows:
-            rec = d.get(r["id"])
-            if rec is None or key in rec or not needs_judge(r, rec):
-                continue
-            os.environ["DEMO_STEP"] = f"v2.{set_name}.{key}.{name}"
-            prompt = r["prompt"]
-            rec[key] = models.judge(prompt, rec["text"], r["slice"], r.get("expected"), r.get("rubric") or r["slice"],
-                                    model=jm, preamble=PREAMBLE)
-            save(set_name, name, d)
+        os.environ["DEMO_STEP"] = f"v2.{set_name}.{key}.{name}"
+        todo = [(r, d[r["id"]]) for r in rows
+                if d.get(r["id"]) is not None and key not in d[r["id"]] and needs_judge(r, d[r["id"]])]
+
+        def one(x):
+            r, rec = x
+            v = models.judge(r["prompt"], rec["text"], r["slice"], r.get("expected"), r.get("rubric") or r["slice"],
+                             model=jm, preamble=PREAMBLE)
+            with lock:
+                rec[key] = v
+                save(set_name, name, d)
+        with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+            for f in [pool.submit(one, x) for x in todo]:
+                f.result()
 
 
 def second_judge_rows(rows: list[dict]) -> list[dict]:
@@ -248,6 +281,9 @@ def main() -> None:
     ap.add_argument("--set", default="dev_v2")
     ap.add_argument("--cells", nargs="*", default=V2["cells"])
     ap.add_argument("--per-type", type=int)
+    ap.add_argument("--subset", default="hash", choices=["hash", "estimate"],
+                    help="estimate = the items estimate_datasets_v2.py --per-type N priced")
+    ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--confirm-paid", action="store_true")
     ap.add_argument("--heldout-authorised", action="store_true")
     a = ap.parse_args()
@@ -256,11 +292,16 @@ def main() -> None:
                           "sizes_dev_heldout": b2.SIZES}, indent=1))
         return
     guard(a.set, a.step not in ("report",), a.confirm_paid, a.heldout_authorised)
-    rows = sample(evalsets.load(a.set), a.per_type, f"{b2.SEED}:{a.set}-sub")
+    if a.subset == "estimate" and a.per_type:
+        if a.set != "dev_v2":
+            raise SystemExit("refused: --subset estimate is for dev_v2 only")
+        rows = sample_estimate(evalsets.load(a.set), a.per_type)
+    else:
+        rows = sample(evalsets.load(a.set), a.per_type, f"{b2.SEED}:{a.set}-sub")
     if a.step == "answer":
-        answer(a.set, rows, a.cells)
+        answer(a.set, rows, a.cells, a.workers)
     elif a.step == "judge":
-        judge(a.set, rows, a.cells, OPUS, "opus_judge")
+        judge(a.set, rows, a.cells, OPUS, "opus_judge", a.workers)
     elif a.step == "second-judge":
         judge(a.set, second_judge_rows(rows), V2["second_judge"]["cells"], None, "sol_judge")
     else:
