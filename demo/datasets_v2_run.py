@@ -102,7 +102,9 @@ def load(set_name: str, name: str) -> dict:
 def save(set_name: str, name: str, d: dict) -> None:
     p = path(set_name, name)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
+    os.replace(tmp, p)   # atomic: a crash never leaves a half-written cache
 
 
 def request(m: dict, lv: str, r: dict) -> dict:
