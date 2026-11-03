@@ -9,7 +9,12 @@ Input tokens  = MEASURED per model: a linear fit of Bedrock's recorded inputToke
                 360 v1 dev answers of the same model (data/generic/<cell>.dev.json), applied to each v2 prompt.
 Output tokens = ASSUMPTION built from measured numbers (labelled per type below):
                 base length for Sonnet 5.5 medium x the model's MEASURED verbosity ratio vs Sonnet medium on the
-                closest v1 slice. Worst case = every answer at the cell's max_tokens cap.
+                closest v1 slice. Typical output is clipped at the type's cap. Worst case = every answer at the cap.
+Caps          = config datasets_v2.max_tokens_by_type: ONE cap per type, identical for every model (Tech-e-lla).
+Held-out v3   = projected by scaling the DEV per-type mean cost to the held-out counts in the committed manifest
+                (the sealed file is not opened).
+Second judge  = GPT-5.6 Sol (config judge) on a fixed-seed sample (config datasets_v2.second_judge); input tokens by
+                the GPT-6 Luna (OpenAI tokenizer) fit, output = MEASURED v1 Sol mean on the closest slice.
 Judge         = Opus 5.5 PASS/FAIL, generic per-type rubric (RUBRICS_V2), only where the metric needs a judge
                 (summarization, translation, multi_turn; plus math answers the local exact match fails, assumed
                 MATH_JUDGE_SHARE). Judge input = same fit on (overhead + rubric + prompt + reference + answer) chars;
@@ -31,7 +36,11 @@ sys.path.insert(0, str(ROOT / "data"))
 import build_datasets_v2 as b2  # noqa: E402
 
 MODELS = {m["key"]: m for m in CFG["generic_matrix"]["models"]}
-CAP = CFG["generic_matrix"]["max_tokens_by_level"]
+V2 = CFG["datasets_v2"]
+CAP_T = V2["max_tokens_by_type"]          # one cap per type, same for every model
+SOL = {"in": CFG["judge"]["in"], "out": CFG["judge"]["out"], "max_tokens": CFG["judge"]["max_output_tokens"]}
+MAN = json.loads((ROOT / "data" / "datasets_v2.manifest.json").read_text())
+HO_N = MAN["heldout"]["by_slice"]          # counts only; the sealed file is never opened here
 JUDGE = {"in": CFG["models"]["large"]["in"], "out": CFG["models"]["large"]["out"], "max_tokens": 1200}
 JUDGE_OVERHEAD_CHARS = 330
 MATH_JUDGE_SHARE = 0.3   # ASSUMPTION: share of math answers that fail exact match and go to the judge
@@ -41,6 +50,7 @@ ALWAYS = {"always Opus 5.5 medium (reference)": ("opus-5.5", "medium"),
           "always Sonnet 5.5 medium (baseline)": ("sonnet-5.5", "medium"),
           "always GPT-6 Luna none (cheap)": ("gpt-6-luna", "none"),
           "always Haiku 4.5 off": ("haiku-4.5", "off")}
+PRIORITY = ["always Opus 5.5 medium (reference)", "always Sonnet 5.5 medium (baseline)", "always GPT-6 Luna none (cheap)"]
 # Router = decided config a (per-type, OOS -> Luna 6). The new types have no router class: ASSUMED Decider mapping
 # (not measured; a $0 local Decider pass on dev_v2 replaces it): math/code -> reasoning, long_doc_qa/summarization/
 # translation -> extraction, multi_turn -> faq.
@@ -83,6 +93,21 @@ def opus_judge_out(slice_):
             if V1[i]["slice"] == slice_ and v.get("judge_output_tokens") is not None:
                 vals.append(v["judge_output_tokens"])
     return st.mean(vals)
+
+
+def sol_judge_out(slice_):
+    """MEASURED GPT-5.6 Sol verdict output tokens on v1 dev (cost minus input, at the config judge price)."""
+    vals = []
+    for f in GEN.glob("*.dev.json"):
+        d = json.loads(f.read_text())
+        for i, v in d.items():
+            if isinstance(v, dict) and i in V1 and V1[i]["slice"] == slice_ and v.get("judge_in") is not None \
+                    and v.get("judge_cost_usd") is not None:
+                vals.append((v["judge_cost_usd"] * 1e6 - v["judge_in"] * SOL["in"]) / SOL["out"])
+    return st.mean(vals)
+
+
+SOL_OUT = {"multi_turn": None, "summarization": None, "translation": None}
 
 
 def base_out_sonnet(r, a_b):
@@ -153,6 +178,8 @@ def main():
             for k, lv in needed for s in set(ANALOGUE.values())}
     jout = {s: opus_judge_out(ANALOGUE[s] if s != "multi_turn" else "faq") for s in b2.SIZES}
     jout["math_hard"] = opus_judge_out("reasoning")
+    for t in SOL_OUT:
+        SOL_OUT[t] = sol_judge_out(ANALOGUE[t] if t != "multi_turn" else "faq")
 
     cells = {name: {s: kl for s in b2.SIZES} for name, kl in ALWAYS.items()}
     cells["router (config a, ASSUMED class mapping)"] = {s: ROUTER_V1[ASSUMED_CLASS[s]] for s in b2.SIZES}
@@ -170,31 +197,40 @@ def main():
             m = MODELS[k]
             a, b = fits[(k, lv)]
             rs = [r for r in rows if r["slice"] == s]
-            ans_typ = ans_worst = j_typ = j_worst = 0.0
+            ans_typ = ans_worst = j_typ = j_worst = sol_typ = sol_worst = 0.0
+            la, lb = fits[("gpt-6-luna", "none")]   # OpenAI tokenizer for the Sol judge input
             tin = tout = 0
             for r in rs:
                 ti = a + b * len(r["prompt"])
-                to = base_out_sonnet(r, sonnet_fit) * verb[(k, lv, ANALOGUE[s])]
+                to = min(CAP_T[s], base_out_sonnet(r, sonnet_fit) * verb[(k, lv, ANALOGUE[s])])
                 tin += ti
                 tout += to
                 ans_typ += (ti * m["in"] + to * m["out"]) / 1e6
-                ans_worst += (ti * m["in"] + CAP[lv] * m["out"]) / 1e6
+                ans_worst += (ti * m["in"] + CAP_T[s] * m["out"]) / 1e6
                 if s in JUDGED:
                     share = MATH_JUDGE_SHARE if s == "math_hard" else 1.0
                     ja, jb = opus_fit
                     ans_chars = to / sonnet_fit[1]
                     rub = len(b2.RUBRICS_V2[r["rubric"] or "math_equiv"])
                     jin_typ = ja + jb * (JUDGE_OVERHEAD_CHARS + rub + len(r["prompt"]) + len(r["expected"]) + 60 + ans_chars)
-                    jin_w = ja + jb * (JUDGE_OVERHEAD_CHARS + rub + len(r["prompt"]) + len(r["expected"]) + 60 + CAP[lv] / jb)
+                    jin_w = ja + jb * (JUDGE_OVERHEAD_CHARS + rub + len(r["prompt"]) + len(r["expected"]) + 60 + CAP_T[s] / jb)
                     j_typ += share * (jin_typ * JUDGE["in"] + jout[s] * JUDGE["out"]) / 1e6
                     j_worst += (jin_w * JUDGE["in"] + JUDGE["max_tokens"] * JUDGE["out"]) / 1e6
+                    if s in V2["second_judge"]["types"]:
+                        jchars = (JUDGE_OVERHEAD_CHARS + rub + len(r["prompt"]) + len(r["expected"]) + 60)
+                        sol_typ += ((la + lb * (jchars + ans_chars)) * SOL["in"] + SOL_OUT[s] * SOL["out"]) / 1e6
+                        sol_worst += ((la + lb * (jchars + CAP_T[s] / jb)) * SOL["in"] + SOL["max_tokens"] * SOL["out"]) / 1e6
             per[s] = {"model": f"{k}:{lv}", "n": len(rs), "in_tok_mean": round(tin / len(rs)),
                       "out_tok_mean": round(tout / len(rs)), "answers_usd": round(ans_typ, 3),
                       "answers_worst_usd": round(ans_worst, 3), "opus_judge_usd": round(j_typ, 3),
-                      "opus_judge_worst_usd": round(j_worst, 3)}
+                      "opus_judge_worst_usd": round(j_worst, 3),
+                      "sol_per_item_usd": round(sol_typ / len(rs), 5), "sol_per_item_worst_usd": round(sol_worst / len(rs), 5),
+                      "cap": CAP_T[s]}
         tot = {k2: round(sum(v[k2] for v in per.values()), 3) for k2 in
                ("answers_usd", "answers_worst_usd", "opus_judge_usd", "opus_judge_worst_usd")}
         out["cells"][name] = {"per_type": per, "total": tot}
+    if not args.per_type and not args.cells:
+        out["plans"] = plans(out)
     tag = f".n{args.per_type}" if args.per_type else ""
     tag += ".subset" if args.cells else ""
     (ROOT / "data" / f"estimate.datasets_v2{tag}.json").write_text(json.dumps(out, indent=1) + "\n")
@@ -222,8 +258,90 @@ def main():
     for name, c in out["cells"].items():
         L.append(f"| {name} | " + " | ".join(f"{c['per_type'][t]['in_tok_mean']} / {c['per_type'][t]['out_tok_mean']}"
                                              for t in types) + " |")
+    if "plans" in out:
+        L += plan_md(out)
     (ROOT / "data" / f"estimate.datasets_v2{tag}.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
+
+
+LEFT_USD = 200.0 - 156.05   # ledger $156.05 of the $200 cap (RESULTS.md, 2026-11-03)
+MINIMAL_PER_TYPE = 40
+HO_SUB = 70    # plan C: fixed-seed held-out subsample per type (seed f"{SEED}:heldout-sub:{type}", ids drawn by id hash)
+
+
+def _cell_cost(c, types_n, worst=False):
+    """Cost of one cell for `types_n` = {type: n items}, scaling the dev per-type mean (answers + Opus judge)."""
+    a, j = ("answers_worst_usd", "opus_judge_worst_usd") if worst else ("answers_usd", "opus_judge_usd")
+    return sum((c["per_type"][t][a] + c["per_type"][t][j]) / c["per_type"][t]["n"] * n for t, n in types_n.items())
+
+
+def _sol(c, n_per_type, worst=False):
+    k = "sol_per_item_worst_usd" if worst else "sol_per_item_usd"
+    return sum(c["per_type"][t][k] * n_per_type for t in V2["second_judge"]["types"])
+
+
+def plans(out):
+    C = out["cells"]
+    dev_n = {t: C[PRIORITY[0]]["per_type"][t]["n"] for t in b2.SIZES}
+    mini = {t: min(MINIMAL_PER_TYPE, n) for t, n in dev_n.items()}
+    sj = V2["second_judge"]
+    sol_cells = [n for n in C if any(n.startswith(f"always {lab}") for lab in ("Opus", "Sonnet"))]
+
+    def block(cells, types_n, sol_n=0):
+        typ = sum(_cell_cost(C[c], types_n) for c in cells) + sum(_sol(C[c], sol_n) for c in sol_cells if sol_n)
+        wst = sum(_cell_cost(C[c], types_n, True) for c in cells) + sum(_sol(C[c], sol_n, True) for c in sol_cells if sol_n)
+        return round(typ, 2), round(wst, 2)
+
+    steps = {
+        "dev, priority 3 cells, all 428": block(PRIORITY, dev_n),
+        "dev, priority 3 cells, 40/type (240)": block(PRIORITY, mini),
+        "dev, Opus + Sonnet only, 40/type (240)": block(PRIORITY[:2], mini),
+        "held-out v3, priority 3 cells, all 871": block(PRIORITY, HO_N),
+        "held-out v3, Opus + Sonnet only, all 871": block(PRIORITY[:2], HO_N),
+        "dev, priority 3 cells, 30/type (180)": block(PRIORITY, {t: min(30, n) for t, n in dev_n.items()}),
+        f"held-out v3, priority 3 cells, {HO_SUB}/type fixed-seed subsample ({6 * HO_SUB})":
+            block(PRIORITY, {t: min(HO_SUB, n) for t, n in HO_N.items()}),
+        "router on held-out (replay of the 3 cells)": (0.0, 0.0),
+        f"Sol second judge, held-out, {sj['sample_per_type']}/type x 3 types x Opus+Sonnet": block([], {}, sj["sample_per_type"]),
+        "Sol second judge, held-out, 20/type x 3 types x Opus+Sonnet": block([], {}, 20),
+        "config-a router as its own cell (Sonnet low/high + Luna), held-out": block(["router (config a, ASSUMED class mapping)"], HO_N),
+    }
+    P = {
+        "A  full: dev all 428 + held-out all 871 (3 cells) + Sol 40/type": [
+            "dev, priority 3 cells, all 428", "held-out v3, priority 3 cells, all 871",
+            "router on held-out (replay of the 3 cells)", f"Sol second judge, held-out, {sj['sample_per_type']}/type x 3 types x Opus+Sonnet"],
+        "B  lean: dev 40/type (3 cells) + held-out all 871 (3 cells) + Sol 40/type": [
+            "dev, priority 3 cells, 40/type (240)", "held-out v3, priority 3 cells, all 871",
+            "router on held-out (replay of the 3 cells)", f"Sol second judge, held-out, {sj['sample_per_type']}/type x 3 types x Opus+Sonnet"],
+        f"C  fits: dev 30/type (3 cells) + held-out {HO_SUB}/type (3 cells) + Sol 20/type": [
+            "dev, priority 3 cells, 30/type (180)",
+            f"held-out v3, priority 3 cells, {HO_SUB}/type fixed-seed subsample ({6 * HO_SUB})",
+            "router on held-out (replay of the 3 cells)",
+            "Sol second judge, held-out, 20/type x 3 types x Opus+Sonnet"],
+    }
+    res = {"left_usd": round(LEFT_USD, 2), "steps": {k: {"typical": v[0], "worst": v[1]} for k, v in steps.items()},
+           "plans": {}}
+    for name, parts in P.items():
+        t = round(sum(steps[p][0] for p in parts), 2)
+        w = round(sum(steps[p][1] for p in parts), 2)
+        res["plans"][name] = {"parts": parts, "typical": t, "worst": w, "typical_fits": t <= LEFT_USD,
+                              "worst_fits": w <= LEFT_USD,
+                              "cap_raise_needed_for_worst": round(max(0.0, w - LEFT_USD), 2)}
+    return res
+
+
+def plan_md(out):
+    P = out["plans"]
+    L = ["", f"## Plans vs ${P['left_usd']:.2f} left on the $200 cap (typical / worst, USD)", "",
+         "| step | typical | worst |", "|---|---|---|"]
+    L += [f"| {k} | {v['typical']:.2f} | {v['worst']:.2f} |" for k, v in P["steps"].items()]
+    L += ["", "| plan | typical | worst | typical fits | worst fits | cap raise for worst |", "|---|---|---|---|---|---|"]
+    L += [f"| {k} | {v['typical']:.2f} | {v['worst']:.2f} | {'yes' if v['typical_fits'] else 'NO'} | "
+          f"{'yes' if v['worst_fits'] else 'NO'} | {v['cap_raise_needed_for_worst']:.2f} |" for k, v in P["plans"].items()]
+    L += ["", "Held-out = dev per-type mean x held-out count (manifest). Router on held-out = replay of the three "
+          "cells' answers ($0) once its per-type choice is frozen on dev. Worst = every answer at the type cap and every "
+          "verdict at its max tokens; models.check_budget() stops any run at the ledger cap."]
+    return L
 
 
 if __name__ == "__main__":

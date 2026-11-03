@@ -4,8 +4,8 @@ Prices from config.json only. Missing prices: none. Opus judge at models.large $
 
 | cell | math_hard (n=40) | code (n=40) | long_doc_qa (n=40) | multi_turn (n=40) | summarization (n=40) | translation (n=40) | answers $ | Opus judge $ | total $ | worst $ |
 |---|---|---|---|---|---|---|---|---|---|---|
-| always Opus 5.5 medium (reference) | 0.43 | 0.34 | 1.58 | 1.01 | 1.85 | 0.88 | 4.39 | 1.69 | 6.08 | 43.27 |
-| always Sonnet 5.5 medium (baseline) | 0.17 | 0.10 | 0.70 | 0.64 | 1.12 | 0.49 | 1.65 | 1.59 | 3.24 | 24.79 |
+| always Opus 5.5 medium (reference) | 0.43 | 0.34 | 1.58 | 1.01 | 1.85 | 0.88 | 4.39 | 1.69 | 6.08 | 32.36 |
+| always Sonnet 5.5 medium (baseline) | 0.17 | 0.10 | 0.70 | 0.64 | 1.12 | 0.49 | 1.65 | 1.59 | 3.24 | 19.16 |
 
 Per-type cells = answers + Opus judge for that cell. Judge only on summarization, translation, multi_turn and 30% of math (local metrics elsewhere).
 

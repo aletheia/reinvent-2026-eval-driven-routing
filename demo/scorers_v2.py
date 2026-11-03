@@ -131,10 +131,10 @@ def score_row(r: dict, answer: str) -> dict:
         return {"pass": score_math(answer, r["expected"])}
     if m == "unit_tests":
         return {"pass": score_code(answer, r["tests"], r.get("test_setup_code", ""))}
-    if m == "judge+chrF":
-        return {"pass": None, "chrf": round(chrf(answer, r["expected"]), 2)}
-    if m == "judge+rougeL":
-        return {"pass": None, "rouge_l": round(rouge_l(answer, r["expected"]), 4)}
+    if m in ("judge+chrF", "judge+rougeL", "judge") and r.get("expected"):
+        # judge decides PASS/FAIL; both reference metrics are kept for the pre-registered judge cross-check
+        return {"pass": None, "chrf": round(chrf(answer, r["expected"]), 2),
+                "rouge_l": round(rouge_l(answer, r["expected"]), 4)}
     return {"pass": None}
 
 

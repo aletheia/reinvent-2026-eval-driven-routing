@@ -4,11 +4,11 @@ Prices from config.json only. Missing prices: none. Opus judge at models.large $
 
 | cell | math_hard (n=90) | code (n=80) | long_doc_qa (n=60) | multi_turn (n=78) | summarization (n=60) | translation (n=60) | answers $ | Opus judge $ | total $ | worst $ |
 |---|---|---|---|---|---|---|---|---|---|---|
-| always Opus 5.5 medium (reference) | 0.97 | 0.65 | 2.42 | 1.97 | 2.85 | 1.31 | 7.35 | 2.81 | 10.16 | 76.69 |
-| always Sonnet 5.5 medium (baseline) | 0.40 | 0.19 | 1.08 | 1.25 | 1.72 | 0.73 | 2.74 | 2.63 | 5.37 | 44.00 |
-| always GPT-6 Luna none (cheap) | 0.11 | 0.01 | 0.03 | 0.74 | 1.13 | 0.49 | 0.08 | 2.43 | 2.50 | 11.43 |
-| always Haiku 4.5 off | 0.31 | 0.07 | 0.38 | 0.86 | 1.31 | 0.57 | 1.00 | 2.50 | 3.50 | 14.81 |
-| router (config a, ASSUMED class mapping) | 0.11 | 0.01 | 1.08 | 1.25 | 1.96 | 0.90 | 2.56 | 2.73 | 5.29 | 42.66 |
+| always Opus 5.5 medium (reference) | 0.97 | 0.65 | 2.42 | 1.97 | 2.85 | 1.31 | 7.35 | 2.81 | 10.16 | 59.60 |
+| always Sonnet 5.5 medium (baseline) | 0.40 | 0.19 | 1.08 | 1.25 | 1.72 | 0.73 | 2.74 | 2.63 | 5.37 | 35.24 |
+| always GPT-6 Luna none (cheap) | 0.11 | 0.01 | 0.03 | 0.74 | 1.13 | 0.49 | 0.08 | 2.43 | 2.50 | 15.93 |
+| always Haiku 4.5 off | 0.31 | 0.07 | 0.38 | 0.86 | 1.31 | 0.57 | 1.00 | 2.50 | 3.50 | 24.85 |
+| router (config a, ASSUMED class mapping) | 0.11 | 0.01 | 1.08 | 1.25 | 1.96 | 0.90 | 2.56 | 2.73 | 5.29 | 25.28 |
 
 Per-type cells = answers + Opus judge for that cell. Judge only on summarization, translation, multi_turn and 30% of math (local metrics elsewhere).
 
@@ -21,3 +21,27 @@ Mean tokens per item (input fit / assumed output):
 | always GPT-6 Luna none (cheap) | 168 / 152 | 196 / 113 | 5243 / 50 | 311 / 67 | 1655 / 257 | 300 / 173 |
 | always Haiku 4.5 off | 173 / 376 | 204 / 127 | 5777 / 124 | 331 / 167 | 1815 / 288 | 319 / 194 |
 | router (config a, ASSUMED class mapping) | 168 / 152 | 196 / 113 | 8529 / 96 | 470 / 411 | 2667 / 691 | 454 / 465 |
+
+## Plans vs $43.95 left on the $200 cap (typical / worst, USD)
+
+| step | typical | worst |
+|---|---|---|
+| dev, priority 3 cells, all 428 | 18.04 | 110.78 |
+| dev, priority 3 cells, 40/type (240) | 10.95 | 60.29 |
+| dev, Opus + Sonnet only, 40/type (240) | 9.42 | 51.59 |
+| held-out v3, priority 3 cells, all 871 | 39.30 | 221.00 |
+| held-out v3, Opus + Sonnet only, all 871 | 33.52 | 188.17 |
+| dev, priority 3 cells, 30/type (180) | 8.21 | 45.22 |
+| held-out v3, priority 3 cells, 70/type fixed-seed subsample (420) | 19.16 | 105.51 |
+| router on held-out (replay of the 3 cells) | 0.00 | 0.00 |
+| Sol second judge, held-out, 40/type x 3 types x Opus+Sonnet | 1.64 | 8.53 |
+| Sol second judge, held-out, 20/type x 3 types x Opus+Sonnet | 0.82 | 4.26 |
+| config-a router as its own cell (Sonnet low/high + Luna), held-out | 11.88 | 53.14 |
+
+| plan | typical | worst | typical fits | worst fits | cap raise for worst |
+|---|---|---|---|---|---|
+| A  full: dev all 428 + held-out all 871 (3 cells) + Sol 40/type | 58.98 | 340.31 | NO | NO | 296.36 |
+| B  lean: dev 40/type (3 cells) + held-out all 871 (3 cells) + Sol 40/type | 51.89 | 289.82 | NO | NO | 245.87 |
+| C  fits: dev 30/type (3 cells) + held-out 70/type (3 cells) + Sol 20/type | 28.19 | 154.99 | yes | NO | 111.04 |
+
+Held-out = dev per-type mean x held-out count (manifest). Router on held-out = replay of the three cells' answers ($0) once its per-type choice is frozen on dev. Worst = every answer at the type cap and every verdict at its max tokens; models.check_budget() stops any run at the ledger cap.

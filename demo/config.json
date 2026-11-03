@@ -1090,5 +1090,41 @@
       ],
       "front_stability_min": 0.5
     }
+  },
+  "datasets_v2": {
+    "_status": "PROPOSED 2026-11-03, NOT RUN, pending Luca. Runner: datasets_v2_run.py (refuses paid calls without --confirm-paid and heldout_v3 without --heldout-authorised). Method: DATASETS-v2.md.",
+    "max_tokens_by_type": {
+      "math_hard": 8000,
+      "long_doc_qa": 4000,
+      "code": 4000,
+      "multi_turn": 3000,
+      "summarization": 3000,
+      "translation": 3000
+    },
+    "_max_tokens_note": "ONE identical cap per request type for EVERY model and reasoning level (Tech-e-lla 2026-11-03); replaces generic_matrix.max_tokens_by_level for v2 runs. Thinking/reasoning tokens count toward the cap. Every answer stores stopReason; `datasets_v2_run.py report` counts stop == 'max_tokens' per model x type. A truncated answer is scored as it is (no retry).",
+    "cells": [
+      "opus-5.5:medium",
+      "sonnet-5.5:medium",
+      "gpt-6-luna:none"
+    ],
+    "_cells_note": "Priority set: always-Opus medium (reference), always-Sonnet medium (baseline), GPT-6 Luna none (cheap). The router for the new types is chosen on DEV only, among these cells, and replayed from their cached held-out answers (0 extra answer calls).",
+    "judge": "large",
+    "_judge_note": "Primary judge = Opus 5.5 (models.large), PASS/FAIL, generic per-type rubric build_datasets_v2.RUBRICS_V2; only for metric judge* and math exact-match misses.",
+    "second_judge": {
+      "model": "judge",
+      "types": [
+        "multi_turn",
+        "summarization",
+        "translation"
+      ],
+      "cells": [
+        "opus-5.5:medium",
+        "sonnet-5.5:medium"
+      ],
+      "sample_per_type": 40,
+      "seed": "20261103:second-judge",
+      "_note": "Cross-check of Opus judging Opus: GPT-5.6 Sol (config judge; promotional price documented until 2026-11-21, re-check after) re-judges a fixed-seed sample with the same prompt; same items in both cells (paired)."
+    },
+    "multi_turn_mode": "messages"
   }
 }

@@ -823,5 +823,12 @@ The free dev replay with cross-validation shows a per-type rule with the same qu
   held-out 871 (sealed, gitignored, never inspected). $0 so far.
 - Expected before any result: a real Opus margin on `math_hard` and on the hard half of `long_doc_qa`; parity on code,
   summarization and translation. All six are reported whatever the outcome.
-- Estimate (no calls): Opus + Sonnet + GPT-6 Luna + router with the Opus judge on dev ≈ $23 typical, within the
-  $43.95 left; minimal Opus + Sonnet + judge at 40 items per type ≈ $9. Nothing runs without Luca's go.
+- Estimate (no calls): Opus + Sonnet + GPT-6 Luna + Opus judge on dev $18 typical (router = replay of those cells);
+  minimal Opus + Sonnet + judge at 40 items per type ≈ $9. Nothing runs without Luca's go.
+- Method points from Tech-e-lla (same day), now in the note: dev only chooses the routing for the new types and
+  conclusions come only from held-out v3. Opus judging Opus is cross-checked against ROUGE-L / chrF++ and a Sol
+  second judge on a fixed 40-per-type sample. MBPP, MATH and GSM8K are probably contaminated, so parity there is weak
+  evidence. One `max_tokens` cap per type for every model, with truncations counted per model × type.
+- Full plan (dev + held-out + Sol) is ≈ $59 typical and B (dev 40/type) ≈ $52; both need a cap raise to about
+  $215–220. Plan C (dev 30/type + held-out 70/type + Sol 20/type) ≈ $28 fits the $43.95 left, at the cost of
+  ±10–11 pp per type.
