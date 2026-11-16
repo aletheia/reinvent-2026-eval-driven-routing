@@ -1,4 +1,4 @@
-# Design: eval-driven model cascade (Haiku → Sonnet → Opus) for COM322
+# Design: eval-driven model cascade (Haiku 5.5 or GPT-6 Luna → Sonnet → Opus) for COM322
 
 Status: **DESIGN ONLY, NOT RUN.** Written 16 Nov 2026 for Luca's request (relayed by TalksBot):
 "explore also this approach", meaning Kiro's model cascading ([kiro.dev/blog/model-cascade](https://kiro.dev/blog/model-cascade/),
@@ -9,6 +9,10 @@ Anything not measured is labelled **ESTIMATE** or **ASSUMPTION**. The reproducib
 and never imports `models.py` or boto3.
 
 Any paid run needs Luca's own go-ahead and a cost cap. ARC (PR #10) remains the priority.
+
+**Revision 2 (16 Nov):** the first tier is now a parameter, following Luca: "First tier could be haiku or luna".
+The Haiku option is Haiku 5.5, with 4.5 as fallback only. Checker choice now follows a family rule (§1.3), and
+§1.1, §2.4 and §4 are updated. Still $0: no Bedrock call.
 
 ---
 
@@ -49,22 +53,30 @@ What we have to change for single-shot benchmarks:
 |---|---|---|
 | System prompt | `generic_matrix.system_prompt`, unchanged (sha256 `79cf0f41…a3fa6`) | `config.json`, `data/generic/heldout_v2.headline.frozen.json` |
 | Task wrapper | dataset builder's wrapper, unchanged (ARC: options + `End with one line: 'Final answer: <letter>'`) | `DATASETS-arc.md` §1 |
-| Tier 1 | Claude Haiku 4.5, thinking **off**, `global.anthropic.claude-haiku-4-5-20251001-v1:0`, $1.00 / $5.00 per 1M, maxTokens 1500 (`max_tokens_by_level.off`) | `config.json generic_matrix.models[haiku-4.5]` |
+| **Tier 1 = parameter `first_tier`** | one of the options in the table below; fixed per run and frozen in the config hash | Luca, 16 Nov: "First tier could be haiku or luna" |
 | Tier 2 | Claude Sonnet 5.5 medium, `global.anthropic.claude-sonnet-5-5`, $2.00 / $10.00, maxTokens 6000 | frozen router cell `sonnet-5.5:medium` |
 | Tier 3 | Claude Opus 5.5 medium, `us.anthropic.claude-opus-5-5`, $4.40 / $22.00, maxTokens 6000 | frozen router cell `opus-5.5:medium` |
-| Check model (default) | DeepSeek V3.2, `deepseek.v3.2`, $0.62 / $1.85, maxTokens 1200 | `config.json cross_family_check` |
-| Check model (cheaper candidate) | GPT-6 Luna, `global.openai.gpt-6-luna`, $0.10 / $0.50 | `config.json small_candidates` |
+| Check model | chosen per checked answer by family (§1.3, `choose_checker`): DeepSeek V3.2 `deepseek.v3.2` $0.62 / $1.85 (maxTokens 1200), or GPT-6 Luna $0.10 / $0.50 | `config.json cross_family_check`, `small_candidates` |
 
-> **Decision needed from Luca (Haiku).** `config.json _models_note` records "Luca's decision 2026-10-31: … No Haiku" for
-> the held-out/dev pipeline. TalksBot's brief names Haiku/Sonnet/Opus tiers, but only Luca's own words can reopen that,
-> so a Haiku tier needs his explicit ok. Haiku 5.5 (`global.anthropic.claude-haiku-5-5`, $0.10 / $0.50) is listed as
-> `needs_access` in `small_candidates`, so it cannot be used without an access agreement, which is also Luca's call.
-> Haiku 4.5 is `invocable` and has measured dev-matrix data (360 answers per level), so this design uses it.
+First-tier options (`demo/cascade_estimate.py FIRST_TIERS`):
+
+| `first_tier` | Model | Price per 1M (in / out) | Access on hero-main, us-east-1 | ARC tokens |
+|---|---|---|---|---|
+| **`haiku-5.5`** (the Haiku option) | Claude Haiku 5.5, thinking off, `global.anthropic.claude-haiku-5-5` | $0.10 / $0.50 (`small_candidates`, AWS Price List, global, 2026-10-31) | at the last $0 check (2026-10-31): agreement **NOT_AVAILABLE**, `needs_access`. Luca is enabling model access in the Bedrock console (16 Nov); re-check at $0 before any run. | **ESTIMATE of an estimate**: no Haiku 5.5 data anywhere in the repo, so it borrows Haiku 4.5 (off) dev-matrix ratios |
+| **`gpt-6-luna`** (alternative) | GPT-6 Luna, effort **low**, `global.openai.gpt-6-luna` (base `openai.gpt-6-luna`) | $0.10 / $0.50 (`small_candidates`, model card, global, 2026-10-31) | AVAILABLE / AUTHORIZED, `invocable` (checked at $0) | **ESTIMATE** from Luna (low) dev-matrix ratios. Measured ARC records are used automatically once `data/arc/*/luna.json` exists (not on `origin/feat/arc-dataset` at writing). |
+| `haiku-4.5` (**fallback only**) | Claude Haiku 4.5, thinking off, `global.anthropic.claude-haiku-4-5-20251001-v1:0` | $1.00 / $5.00 (`generic_matrix`) | `invocable` | ESTIMATE from Haiku 4.5 (off) dev-matrix ratios |
+
+- **Luna level:** effort `low` is a generic choice, not ARC tuning. It has the best overall dev-matrix pass of the
+  Luna levels: 273/360, against `none` 268 and `medium` 261 (`data/generic/gpt-6-luna.*.dev.json`).
+- **Haiku 5.5:** thinking is off, mirroring Haiku 4.5 off. Its Converse request shape is UNVERIFIED (see the
+  `small_candidates` note).
+- **Approvals:** Luca approved Haiku as the first tier on 16 Nov, reopening the 31 Oct "no Haiku" note in
+  `config.json _models_note`; the Haiku option is Haiku 5.5. He named Luna as the alternative ("haiku or luna").
 
 ### 1.2 Control flow
 
 ```
-item ─► T1 Haiku answers ─► structural check ─fail─────────────────────────┐
+item ─► T1 first_tier answers ─► structural check ─fail─────────────────────────┐
                                   │pass                                     │
                                   ▼                                         ▼
                        independent check c1 = P(correct)    ──c1 < τ1──► T2 Sonnet answers (fresh, §1.5)
@@ -82,9 +94,9 @@ item ─► T1 Haiku answers ─► structural check ─fail──────�
 | Signal | Measurable? | Cost per check (ARC, mean tokens) | Independent of worker? | Generic across datasets? | Verdict |
 |---|---|---|---|---|---|
 | **Structural / format check** (ARC: `Final answer: <A–E>` parses and is one of the shown options; `stop != max_tokens`; IFEval: response is non-empty and not truncated; code: parses, imports, runs) | yes, deterministic | **$0** | yes (code, not a model) | yes, as a parser per answer *format* (not per dataset) | **always on, first gate** |
-| **Independent cheap judge** (different family reads question + answer, returns `VERDICT: PASS/FAIL` and `CONFIDENCE: 0–100`; same generic check prompt everywhere) | yes; confidence is a scalar we threshold; on dev its AUROC and agreement with ground truth are measurable | DeepSeek V3.2 ≈ **$0.00046** on a Haiku answer; GPT-6 Luna ≈ **$0.000087** (ESTIMATE, §4) | yes (Kiro's key property) | yes | **recommended default** |
-| Small-model uncertainty / logprobs | **No for these tiers.** The Bedrock Converse API has no standard logprob field; it is model-specific via `additionalModelRequestFields`, and the Anthropic Messages API exposes no logprobs ([Converse API ref](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)). Verbalised self-confidence is possible but is the worker grading itself. | $0 extra tokens if verbalised | **no** | yes | rejected (not available / not independent) |
-| Self-consistency over k samples (Haiku, majority agreement) | yes | k × Haiku ≈ 3 × $0.00104 = **$0.0031** for k=3 (ESTIMATE) | partly (same model) | yes, needs a per-format answer equality | rejected for ARC: alone it costs more than always-Sonnet ($0.00175 measured) |
+| **Independent cheap judge** (different family reads question + answer, returns `VERDICT: PASS/FAIL` and `CONFIDENCE: 0–100`; same generic check prompt everywhere) | yes; confidence is a scalar we threshold; on dev its AUROC and agreement with ground truth are measurable | DeepSeek V3.2 ≈ **$0.00043–0.00046** per first-tier answer; GPT-6 Luna ≈ **$0.000087** on a Haiku answer (ESTIMATE, §4) | yes (Kiro's key property) | yes | **recommended default** |
+| Small-model uncertainty / logprobs | **No for these tiers.** The Bedrock Converse API has no standard logprob field; it is model-specific via `additionalModelRequestFields`, and the Anthropic Messages API exposes no logprobs ([Converse API ref](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)). Whether GPT-6 Luna returns logprobs on Bedrock is UNVERIFIED, and it would only cover a Luna first tier, not Sonnet. Verbalised self-confidence is possible but is the worker grading itself. | $0 extra tokens if verbalised | **no** | yes | rejected (not available / not independent) |
+| Self-consistency over k samples (first tier, majority agreement) | yes | k=3: Haiku 5.5 ≈ 3 × $0.000104 = **$0.00031**; Luna ≈ 3 × $0.000081 = **$0.00024**; Haiku 4.5 ≈ $0.0031 (ESTIMATE) | **no** (same model: it can be consistently wrong) | yes, needs a per-format answer equality | not the default (not independent). With the $0.10 / $0.50 first tiers it costs less than one DeepSeek check, so run it as a **dev-only ablation** and report its AUROC next to the judge's. |
 | Tests as verifier (code) | yes, pass/fail per test | $0 model cost (sandbox time only) | yes | code only | **default for BigCodeBench**, with the leakage rule in §3.3 |
 
 **Recommended default:** a **structural gate followed by an independent cross-family check**, thresholded on the
@@ -95,22 +107,33 @@ check's confidence that the answer is correct. Why:
 - The structural gate catches free failures (no parseable answer, truncation) before paying for a check.
 - Logprobs are unavailable, and self-consistency is dominated on cost.
 
-**Picking the check model (on dev only):**
+**Picking the check model (on dev only), `choose_checker`:**
 
-- Gate: dev agreement with ground truth (on Haiku's answers) ≥ **0.85**, the repo's existing
-  `dynamic_router.agreement_gate.min_agreement`, with n ≥ 20.
-- Among candidates that pass the gate, pick the cheapest, then freeze it.
-- DeepSeek V3.2 is the prior default because it is already the repo's cross-family check (a third family,
-  `invocable`, priced). GPT-6 Luna is ~5× cheaper per check (ESTIMATE, §4) and changes the economics (§4.3).
-- For ARC no final judge exists, so OpenAI-family self-preference is not an issue. Where an OpenAI judge scores
-  (SQuAD/IFEval free text), keep DeepSeek, per the `cross_family_check` rule.
+- **Family rule:** the checker is never in the same family as the answer it checks, so the worker's family never grades
+  itself (Kiro's independence property).
+
+  | Answer checked | Family | Allowed checkers |
+  |---|---|---|
+  | Haiku | Anthropic | DeepSeek V3.2, GPT-6 Luna |
+  | Sonnet | Anthropic | DeepSeek V3.2, GPT-6 Luna |
+  | **Luna** (first tier) | OpenAI | **DeepSeek V3.2 only.** Luna can't check Luna, and GPT-5.6 Sol is also OpenAI. |
+
+- **Default:** DeepSeek V3.2 for every check. It is already the repo's cross-family check (a third family,
+  `invocable`, priced) and the only candidate allowed in all three cases.
+- **Cheaper option:** for Haiku-first runs, GPT-6 Luna may check the Haiku answers if it passes the dev gate. It is
+  about 5× cheaper per check (ESTIMATE, §4).
+- **Dev gate:** agreement with ground truth on the checked tier's dev answers ≥ **0.85**, the repo's existing
+  `dynamic_router.agreement_gate.min_agreement`, with n ≥ 20. Among candidates that pass the family rule and the gate,
+  the default is DeepSeek unless Luca picks the cheapest. The choice is then frozen.
+- **Free-text scoring:** where an OpenAI judge scores free text (SQuAD/IFEval), keep DeepSeek as the checker, per the
+  `cross_family_check` rule. For ARC no final judge exists.
 
 ### 1.4 Threshold: tuned on dev, frozen with a hash
 
 - **Grid:** τ1, τ2 ∈ {0.50, 0.60, 0.70, 0.80, 0.90, 0.95} on check confidence/100 (a FAIL verdict counts as
   confidence 0).
 - **Tuning data (dev only):**
-  - New: Haiku answers on the dev items, plus check verdicts on those Haiku answers and on the *existing* dev Sonnet
+  - New: first-tier answers on the dev items, plus check verdicts on those answers and on the *existing* dev Sonnet
     answers.
   - Reused: the dev Sonnet/Opus answers already collected. This is allowed on dev and is not reuse on held-out.
   - Every (τ1, τ2) is then simulated offline at $0.
@@ -178,7 +201,7 @@ These are the same arms as plan D/ARC, with a new arm added:
   - latency of non-escalated items
   - latency of escalated items (the **sequential escalation penalty**)
   - the check's own p50
-- **Escalation rate per tier:** e1 = P(Haiku → Sonnet), e2 = P(Sonnet → Opus | escalated), final-tier split.
+- **Escalation rate per tier:** e1 = P(first tier → Sonnet), e2 = P(Sonnet → Opus | escalated), final-tier split.
 - **Where it escalates:** the reason breakdown (structural fail vs check below τ); for code, the step index (§3.2).
 - **Check quality on held-out**, which can be scored because ground truth exists:
   - false-escalation rate (escalated a correct answer)
@@ -213,25 +236,23 @@ These are ESTIMATES. Measured ARC p50 (dev + held-out pooled):
 - Sonnet: 1516 ms
 - Opus: 2142 ms
 
-Haiku and the check are unmeasured:
+First-tier p50 is estimated as Sonnet's ARC p50 × the tier/Sonnet p50 ratio on the dev-matrix `reasoning` slice:
 
-- Haiku is estimated at 1315 ms, from Sonnet's ARC p50 × 0.868 (the Haiku/Sonnet p50 ratio on the dev-matrix
-  `reasoning` slice).
-- The check's latency is **unmeasured**; the Haiku estimate stands in for it.
+- Haiku (4.5 ratio, also used for 5.5): ≈ 1315 ms
+- Luna (low): ≈ 1151 ms
 
-Per-item latency by path:
+The check's latency is **unmeasured**; the first-tier estimate stands in for it.
 
-| Path | Calls | Latency |
-|---|---|---|
-| Released at Haiku | Haiku + check | ≈ 2.6 s |
-| Escalated to Sonnet | Haiku + check, Sonnet + check | ≈ 5.5 s |
-| Escalated to Opus | all of the above + Opus | ≈ 7.6 s |
+| Path | Calls | Haiku-first | Luna-first |
+|---|---|---|---|
+| Released at tier 1 | tier 1 + check | ≈ 2.6 s | ≈ 2.3 s |
+| Escalated to Sonnet | + Sonnet + check | ≈ 5.5 s | ≈ 5.0 s |
+| Escalated to Opus | + Opus | ≈ 7.6 s | ≈ 7.1 s |
+| Expected (low / expected / high scenarios, §4) | | 2.8 / 3.3 / 4.2 s | 2.4 / 2.9 / 3.8 s |
 
-For comparison, always-Sonnet's measured held-out p50 is 1.5 s.
-
-So on single-shot data the cascade is **slower** than always-Sonnet even with zero escalation, because the check is
-sequential. Expected p50 under the scenarios in §4: 2.8 / 3.3 / 4.2 s. This is the honest price of "verify before
-release"; Kiro avoids it only because a multi-step session keeps working while the check runs.
+Always-Sonnet's measured held-out p50 is 1.5 s. So on single-shot data the cascade is **slower** than always-Sonnet
+even with zero escalation, because the check is sequential. This is the honest price of "verify before release"; Kiro
+avoids it only because a multi-step session keeps working while the check runs.
 
 ## 3. Fit per dataset
 
@@ -239,7 +260,7 @@ release"; Kiro avoids it only because a multi-step session keeps working while t
 
 | Dataset | Structural check | Independent check | Fit |
 |---|---|---|---|
-| **ARC** (MCQ) | `Final answer: <A–E>` parse, in-options, not truncated | judge verdict + confidence on the chosen letter | Mechanically clean, but **at ceiling**: held-out Sonnet 300/300 (Wilson 98.7–100%), Opus 299/300 (98.1–99.9%) (`data/arc/heldout_arc/*.json`). Accuracy cannot improve; the run can only show **cost** (and the latency penalty). Haiku would have to be near-ceiling too for any saving (see §4). |
+| **ARC** (MCQ) | `Final answer: <A–E>` parse, in-options, not truncated | judge verdict + confidence on the chosen letter | Mechanically clean, but **at ceiling**: held-out Sonnet 300/300 (Wilson 98.7–100%), Opus 299/300 (98.1–99.9%) (`data/arc/heldout_arc/*.json`). Accuracy cannot improve; the run can only show **cost** (and the latency penalty). The first tier (Haiku 5.5 or Luna) would have to be near-ceiling too for any saving (see §4). |
 | **SQuAD 2.0** (span or "unanswerable") | non-empty; abstention phrase vs span; span appears verbatim in the passage (cheap, generic: "quoted exactly where possible" is already in the generic prompt) | judge checks support in the passage and answerability | **Good fit.** The unanswerable half is where small models fail (hallucinated spans); the verbatim-span check catches part of it for free. |
 | **IFEval** (verifiable instructions) | length, not truncated | judge checks each stated instruction | **Fit with a leakage caveat.** IFEval's own instruction checkers *are* the scorer, so using them as the runtime verifier makes the cascade grade itself with the answer key. Default: do **not** use the IFEval checker at runtime; use only the generic judge plus format checks. A "checker-as-verifier" variant may be reported separately, labelled as an upper bound. |
 
@@ -247,7 +268,7 @@ release"; Kiro avoids it only because a multi-step session keeps working while t
 
 This is Kiro's natural setting:
 
-- Haiku runs an agent loop: write solution → run → read errors → revise, up to N steps (N frozen, e.g. 4).
+- The first tier (Haiku 5.5 or Luna) runs an agent loop: write solution → run → read errors → revise, up to N steps (N frozen, e.g. 4).
 - After every step, a $0 structural check runs:
   - the code parses
   - it imports only allowed libs
@@ -276,7 +297,7 @@ This is Kiro's natural setting:
 
 | Dataset | Verdict |
 |---|---|
-| ARC | **Weak**: cost-only story, at ceiling, and the check's overhead competes with the small Haiku/Sonnet price gap |
+| ARC | **Weak**: cost-only story, at ceiling, and with $0.10 / $0.50 first tiers the check, not the answer, is the main cost |
 | SQuAD 2.0 | **Good** |
 | IFEval | **Moderate**: good fit, but with the scorer-as-verifier leakage rule |
 | BigCodeBench | **Best fit** (true multi-step, tests as verifier, real handoff) |
@@ -285,73 +306,98 @@ This is Kiro's natural setting:
 
 ### 4.1 Inputs
 
-- **Measured** ARC records:
-  - held-out per answer: Sonnet **$0.001746**, Opus **$0.004176**
-  - mean tokens in/out: Sonnet 276.9 / 119.3, Opus 276.9 / 134.4
-  - dev: Sonnet 39/40, Opus 40/40
-- **Haiku 4.5 on ARC: no measured data. ESTIMATED** as Sonnet's ARC tokens × the Haiku/Sonnet ratios on the plan D
-  dev matrix `reasoning` slice (same 80 items, same generic prompt; `data/generic/haiku-4.5.off.dev.json` vs
-  `sonnet-5.5.medium.dev.json`):
-  - input × 0.748 (a different tokenizer)
-  - output × 1.401
-  - On that slice Haiku passed 77/80 and Sonnet 79/80.
-- **Check (DeepSeek V3.2):**
-  - input = the ARC prompt + the answer + **100 preamble tokens (ASSUMPTION)**
-  - output = **66 tokens** (`cross_family_check.est_output_tokens`, itself an assumption in `config.json`)
-  - worst case = its 1200 cap
-- **Escalation rates are ASSUMED scenarios:**
+**Measured** ARC records:
 
-  | Scenario | e1 (H→S) | e2 (S→O \| escalated) | Tokens |
+| Arm | Cost per held-out answer | Mean tokens in / out | Dev accuracy |
+|---|---|---|---|
+| always-Sonnet | **$0.001746** | 276.9 / 119.3 | 39/40 |
+| always-Opus | **$0.004176** | 276.9 / 134.4 | 40/40 |
+
+**First tier: no measured ARC data yet. ESTIMATED** as Sonnet's ARC tokens × the tier/Sonnet ratios on the plan D
+dev-matrix `reasoning` slice (same 80 items, same generic prompt):
+
+| Option | Ratio source | in × | out × | p50 latency × | Pass on that slice (tier / Sonnet) | Mean ARC tokens in / out (ESTIMATE) |
+|---|---|---|---|---|---|---|
+| Haiku 5.5 | Haiku 4.5 off (no 5.5 data) | 0.748 | 1.401 | 0.868 | 77 / 79 (Haiku **4.5**) | 207.4 / 166.7 |
+| Luna low | `gpt-6-luna.low.dev.json` | 0.718 | 1.020 | 0.759 | 80 / 79 | 199.0 / 121.5 |
+
+- **Always-Luna baseline:** ≈ **$0.000081** per item (ESTIMATE, the same token estimate).
+- **Check:** input = the ARC prompt + the checked answer + **100 preamble tokens (ASSUMPTION)**; output = **66 tokens**
+  (`cross_family_check.est_output_tokens`, itself an assumption); worst case = the 1200 cap.
+- **Escalation rates are ASSUMED scenarios, the same for both first tiers** (nothing is measured):
+
+  | Scenario | e1 (tier 1 → Sonnet) | e2 (Sonnet → Opus \| escalated) | Tokens |
   |---|---|---|---|
   | low | 5% | 0% | p25 |
   | expected | 19.52% (Kiro's DeepSWE handoff share, a different benchmark) | 25% | mean |
   | high | 40% | 50% | p95 |
 
-- **Dev:**
-  - New calls: 40 Haiku answers + 40 checks on Haiku + 40 checks on the existing dev Sonnet answers.
-  - Dev Sonnet/Opus answers are reused (dev only).
-  - Plus 10 discarded Haiku warmups.
+  The real e1 is the main unknown. The dev run measures it before held-out.
+- **Dev:** 40 tier-1 answers + 40 checks on them + 40 checks on the existing dev Sonnet answers; dev Sonnet/Opus
+  answers are reused (dev only). Plus 10 discarded tier-1 warmups.
 
-### 4.2 Projection
+### 4.2 Projection by first tier
 
-From `python3 demo/cascade_estimate.py` → `demo/data/estimate.cascade_arc.json`:
+From `python3 demo/cascade_estimate.py` → `demo/data/estimate.cascade_arc.{json,md}`. Checker: DeepSeek V3.2 on
+every check. Totals cover dev 40 + held-out 300 + warmups.
 
-| Scenario | dev | warmup | held-out | **total** | check share of held-out cost |
-|---|---|---|---|---|---|
-| low | $0.065 | $0.008 | $0.396 | **$0.47** | 33% |
-| expected | $0.077 | $0.010 | $0.638 | **$0.73** | 26% |
-| high | $0.106 | $0.016 | $1.412 | **$1.53** | 16% |
-| worst case (every call at its cap, every item escalates to Opus) | | | | $72.21 (reported only) | |
+| First tier | Scenario | $/held-out item | Total ARC | Check share of held-out cost |
+|---|---|---|---|---|
+| **Haiku 5.5** | low | $0.000589 | **$0.21** | 74% |
+| | expected | $0.001191 | **$0.40** | 46% |
+| | high | $0.003288 | **$1.04** | 23% |
+| **GPT-6 Luna (low)** | low | $0.000550 | **$0.20** | 76% |
+| | expected | $0.001139 | **$0.38** | 45% |
+| | high | $0.003206 | **$1.01** | 22% |
+| Haiku 4.5 (fallback) | low / expected / high | $0.00132 / $0.00213 / $0.00471 | $0.47 / $0.73 / $1.53 | 33% / 26% / 16% |
 
-All are well under the ~$50 stop flag and the $500 cap. The ledger stood at $228.33 at local commit `a591c84` on
-`feat/arc-dataset`, after the stopped routed pass; that commit is not in this branch.
+**Worst case** (every call at its cap, every item escalates to Opus), reported only:
 
-### 4.3 What the projection says, before any run
+| First tier | Worst case |
+|---|---|
+| Haiku 5.5 | $69.72 |
+| Luna | $70.30 |
+| Haiku 4.5 | $72.21 |
 
-Per-item cost on held-out at mean tokens, for each value of e1 (e2 = 25%), compared with the measured baselines:
+All scenarios are far under the ~$50 stop flag and the $500 cap. The ledger stood at $228.34 on
+`origin/feat/arc-dataset` (`9f3c68b`) when this was written.
 
-| e1 | cascade $/item | vs always-Sonnet | vs always-Opus |
+### 4.3 Break-even and what it means
+
+These use mean tokens and e2 = 25%; all are ESTIMATES.
+
+| First tier | Break-even e1 vs always-Sonnet ($0.001746, measured) | vs always-Opus ($0.004176, measured) | Expected cascade vs always-Luna ($0.000081, est.) |
 |---|---|---|---|
-| 0% | 0.00150 | 0.86× | 0.36× |
-| 5% | 0.00166 | 0.95× | 0.40× |
-| 19.52% | 0.00213 | 1.22× | 0.51× |
-| 40% | 0.00279 | 1.60× | 0.67× |
+| Haiku 5.5 | **36.8%** | cheaper at any e1 (break-even > 100%) | 14.8× |
+| GPT-6 Luna | **38.4%** | cheaper at any e1 | 14.1× |
+| Haiku 4.5 (fallback) | 7.7% | 83% | 26.4× |
 
-- **Break-even vs always-Sonnet is e1 ≈ 7.7%** (with the DeepSeek check). With the GPT-6 Luna check, at e1 = 19.52%
-  the cascade costs $0.00176/item, roughly break-even with always-Sonnet.
-- The cascade beats always-Opus on cost in every scenario, but on ARC always-Sonnet is already 300/300. So the honest
-  baseline to beat is Sonnet, and with Haiku 4.5's price ($1/$5) only half of Sonnet's ($2/$10), the check's overhead
-  eats most of the gap.
-- **Alternative two-tier cascade, Sonnet → Opus** (same check; ESTIMATE):
-  - $0.00217/item at e = 0%, $0.00299 at 19.52%
-  - That is 0.52–0.72× always-Opus, but still dearer than always-Sonnet, and on ARC Opus does not beat Sonnet.
-- **Structural-only Haiku → Sonnet** (free check):
-  - $0.00104–0.00138/item (0.60–0.79× always-Sonnet), but with no independent check it is not Kiro's design. It is a
-    lower bound on cost, and its accuracy is unknown.
-- Haiku 5.5 would change this a lot. Its list price is 1/10 of Haiku 4.5's, but it is `needs_access` and has no
-  measured tokens, so no figure is given.
-- **Talk-worthy finding:** a cascade pays only when (a) the price gap between tiers is large relative to the check, and
-  (b) the small tier is usually right. ARC tests (b) cheaply; SQuAD/BigCodeBench test whether quality is retained.
+- **The checker is now the dominant cost.** With a $0.10 / $0.50 first tier, one DeepSeek check (≈ $0.00043–0.00046)
+  costs about 4–5× the first-tier answer (≈ $0.00008–0.00010). Options to lower it:
+  - Haiku-first: let GPT-6 Luna check the Haiku answers, if it passes the gate. Expected cost falls to $0.00082/item
+    (ESTIMATE).
+  - Luna-first: only DeepSeek is allowed (family rule), so the expected cost stays at $0.00114.
+  - Both: run the free structural check first and skip the paid check when it fails (escalate directly).
+- **There is no break-even against always-Luna.** The cascade always costs more than always-<first tier>, because it
+  adds a check and its escalations. Its case against always-Luna is **accuracy only**.
+
+  For ARC that case is untested. On the dev-matrix `reasoning` slice Luna (low) passed 80/80, so ARC may show little
+  room above always-Luna. The useful ARC readout is therefore three things:
+  - the **measured e1** (how often the check fires)
+  - the check's false-escalation rate
+  - whether cascade accuracy stays at the always-Sonnet level (300/300)
+- **Luna vs Haiku as tier 1:** on these estimates they are within about 5% on cost. Choose on dev:
+  - accuracy of the first tier
+  - measured e1 under the frozen τ
+  - Haiku 5.5 access being in place
+
+  Luna-first is the only option that can run today (`invocable`). Haiku 5.5 needs the access agreement (§1.1).
+- **Two-tier Sonnet → Opus**, the same check (ESTIMATE): $0.00217/item at e = 0% and $0.00299 at 19.52%. That is
+  0.52–0.72× always-Opus, but dearer than always-Sonnet. On ARC Opus does not beat Sonnet.
+- **Talk-worthy finding:** a cascade pays when (a) the price gap between tiers is large relative to the check, and
+  (b) the small tier is usually right. With $0.10 / $0.50 first tiers, (a) holds against Sonnet up to about 37% e1, so
+  the check's own price and e1 decide it. ARC tests (b) cheaply; SQuAD and BigCodeBench test whether quality is
+  retained.
 
 ### 4.4 Branch / PR plan
 
@@ -374,7 +420,7 @@ Per-item cost on held-out at mean tokens, for each value of e1 (e2 = 25%), compa
    untouched.
 4. `tune`: offline grid over dev records → `cascade.frozen.json` + hash.
 5. Paid (each step needs Luca's word and cap):
-   - dev Haiku + checks (~$0.07–0.11 ESTIMATE)
+   - dev first tier + checks (~$0.04–0.05 for Haiku 5.5 or Luna, ~$0.07–0.12 for the Haiku 4.5 fallback; ESTIMATE)
    - then a short preflight that measures check latency and real output tokens; update this projection
    - then held-out once
 6. `analyse` → `demo/data/cascade/heldout_arc.result.json`, then a report to TalksBot.
@@ -382,6 +428,10 @@ Per-item cost on held-out at mean tokens, for each value of e1 (e2 = 25%), compa
 ### 4.6 Test plan
 
 - **Unit tests** (`demo/tests/test_cascade.py`):
+  - `choose_checker` never returns the checked answer's family: an OpenAI (Luna) answer → DeepSeek, and an Anthropic
+    answer → DeepSeek by default, or Luna only with `allow_cheaper`
+  - `first_tier` is part of the frozen hash, so switching Haiku 5.5 ↔ Luna changes `cascade_config_sha256`
+  - the estimator uses measured `data/arc/*/luna.json` when present
   - structural parser on letter, numeric and 1–5 keys
   - truncation (`stop == max_tokens`) forces escalation
   - τ comparison edges (= τ releases)
