@@ -49,8 +49,15 @@ import build_arc as bard  # noqa: E402
 import derive_criteria as dc  # noqa: E402
 
 SETS = ("dev_arc", "heldout_arc")
-ARMS = hh.ARMS  # routed, opus, sonnet
+ARMS = hh.ARMS  # routed, opus, sonnet (plan D arms, used by the v1 estimate / dry-run)
 CHEAP, STRONG = hh.CHEAP, hh.STRONG
+LUNA = dc.CHEAP_V2  # gpt-6-luna:none, ARC v2 cheap tier (Luca 2026-11-16: "Evaluate Luna instead of sonnet")
+ARC_ARMS = ARMS + ("luna",)
+ARM_CELL = {"opus": STRONG, "sonnet": CHEAP, "luna": LUNA}
+ANALYSE_ARMS_V2 = ("routed", "luna", "opus", "sonnet")  # sonnet = extra baseline
+ARC_START_LEDGER = 226.0299  # ledger before the first ARC paid call (16 Nov 2026)
+ARC_SPEND_CAP = 10.0         # TalksBot/Luca: stop and report if cumulative ARC spend would pass $10
+EST_LUNA_JSON = evalsets.DATA_DIR / "estimate.arc_luna.json"
 DIR = evalsets.DATA_DIR / "arc"
 EST_JSON = evalsets.DATA_DIR / "estimate.arc.json"
 EST_MD = evalsets.DATA_DIR / "estimate.arc.md"
@@ -366,30 +373,30 @@ def estimate_v2(write: bool = True) -> dict:
     """Remaining routed-arm cost under criteria v2 (dev + held-out, 10 warmups), $0.
 
     Per item, the routed answer is priced at the MEASURED cost of the same item in the always-arm of the
-    cell it is routed to (data/arc/{set}/{sonnet,opus}.json): same prompt, same model, same request shape.
-    Before v2 decisions exist the split is unknown, so low = every item to Sonnet, high = every item to Opus.
+    cell it is routed to (data/arc/{set}/{luna,opus}.json): same prompt, same model, same request shape.
+    Before v2 decisions exist the split is unknown, so low = every item to Luna, high = every item to Opus.
     When v2 decisions and the v2 frozen file exist, expected uses the actual assignment; high stays all-Opus
-    x 1.3 as the guard. Warmups: 10 dev items on the cheap cell, priced from the dev Sonnet records.
+    x 1.3 as the guard. Warmups: 10 dev items on the cheap cell, priced from the dev Luna records.
     """
-    measured = {s: {a: json.loads(arm_path(s, a).read_text()) for a in ("sonnet", "opus")} for s in SETS}
-    cell_arm = {CHEAP: "sonnet", STRONG: "opus"}
+    measured = {s: {a: json.loads(arm_path(s, a).read_text()) for a in ("luna", "opus")} for s in SETS}
+    cell_arm = {LUNA: "luna", STRONG: "opus"}
     warm_ids = sorted(r["id"] for r in rows_of("dev_arc"))[:gm.WARMUP_N]
-    warm = sum(measured["dev_arc"]["sonnet"][i]["cost_usd"] for i in warm_ids)
+    warm = sum(measured["dev_arc"]["luna"][i]["cost_usd"] for i in warm_ids)
     per_set = {}
     have_split = dc.FROZEN_V2.exists() and all(DECISIONS_V2[s].exists() for s in SETS)
     fz2 = dc.load_frozen_v2(strict=False) if have_split else None
     for s in SETS:
         ids = sorted(r["id"] for r in rows_of(s))
-        son = sum(measured[s]["sonnet"][i]["cost_usd"] for i in ids)
+        son = sum(measured[s]["luna"][i]["cost_usd"] for i in ids)
         opu = sum(measured[s]["opus"][i]["cost_usd"] for i in ids)
-        e = {"n": len(ids), "all_sonnet_usd": son, "all_opus_usd": opu}
+        e = {"n": len(ids), "all_luna_usd": son, "all_opus_usd": opu}
         if have_split:
             dec = json.loads(DECISIONS_V2[s].read_text())
             plan_ = {i: dc.route_v2(fz2, dec[i]["pred"], dec[i]["conf"]) for i in ids}
             e["expected_usd"] = sum(measured[s][cell_arm[plan_[i]]][i]["cost_usd"] for i in ids)
             e["cells"] = dict(Counter(plan_.values()))
         per_set[s] = e
-    low = sum(e["all_sonnet_usd"] for e in per_set.values()) + 2 * warm
+    low = sum(e["all_luna_usd"] for e in per_set.values()) + 2 * warm
     high = (sum(e["all_opus_usd"] for e in per_set.values()) + 2 * warm) * HIGH_MULT
     exp = (sum(e["expected_usd"] for e in per_set.values()) + 2 * warm) if have_split else None
     spent, cap = models.spent_usd(), models.budget_usd()
@@ -405,7 +412,7 @@ def estimate_v2(write: bool = True) -> dict:
         t = out["total"]
         EST_V2_MD.write_text("\n".join([
             "# ARC routed arm, criteria v2: cost estimate (no Bedrock calls)", "", out["_label"], "",
-            f"- low (all Sonnet): ${t['low']:.4f}",
+            f"- low (all Luna): ${t['low']:.4f}",
             f"- expected (actual v2 split): " + (f"${t['expected']:.4f}" if t["expected"] is not None
                                                  else "pending v2 decisions + freeze"),
             f"- high (all Opus x {HIGH_MULT}): ${t['high']:.4f}",
@@ -594,8 +601,8 @@ def load_frozen_for(criteria: str) -> dict:
 def assignment(fz: dict, rows: list[dict], dec: dict | None, arm: str, criteria: str = "v1") -> dict[str, str]:
     if arm == "opus":
         return {r["id"]: STRONG for r in rows}
-    if arm == "sonnet":
-        return {r["id"]: CHEAP for r in rows}
+    if arm in ("sonnet", "luna"):
+        return {r["id"]: ARM_CELL[arm] for r in rows}
     if dec is None:
         raise SystemExit("routed arm needs Decider decisions")
     route = dc.route_v2 if criteria == "v2" else hh.route
@@ -624,14 +631,56 @@ def guard_criteria(arm: str, criteria: str) -> None:
         raise SystemExit("refused: the ARC routed arm under plan D criteria (v1) is superseded "
                          "(data/arc/superseded_criteria_v1/); use --criteria v2")
     if arm != "routed" and criteria == "v2":
-        raise SystemExit("refused: --criteria v2 applies to the routed arm only (sonnet/opus arms are done)")
+        raise SystemExit("refused: --criteria v2 applies to the routed arm only")
+
+
+def cell_shapes(fz: dict) -> dict:
+    """Request shape per cell: plan D frozen cells, the v2 frozen cells, and the Luna candidate cell."""
+    pd = json.loads(hh.FROZEN.read_text())["router"]["cells"]
+    cells = {**pd, LUNA: dc.luna_cell(), **fz["router"]["cells"]}
+    return {c: tuple(v["request_shape"]) for c, v in cells.items()}
+
+
+def estimate_luna(write: bool = True) -> dict:
+    """$0: always-Luna (gpt-6-luna:none) on dev + held-out + 10 warmups.
+
+    Input tokens: linear fit on the v1 dev matrix of the same cell, applied to each ARC prompt. Output
+    tokens: measured v1 dev reasoning-slice answers of the same cell (mean / p25 / max(p95, mean x 1.3)).
+    Worst: every output at the cell cap.
+    """
+    a, b = _fit_in("gpt-6-luna", "none")
+    m, lv = cellmap()[LUNA]
+    rows = rows_of("dev_arc") + rows_of("heldout_arc")
+    tin = st.mean(a + b * len(r["prompt"]) for r in rows)
+    d = json.loads((gm.DIR / "gpt-6-luna.none.dev.json").read_text())
+    outs = sorted(v["out"] for v in d.values() if v["slice"] == ANALOGUE_SLICE)
+    tout = {"low": st.quantiles(outs, n=4)[0], "expected": st.mean(outs),
+            "high": max(outs[int(0.95 * (len(outs) - 1))], st.mean(outs) * HIGH_MULT),
+            "worst": dc.luna_cell()["max_tokens"]}
+    n = len(rows) + gm.WARMUP_N
+    tot = {k: n * _cost(m["in"], m["out"], tin, v) for k, v in tout.items()}
+    out = {"_label": "ESTIMATE ($0): always-Luna (gpt-6-luna:none) on ARC dev + held-out; NOT RUN.",
+           "model_id": m["id"], "price_in_out_per_1M": [m["in"], m["out"]], "calls": n, "mean_in": tin,
+           "out_tokens": tout, "total": tot, "ledger_spent_usd": models.spent_usd(),
+           "arc_spent_usd": models.spent_usd() - ARC_START_LEDGER}
+    if write:
+        EST_LUNA_JSON.write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps(out, indent=1))
+    return out
+
+
+def guard_arc_cap(step_high: float) -> None:
+    arc = models.spent_usd() - ARC_START_LEDGER
+    if arc + step_high > ARC_SPEND_CAP:
+        raise SystemExit(f"refused: ARC spend ${arc:.2f} + step high ${step_high:.2f} > ARC cap ${ARC_SPEND_CAP:.2f}; "
+                         "stop and report")
 
 
 def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confirm: str | None,
             cap_usd: float, workers: int = 6, criteria: str = "v1") -> None:
     guard_collect(set_name, confirm_paid, heldout_ok, confirm)
-    if arm not in ARMS:
-        raise SystemExit(f"refused: arm must be one of {ARMS}")
+    if arm not in ARC_ARMS:
+        raise SystemExit(f"refused: arm must be one of {ARC_ARMS}")
     guard_criteria(arm, criteria)
     if cap_usd <= 0:
         raise SystemExit("refused: --cap-usd must be a positive step cap")
@@ -641,6 +690,8 @@ def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confi
     plan_ = assignment(fz, rows, dec, arm, criteria)
     if criteria == "v2":
         est = estimate_v2(write=True)
+    elif arm == "luna":
+        est = estimate_luna(write=True)
     else:
         est = json.loads(EST_JSON.read_text()) if EST_JSON.exists() else estimate(write=True)
     # a rough per-arm high, used only as a pre-flight (the ledger cap still stops every call)
@@ -648,8 +699,9 @@ def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confi
     if models.spent_usd() + high_total + gm.HARD_MARGIN > models.budget_usd():
         raise SystemExit(f"refused: ledger ${models.spent_usd():.2f} + estimate high ${high_total:.2f} "
                          f"+ ${gm.HARD_MARGIN} > cap ${models.budget_usd():.2f}")
+    guard_arc_cap(est["total"]["high"])
     cm = cellmap()
-    shapes = {c: tuple(fz["router"]["cells"][c]["request_shape"]) for c in (CHEAP, STRONG)}
+    shapes = cell_shapes(fz)
     p = arm_path(set_name, arm, criteria)
     rec = json.loads(p.read_text()) if p.exists() else {}
     start = models.spent_usd()
@@ -661,7 +713,8 @@ def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confi
         # warmup on ARC dev items, discarded (same count as plan D)
         warm_src = {r["id"]: r for r in rows_of("dev_arc")}
         warm_ids = sorted(warm_src)[:gm.WARMUP_N]
-        warm_cell = CHEAP if arm != "opus" else STRONG
+        warm_cell = ARM_CELL.get(arm) or (fz["router"]["policy_by_predicted_type"][
+            next(iter(fz["router"]["policy_by_predicted_type"]))]["cheap"] if criteria == "v2" else CHEAP)
         with ThreadPoolExecutor(max_workers=workers) as pool:
             m, lv = cm[warm_cell]
             list(pool.map(lambda i: gm.answer(m, lv, warm_src[i]["prompt"], shapes[warm_cell], cl), warm_ids))
@@ -686,6 +739,11 @@ def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confi
                     _save(p, rec)
                     print(f"{set_name}.{arm}: {len(rec)}/{len(plan_)} answers, "
                           f"arm spend ${models.spent_usd() - start:.2f}", flush=True)
+                if models.spent_usd() - ARC_START_LEDGER > ARC_SPEND_CAP:
+                    for x in futs:
+                        x.cancel()
+                    _save(p, rec)
+                    raise SystemExit(f"stopped: cumulative ARC spend passed ${ARC_SPEND_CAP:.2f}")
                 if models.spent_usd() - start > cap_usd:
                     for x in futs:
                         x.cancel()
@@ -708,7 +766,7 @@ def analyse(set_name: str, boot: int = 2000, criteria: str = "v1") -> dict:
         raise SystemExit("refused: the ARC routed arm under plan D criteria (v1) is superseded; use --criteria v2")
     fz = load_frozen_for(criteria)
     rows = {r["id"]: r for r in rows_of(set_name)}
-    recs = {a: json.loads(arm_path(set_name, a, criteria).read_text()) for a in ARMS}
+    recs = {a: json.loads(arm_path(set_name, a, criteria).read_text()) for a in ANALYSE_ARMS_V2}
     ids = sorted(rows)
     for a, d in recs.items():
         miss = [i for i in ids if i not in d or "pass" not in d[i]]
@@ -731,13 +789,13 @@ def analyse(set_name: str, boot: int = 2000, criteria: str = "v1") -> dict:
                           "wilson95": wilson(q, len(ids)), "answers_usd": ans,
                           "p50_ms": mt["p50_ms"], "p95_ms": mt["p95_ms"],
                           "truncated": sum(d[i].get("stop") == "max_tokens" for i in ids),
-                          "cells": {c_: sum(d[i]["cell"] == c_ for i in ids) for c_ in (CHEAP, STRONG)}}
+                          "cells": dict(Counter(d[i]["cell"] for i in ids))}
         for sl in ("ARC-Easy", "ARC-Challenge"):
             s = [i for i in ids if rows[i]["subset"] == sl]
             res["by_subset"].setdefault(sl, {})[a] = {
                 "n": len(s), "pass_rate": sum(per[a][i][0] for i in s) / len(s),
                 "answers_usd": sum(d[i]["cost_usd"] for i in s)}
-    for ref in ("sonnet", "opus"):
+    for ref in ("opus", "luna", "sonnet"):
         b = fr.boot_point(per["routed"], per[ref], ids, boot)
         m_r, m_b = fr.metrics(per["routed"], ids), fr.metrics(per[ref], ids)
         res["paired"][f"routed_vs_{ref}"] = {**fr.rel_to(m_r, m_b), "ci95": b}
@@ -747,9 +805,9 @@ def analyse(set_name: str, boot: int = 2000, criteria: str = "v1") -> dict:
             res["by_subset"][sl][f"routed_vs_{ref}_dquality_pp"] = {
                 "point": 100 * (sum(per["routed"][i][0] for i in s) - sum(per[ref][i][0] for i in s)) / len(s),
                 "ci95": bs["dquality_pp"]}
-    b = fr.boot_point(per["sonnet"], per["opus"], ids, boot)
-    res["paired"]["sonnet_vs_opus"] = {**fr.rel_to(fr.metrics(per["sonnet"], ids),
-                                                   fr.metrics(per["opus"], ids)), "ci95": b}
+    for x, y in (("luna", "opus"), ("sonnet", "opus"), ("luna", "sonnet")):
+        b = fr.boot_point(per[x], per[y], ids, boot)
+        res["paired"][f"{x}_vs_{y}"] = {**fr.rel_to(fr.metrics(per[x], ids), fr.metrics(per[y], ids)), "ci95": b}
     suffix = "" if criteria == "v1" else ".arc_v2"
     dest = outdir(set_name) / f"result{suffix}.json"
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -764,7 +822,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["verify", "plan", "estimate", "dry-run", "collect", "analyse"])
     ap.add_argument("--set", default="heldout_arc", choices=SETS)
-    ap.add_argument("--arm", choices=ARMS)
+    ap.add_argument("--arm", choices=ARC_ARMS)
     ap.add_argument("--confirm")
     ap.add_argument("--confirm-paid", action="store_true")
     ap.add_argument("--heldout-authorised", action="store_true")
@@ -778,7 +836,12 @@ def main() -> None:
     elif a.cmd == "plan":
         plan()
     elif a.cmd == "estimate":
-        estimate_v2() if a.criteria == "v2" else estimate()
+        if a.criteria == "v2":
+            estimate_v2()
+        elif a.arm == "luna":
+            estimate_luna()
+        else:
+            estimate()
     elif a.cmd == "dry-run":
         dry_run()
     elif a.cmd == "collect":
