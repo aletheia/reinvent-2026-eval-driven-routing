@@ -68,7 +68,7 @@ def request_kwargs(cell_name: str, prompt: str, cells: dict) -> dict:
 def plan(name: str) -> dict:
     d = C.ds(name)
     man = json.loads((evalsets.DATA_DIR / d["manifest"]).read_text())
-    cells = C.cells()
+    cells = C.cells(name)
     out = {"dataset": name, "label": d["label"], "metric": d["metric"], "judge": False, "arms": list(C.ARMS),
            "cells": {k: {"model_id": v["model_id"], "level": v["level"], "max_tokens": v["max_tokens"],
                          "price_in_out_per_1M": v["price_in_out_per_1M"]} for k, v in cells.items()},
@@ -135,7 +135,7 @@ def estimate(name: str, write: bool = True) -> dict:
     Routed: low = all Luna, expected = ROUTED_EXPECTED_STRONG_SHARE Opus (ASSUMPTION, no tier map yet), high = all Opus.
     """
     d = C.ds(name)
-    cells = C.cells()
+    cells = C.cells(name)
     fits = {C.LUNA: _fit_in("gpt-6-luna", "none"), C.STRONG: _fit_in("opus-5.5", "medium"),
             C.SONNET: _fit_in("sonnet-5.5", "medium")}
     an = _analogue(name)
@@ -266,6 +266,8 @@ def gold_answer(r: dict) -> str | None:
     m = r["metric"]
     if m == "squad_v2_f1>=0.8":
         return f"Final answer: {r['gold_answers'][0] if r['gold_answers'] else 'unanswerable'}"
+    if m == "exact_match_letter_aj":
+        return f"Final answer: {r['expected']}"
     if m == "bcb_unit_tests_pass@1":
         return f"```python\n{r['code_prompt']}\n{r['canonical_solution']}\n```"
     return None   # IFEval has no reference response
@@ -274,7 +276,7 @@ def gold_answer(r: dict) -> str | None:
 def dry_run(name: str, bcb_python: str | None = None) -> dict:
     with _Offline():
         d = C.ds(name)
-        cells = C.cells()
+        cells = C.cells(name)
         est = estimate(name, write=True)
         dev, held = C.rows(d["dev"]), C.rows(d["heldout"])
         gold = {"checked": 0, "failed": []}
@@ -366,7 +368,7 @@ def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confi
     if models.spent_usd() + high + gm.HARD_MARGIN > models.budget_usd():
         raise SystemExit(f"refused: ledger ${models.spent_usd():.2f} + arm high ${high:.2f} + ${gm.HARD_MARGIN} "
                          f"> cap ${models.budget_usd():.2f}")
-    cells = C.cells()
+    cells = C.cells(name)
     cm = hp._cellmap()
     shapes = {c: tuple(cells[c]["request_shape"]) for c in cells}
     p = C.arm_path(set_name, arm)
@@ -427,6 +429,45 @@ def rescore(set_name: str, arm: str) -> dict:
     _save(p, rec)
     print(f"{set_name}.{arm}: rescored {len(rec)}, pass {sum(bool(v['pass']) for v in rec.values())}")
     return rec
+
+
+# ------------------------------------------------------------------ $0: re-projection from MEASURED dev cost
+def project(name: str, limit: float = CAP_FLAG_USD) -> dict:
+    """Whole-dataset cost from what is measured: ledger spend so far for this dataset + remaining arms priced at the
+    measured dev cost per item (held-out arm = dev mean x n_heldout + WARMUP_N warmups at the same mean). The routed
+    arm (dev + held-out) is priced at its worst case, all Opus, unless already run. No call."""
+    dev_s, ho_s = C.sets(name)
+    n_dev, n_ho = len(C.rows(dev_s)), len(C.rows(ho_s))
+    spent = sum(v for k, v in models.spend_by("what").items() if k.split(".")[0] == name)
+    mean = {}
+    for a in ("luna", "opus", "sonnet"):
+        p = C.arm_path(dev_s, a)
+        if p.exists():
+            d = json.loads(p.read_text())
+            mean[a] = st.mean(v["cost_usd"] for v in d.values())
+    if "opus" not in mean:
+        raise SystemExit(f"{name}: dev always-Opus not collected yet")
+
+    def done(set_name, arm):
+        p = C.arm_path(set_name, arm)
+        return p.exists() and len(json.loads(p.read_text())) >= len(C.rows(set_name))
+
+    rem = {}
+    for a in ("luna", "opus", "sonnet"):
+        if a in mean and not done(ho_s, a):
+            rem[f"heldout.{a}"] = mean[a] * (n_ho + gm.WARMUP_N)
+    if not done(dev_s, "routed"):
+        rem["dev.routed (worst: all Opus)"] = mean["opus"] * (n_dev + gm.WARMUP_N)
+    if not done(ho_s, "routed"):
+        rem["heldout.routed (worst: all Opus)"] = mean["opus"] * (n_ho + gm.WARMUP_N)
+    tot = spent + sum(rem.values())
+    no_sonnet = tot - rem.get("heldout.sonnet", 0)
+    out = {"dataset": name, "spent_usd": spent, "remaining_usd": rem, "projected_total_usd": tot,
+           "projected_total_without_heldout_sonnet_usd": no_sonnet, "limit_usd": limit,
+           "fits": tot <= limit, "dev_mean_usd_per_item": mean,
+           "ledger_branch_usd": models.spent_usd()}
+    print(json.dumps(out, indent=1))
+    return out
 
 
 # ------------------------------------------------------------------ $0: analyse
@@ -512,7 +553,8 @@ def analyse(set_name: str, boot: int = 2000) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["plan", "estimate", "dry-run", "collect", "rescore", "analyse"])
+    ap.add_argument("cmd", choices=["plan", "estimate", "dry-run", "collect", "rescore", "analyse", "project"])
+    ap.add_argument("--limit", type=float, default=CAP_FLAG_USD)
     ap.add_argument("--dataset", choices=tuple(C.DATASETS))
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--set")
@@ -530,6 +572,9 @@ def main() -> None:
         else:
             e = estimate(a.dataset)
             print(json.dumps({k: e[k] for k in ("dataset", "total", "phase_a", "flag_expected_exceeds_10")}, indent=1))
+        return
+    if a.cmd == "project":
+        project(a.dataset, a.limit)
         return
     if a.cmd in ("plan", "dry-run"):
         if not a.dataset:

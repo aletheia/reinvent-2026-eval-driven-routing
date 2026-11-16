@@ -17,7 +17,9 @@ import build_bigcodebench as bbcb  # noqa: E402
 import build_ifeval as bife  # noqa: E402
 import build_squad as bsq  # noqa: E402
 
-BUILDERS = {"squad": bsq, "ifeval": bife, "bcb": bbcb}
+import build_mmlu_pro as bmmp  # noqa: E402
+
+BUILDERS = {"squad": bsq, "ifeval": bife, "bcb": bbcb, "mmlupro": bmmp}
 
 
 @pytest.mark.parametrize("name", list(C.DATASETS))
@@ -149,3 +151,15 @@ def test_estimate_is_offline_and_bounded():
             assert s["low"]["opus"]["usd"] <= s["expected"]["opus"]["usd"] <= s["high"]["opus"]["usd"] <= s["worst"]["opus"]["usd"]
             assert s["expected"]["luna"]["usd"] < s["expected"]["opus"]["usd"]
             assert e["phase_a"]["worst_usd"] < dcr.DERIVE_CAP_USD
+
+
+def test_batch2_mmlupro_and_caps():
+    dev, held = C.rows("dev_mmlupro"), C.rows("heldout_mmlupro")
+    assert len(dev) == 40 and len(held) == 300
+    assert not ({r["source_id"] for r in dev} & {r["source_id"] for r in held})
+    assert all(r["expected"] in "ABCDEFGHIJ" for r in dev + held)
+    assert sc.score_mc("x\nFinal answer: **J**", "J")["pass"] and not sc.score_mc("Final answer: B", "C")["pass"]
+    c = C.cells("mmlupro")
+    assert c[C.STRONG]["max_tokens"] == 4000 == c[C.STRONG]["request_shape"][0]["maxTokens"]
+    assert C.cells()[C.STRONG]["max_tokens"] == 6000      # other datasets keep the plan D cap
+    assert c[C.LUNA]["max_tokens"] == 1500

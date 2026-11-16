@@ -45,6 +45,9 @@ SETS = {
     "heldout_ifeval": DATA_DIR / "heldout_ifeval.jsonl",
     "dev_bcb": DATA_DIR / "dev_bcb.jsonl",
     "heldout_bcb": DATA_DIR / "heldout_bcb.jsonl",
+    # batch 2 (ds_run.py; DATASETS-<name>.md)
+    "dev_mmlupro": DATA_DIR / "dev_mmlupro.jsonl",
+    "heldout_mmlupro": DATA_DIR / "heldout_mmlupro.jsonl",
 }
 # live50 keeps its historical artifact names, so the cached numbers behind the slides stay where they were.
 BENCHMARK_OUT = {

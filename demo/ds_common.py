@@ -51,6 +51,19 @@ DATASETS = {
         # MBPP code answers, scaled by the reference-solution length ratio (BigCodeBench / MBPP)
         "analogue_slices": ("code",), "analogue_out_scale": "reference_code_chars",
     },
+    # ---- batch 2 (Luca 14:49 "Then go back to other datasets mentioned in the notion page"; 14:52 "high fit first").
+    # "max_tokens": per-cell output caps PRE-REGISTERED before any answer of that dataset (parent 15:10: cut cost
+    # with caps that do not truncate normal answers). Opus/Sonnet 4000 (plan D 6000): the largest measured Opus 5.5
+    # medium answer on short-answer / multiple-choice work in this repo is 1,696 tokens (dev_v2 math_hard 1,442;
+    # ARC 629; SQuAD 511). Luna keeps 1500. Hitting a cap is reported as truncation and scored as given.
+    "mmlupro": {
+        "label": "MMLU-Pro", "dev": "dev_mmlupro", "heldout": "heldout_mmlupro", "manifest": "mmlupro.manifest.json",
+        "doc": "DATASETS-mmlupro.md", "metric": "exact_match_letter_aj",
+        "strata": ("biology", "business", "chemistry", "computer science", "economics", "engineering", "health",
+                   "history", "law", "math", "other", "philosophy", "physics", "psychology"),
+        "analogue_slices": ("math_hard", "long_doc_qa"), "analogue_out_scale": None,
+        "max_tokens": {"opus-5.5:medium": 4000, "sonnet-5.5:medium": 4000},
+    },
 }
 
 
@@ -121,7 +134,12 @@ def luna_cell() -> dict:
             "request_shape": sm["shape"], "max_tokens": gm.G["max_tokens_by_level"][lv]}
 
 
-def cells() -> dict:
-    """The three cells as sent: Luna from the generic matrix, Opus + Sonnet exactly as plan D froze them."""
+def cells(name: str | None = None) -> dict:
+    """The three cells as sent: Luna from the generic matrix, Opus + Sonnet exactly as plan D froze them, except a
+    dataset's pre-registered output cap (DATASETS[name]['max_tokens']), applied to max_tokens and maxTokens."""
     pd = plan_d()["router"]["cells"]
-    return {LUNA: luna_cell(), STRONG: pd[STRONG], SONNET: pd[SONNET]}
+    out = json.loads(json.dumps({LUNA: luna_cell(), STRONG: pd[STRONG], SONNET: pd[SONNET]}))
+    for cell, cap in (DATASETS[name].get("max_tokens", {}) if name else {}).items():
+        out[cell]["max_tokens"] = cap
+        out[cell]["request_shape"][0]["maxTokens"] = cap
+    return out

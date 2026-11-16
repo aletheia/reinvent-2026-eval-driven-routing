@@ -271,6 +271,23 @@ def score_bcb(row: dict, answer: str, python: str | None = None, timeout: float 
     return {"pass": status == "pass", "status": status, "detail": tail}
 
 
+# ------------------------------------------------------------------ multiple choice A-J (MMLU-Pro)
+def extract_letter(answer: str, letters: str = "ABCDEFGHIJ") -> str | None:
+    """Letter from the last 'Final answer:' line if present (first letter token there), else the last letter token."""
+    f = final_line(answer)
+    pat = rf"\b([{letters}])\b"
+    if f:
+        m = re.findall(pat, f.replace("*", " ").replace("(", " ").replace(")", " "))
+        return m[0] if m else None
+    m = re.findall(pat, answer or "")
+    return m[-1] if m else None
+
+
+def score_mc(answer: str, expected: str, letters: str = "ABCDEFGHIJ") -> dict:
+    got = extract_letter(answer, letters)
+    return {"pass": got == expected, "pred": got}
+
+
 # ------------------------------------------------------------------ dispatch
 def score_row(r: dict, answer: str, bcb_py: str | None = None) -> dict:
     m = r["metric"]
@@ -280,6 +297,8 @@ def score_row(r: dict, answer: str, bcb_py: str | None = None) -> dict:
         return score_ifeval(r, answer)
     if m == "bcb_unit_tests_pass@1":
         return score_bcb(r, answer, bcb_py)
+    if m == "exact_match_letter_aj":
+        return score_mc(answer, r["expected"])
     raise ValueError(f"unknown metric {m}")
 
 

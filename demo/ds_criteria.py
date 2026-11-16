@@ -247,7 +247,7 @@ def router_config(name: str) -> dict:
         if set(recs[a]) != want:
             raise SystemExit(f"refused: dev always-{a} records do not cover exactly the {len(want)} dev items")
     cfg = json.loads(json.dumps(pd["router"]))
-    cells = C.cells()
+    cells = C.cells(name)
     cfg["cells"] = {C.LUNA: cells[C.LUNA], C.STRONG: cells[C.STRONG]}
     cfg["config"] = CONFIG.format(name=name)
     cfg["decider"]["question"] = C.QUESTION
