@@ -66401,3 +66401,4 @@
 {"t": "2026-11-16T13:59:39+0100", "model": "global.anthropic.claude-sonnet-5-5", "what": "arc.heldout_arc.routed", "in": 346, "out": 96, "usd": 0.001652}
 {"t": "2026-11-16T13:59:39+0100", "model": "global.anthropic.claude-sonnet-5-5", "what": "arc.heldout_arc.routed", "in": 295, "out": 108, "usd": 0.00167}
 {"t": "2026-11-16T13:59:39+0100", "model": "global.anthropic.claude-sonnet-5-5", "what": "arc.heldout_arc.routed", "in": 311, "out": 73, "usd": 0.001352}
+{"t": "2026-11-16T14:16:31+0100", "model": "global.anthropic.claude-sonnet-5-5", "what": "arc.derive_criteria.v2", "in": 5270, "out": 229, "usd": 0.01283}

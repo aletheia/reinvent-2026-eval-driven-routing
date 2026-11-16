@@ -13,6 +13,14 @@ Bedrock answer exists.
          --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd N
     uv run python arc_run.py analyse --set heldout_arc   # $0, accuracy + CI, answer cost, latency
 
+ARC v2 criteria (DATASETS-arc.md amendment 2026-11-16; derive_criteria.py): the routed arm runs with the
+Decider criteria derived from dev and the dev tier map, frozen in data/frozen_router.arc.v2.json:
+    uv run python arc_run.py verify   --criteria v2      # $0, v2 frozen file reproduces from committed inputs
+    uv run python arc_run.py estimate --criteria v2      # $0, routed-arm USD from measured ARC per-item costs
+    uv run python arc_run.py collect  --criteria v2 --arm routed --set dev_arc|heldout_arc ...
+    uv run python arc_run.py analyse  --criteria v2 --set heldout_arc
+The v1 (plan D criteria) routed arm on ARC is superseded (data/arc/superseded_criteria_v1/) and refused.
+
 collect is PAID (Bedrock, profile hero-main, us-east-1). The routed arm also needs the local Decider
 ($0). dry-run never constructs a Bedrock client.
 """
@@ -38,6 +46,7 @@ import scorers_v2 as sc
 
 sys.path.insert(0, str(evalsets.DATA_DIR))
 import build_arc as bard  # noqa: E402
+import derive_criteria as dc  # noqa: E402
 
 SETS = ("dev_arc", "heldout_arc")
 ARMS = hh.ARMS  # routed, opus, sonnet
@@ -48,6 +57,11 @@ EST_MD = evalsets.DATA_DIR / "estimate.arc.md"
 DRY_OUT = DIR / "dry_run.json"
 RESULT = DIR / "heldout_arc.result.json"
 DECISIONS = {s: evalsets.DATA_DIR / f"router_decisions.dynamic.{s}.json" for s in SETS}
+CRITERIA = ("v1", "v2")
+DECISIONS_V2 = dc.DECISIONS_V2  # router_decisions.arc_v2.{set}.json
+EST_V2_JSON = evalsets.DATA_DIR / "estimate.arc_v2.json"
+EST_V2_MD = evalsets.DATA_DIR / "estimate.arc_v2.md"
+ROUTED_V2 = "routed.arc_v2"
 # Plan D reasoning (GSM8K) is the closest measured analogue: short questions, short answers, same
 # cells (Opus 5.5 medium / Sonnet 5.5 medium), same generic prompt, no long document in context.
 ANALOGUE_SLICE = "reasoning"
@@ -74,7 +88,9 @@ def outdir(set_name: str) -> Path:
     return DIR / set_name
 
 
-def arm_path(set_name: str, arm: str) -> Path:
+def arm_path(set_name: str, arm: str, criteria: str = "v1") -> Path:
+    if arm == "routed" and criteria == "v2":
+        return outdir(set_name) / f"{ROUTED_V2}.json"
     return outdir(set_name) / f"{arm}.json"
 
 
@@ -107,10 +123,18 @@ def cellmap() -> dict:
 
 
 # ------------------------------------------------------------------ $0: verify / plan
-def verify() -> dict:
+def verify(criteria: str = "v1") -> dict:
     fz = hh.load_frozen()
     print(f"OK: frozen router config reproduced, sha256 {fz['router_config_sha256']}")
-    return fz
+    if criteria == "v1":
+        return fz
+    c = dc.load_criteria()
+    print(f"OK: criteria v2 re-parse from the saved raw response, sha256 {c['criteria_sha256']}")
+    if not dc.FROZEN_V2.exists():
+        raise SystemExit(f"phase B pending: {dc.FROZEN_V2.name} not frozen yet (needs dev v2 decisions from the Mac)")
+    fz2 = dc.load_frozen_v2(strict=True)
+    print(f"OK: v2 frozen router config reproduced, sha256 {fz2['router_config_sha256']}")
+    return fz2
 
 
 def plan() -> dict:
@@ -338,6 +362,58 @@ def estimate(write: bool = True) -> dict:
     return out
 
 
+def estimate_v2(write: bool = True) -> dict:
+    """Remaining routed-arm cost under criteria v2 (dev + held-out, 10 warmups), $0.
+
+    Per item, the routed answer is priced at the MEASURED cost of the same item in the always-arm of the
+    cell it is routed to (data/arc/{set}/{sonnet,opus}.json): same prompt, same model, same request shape.
+    Before v2 decisions exist the split is unknown, so low = every item to Sonnet, high = every item to Opus.
+    When v2 decisions and the v2 frozen file exist, expected uses the actual assignment; high stays all-Opus
+    x 1.3 as the guard. Warmups: 10 dev items on the cheap cell, priced from the dev Sonnet records.
+    """
+    measured = {s: {a: json.loads(arm_path(s, a).read_text()) for a in ("sonnet", "opus")} for s in SETS}
+    cell_arm = {CHEAP: "sonnet", STRONG: "opus"}
+    warm_ids = sorted(r["id"] for r in rows_of("dev_arc"))[:gm.WARMUP_N]
+    warm = sum(measured["dev_arc"]["sonnet"][i]["cost_usd"] for i in warm_ids)
+    per_set = {}
+    have_split = dc.FROZEN_V2.exists() and all(DECISIONS_V2[s].exists() for s in SETS)
+    fz2 = dc.load_frozen_v2(strict=False) if have_split else None
+    for s in SETS:
+        ids = sorted(r["id"] for r in rows_of(s))
+        son = sum(measured[s]["sonnet"][i]["cost_usd"] for i in ids)
+        opu = sum(measured[s]["opus"][i]["cost_usd"] for i in ids)
+        e = {"n": len(ids), "all_sonnet_usd": son, "all_opus_usd": opu}
+        if have_split:
+            dec = json.loads(DECISIONS_V2[s].read_text())
+            plan_ = {i: dc.route_v2(fz2, dec[i]["pred"], dec[i]["conf"]) for i in ids}
+            e["expected_usd"] = sum(measured[s][cell_arm[plan_[i]]][i]["cost_usd"] for i in ids)
+            e["cells"] = dict(Counter(plan_.values()))
+        per_set[s] = e
+    low = sum(e["all_sonnet_usd"] for e in per_set.values()) + 2 * warm
+    high = (sum(e["all_opus_usd"] for e in per_set.values()) + 2 * warm) * HIGH_MULT
+    exp = (sum(e["expected_usd"] for e in per_set.values()) + 2 * warm) if have_split else None
+    spent, cap = models.spent_usd(), models.budget_usd()
+    out = {"_label": "ESTIMATE ($0): ARC routed arm under criteria v2, dev + held-out, priced from the measured "
+                     "always-arm cost of each item; NOT RUN.",
+           "split_known": have_split, "per_set": per_set, "warmup_usd_per_set": warm,
+           "total": {"low": low, "expected": exp, "high": high},
+           "ledger_spent_usd": spent, "cap_usd": cap, "remaining_usd": cap - spent,
+           "flag_high_exceeds_10": high > 10.0,
+           "v2_router_config_sha256": fz2["router_config_sha256"] if fz2 else None}
+    if write:
+        EST_V2_JSON.write_text(json.dumps(out, indent=1) + "\n")
+        t = out["total"]
+        EST_V2_MD.write_text("\n".join([
+            "# ARC routed arm, criteria v2: cost estimate (no Bedrock calls)", "", out["_label"], "",
+            f"- low (all Sonnet): ${t['low']:.4f}",
+            f"- expected (actual v2 split): " + (f"${t['expected']:.4f}" if t["expected"] is not None
+                                                 else "pending v2 decisions + freeze"),
+            f"- high (all Opus x {HIGH_MULT}): ${t['high']:.4f}",
+            f"- ledger ${spent:.2f} / ${cap:.2f}", ""]))
+    print(json.dumps({"total": out["total"], "split_known": have_split, "ledger_spent_usd": spent}, indent=1))
+    return out
+
+
 def _estimate_md(e: dict) -> str:
     t = e["total"]
     flag = ("**FLAG: expected exceeds $50.**" if e["flag_expected_exceeds_50"]
@@ -467,7 +543,9 @@ def _dry_run_body() -> dict:
 
 
 # ------------------------------------------------------------------ paid collect (refuses without flags)
-def _decisions(set_name: str, rows: list[dict], classify: bool) -> dict:
+def _decisions(set_name: str, rows: list[dict], classify: bool, criteria: str = "v1") -> dict:
+    if criteria == "v2":
+        return _decisions_v2(set_name, rows)
     path = DECISIONS[set_name]
     if path.exists():
         d = json.loads(path.read_text())
@@ -490,14 +568,38 @@ def _decisions(set_name: str, rows: list[dict], classify: bool) -> dict:
     return d
 
 
-def assignment(fz: dict, rows: list[dict], dec: dict | None, arm: str) -> dict[str, str]:
+def _decisions_v2(set_name: str, rows: list[dict]) -> dict:
+    """v2 decisions come only from the Mac run (derive_criteria.py split); never classified on the box."""
+    path = DECISIONS_V2[set_name]
+    if not path.exists():
+        raise SystemExit(f"{path.name} missing: run the v2 Decider bundle on the Mac, then "
+                         "`derive_criteria.py split --decisions <decisions.json>` ($0)")
+    d = json.loads(path.read_text())
+    miss = [r["id"] for r in rows if r["id"] not in d]
+    if miss:
+        raise SystemExit(f"{path.name} missing {len(miss)} {set_name} decisions")
+    sha = dc.load_criteria()["criteria_sha256"]
+    bad = [r["id"] for r in rows if d[r["id"]].get("criteria_sha256") != sha]
+    if bad:
+        raise SystemExit(f"{path.name}: {len(bad)} decisions not made with criteria v2")
+    return d
+
+
+def load_frozen_for(criteria: str) -> dict:
+    """Paid path: plan D strict check always; v2 adds the strict v2 check."""
+    fz = hh.load_frozen()
+    return fz if criteria == "v1" else dc.load_frozen_v2(strict=True)
+
+
+def assignment(fz: dict, rows: list[dict], dec: dict | None, arm: str, criteria: str = "v1") -> dict[str, str]:
     if arm == "opus":
         return {r["id"]: STRONG for r in rows}
     if arm == "sonnet":
         return {r["id"]: CHEAP for r in rows}
     if dec is None:
         raise SystemExit("routed arm needs Decider decisions")
-    return {r["id"]: hh.route(fz, dec[r["id"]]["pred"], dec[r["id"]]["conf"]) for r in rows}
+    route = dc.route_v2 if criteria == "v2" else hh.route
+    return {r["id"]: route(fz, dec[r["id"]]["pred"], dec[r["id"]]["conf"]) for r in rows}
 
 
 def guard_collect(set_name: str, confirm_paid: bool, heldout_ok: bool, confirm: str | None) -> None:
@@ -515,18 +617,32 @@ def guard_collect(set_name: str, confirm_paid: bool, heldout_ok: bool, confirm: 
                              f"(--confirm {hp.CONFIRM})")
 
 
+def guard_criteria(arm: str, criteria: str) -> None:
+    if criteria not in CRITERIA:
+        raise SystemExit(f"refused: --criteria must be one of {CRITERIA}")
+    if arm == "routed" and criteria == "v1":
+        raise SystemExit("refused: the ARC routed arm under plan D criteria (v1) is superseded "
+                         "(data/arc/superseded_criteria_v1/); use --criteria v2")
+    if arm != "routed" and criteria == "v2":
+        raise SystemExit("refused: --criteria v2 applies to the routed arm only (sonnet/opus arms are done)")
+
+
 def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confirm: str | None,
-            cap_usd: float, workers: int = 6) -> None:
+            cap_usd: float, workers: int = 6, criteria: str = "v1") -> None:
     guard_collect(set_name, confirm_paid, heldout_ok, confirm)
     if arm not in ARMS:
         raise SystemExit(f"refused: arm must be one of {ARMS}")
+    guard_criteria(arm, criteria)
     if cap_usd <= 0:
         raise SystemExit("refused: --cap-usd must be a positive step cap")
-    fz = hh.load_frozen()
+    fz = load_frozen_for(criteria)
     rows = rows_of(set_name)
-    dec = _decisions(set_name, rows, classify=True) if arm == "routed" else None
-    plan_ = assignment(fz, rows, dec, arm)
-    est = json.loads(EST_JSON.read_text()) if EST_JSON.exists() else estimate(write=True)
+    dec = _decisions(set_name, rows, classify=True, criteria=criteria) if arm == "routed" else None
+    plan_ = assignment(fz, rows, dec, arm, criteria)
+    if criteria == "v2":
+        est = estimate_v2(write=True)
+    else:
+        est = json.loads(EST_JSON.read_text()) if EST_JSON.exists() else estimate(write=True)
     # a rough per-arm high, used only as a pre-flight (the ledger cap still stops every call)
     high_total = est["total"]["high"]
     if models.spent_usd() + high_total + gm.HARD_MARGIN > models.budget_usd():
@@ -534,10 +650,10 @@ def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confi
                          f"+ ${gm.HARD_MARGIN} > cap ${models.budget_usd():.2f}")
     cm = cellmap()
     shapes = {c: tuple(fz["router"]["cells"][c]["request_shape"]) for c in (CHEAP, STRONG)}
-    p = arm_path(set_name, arm)
+    p = arm_path(set_name, arm, criteria)
     rec = json.loads(p.read_text()) if p.exists() else {}
     start = models.spent_usd()
-    os.environ["DEMO_STEP"] = f"arc.{set_name}.{arm}"
+    os.environ["DEMO_STEP"] = f"arc.{set_name}.{arm}" + (".v2" if criteria == "v2" else "")
     cl = models.client()
     todo = sorted(i for i in plan_ if i not in rec)
     by = {r["id"]: r for r in rows}
@@ -563,7 +679,8 @@ def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confi
                     continue
                 passed = sc.score_letter(a["text"], by[i]["expected"])
                 rec[i] = {**a, "slice": by[i]["slice"], "subset": by[i]["subset"], "cell": plan_[i],
-                          "pass": passed, **({"pred": dec[i]["pred"], "conf": dec[i]["conf"]} if dec else {})}
+                          "pass": passed, **({"pred": dec[i]["pred"], "conf": dec[i]["conf"]} if dec else {}),
+                          **({"criteria": "v2"} if criteria == "v2" else {})}
                 done += 1
                 if done % 25 == 0:
                     _save(p, rec)
@@ -585,11 +702,13 @@ def wilson(q: float, n: int, z: float = 1.96) -> list[float]:
     return [c - h, c + h]
 
 
-def analyse(set_name: str, boot: int = 2000) -> dict:
+def analyse(set_name: str, boot: int = 2000, criteria: str = "v1") -> dict:
     import frontier as fr
-    fz = hh.load_frozen()
+    if criteria == "v1":
+        raise SystemExit("refused: the ARC routed arm under plan D criteria (v1) is superseded; use --criteria v2")
+    fz = load_frozen_for(criteria)
     rows = {r["id"]: r for r in rows_of(set_name)}
-    recs = {a: json.loads(arm_path(set_name, a).read_text()) for a in ARMS}
+    recs = {a: json.loads(arm_path(set_name, a, criteria).read_text()) for a in ARMS}
     ids = sorted(rows)
     for a, d in recs.items():
         miss = [i for i in ids if i not in d or "pass" not in d[i]]
@@ -597,8 +716,13 @@ def analyse(set_name: str, boot: int = 2000) -> dict:
             raise SystemExit(f"{a}: {len(miss)} items without a scored answer")
     per = {a: {i: (int(bool(d[i]["pass"])), d[i]["cost_usd"], d[i]["latency_ms"], False) for i in ids}
            for a, d in recs.items()}
-    res = {"_label": f"{set_name} three-arm run, exact-match letter, no judge", "n": len(ids),
+    res = {"_label": f"{set_name} three-arm run, exact-match letter, no judge, routed criteria {criteria}",
+           "n": len(ids), "criteria": criteria,
            "router_config_sha256": fz["router_config_sha256"], "arms": {}, "paired": {}, "by_subset": {}}
+    if criteria == "v2":
+        dec = _decisions_v2(set_name, list(rows.values()))
+        res["routing_split"] = {"pred": dict(Counter(dec[i]["pred"] for i in ids)),
+                                "cell": dict(Counter(recs["routed"][i]["cell"] for i in ids))}
     for a, d in recs.items():
         mt = fr.metrics(per[a], ids)
         ans = sum(d[i]["cost_usd"] for i in ids)
@@ -626,11 +750,12 @@ def analyse(set_name: str, boot: int = 2000) -> dict:
     b = fr.boot_point(per["sonnet"], per["opus"], ids, boot)
     res["paired"]["sonnet_vs_opus"] = {**fr.rel_to(fr.metrics(per["sonnet"], ids),
                                                    fr.metrics(per["opus"], ids)), "ci95": b}
-    dest = outdir(set_name) / "result.json"
+    suffix = "" if criteria == "v1" else ".arc_v2"
+    dest = outdir(set_name) / f"result{suffix}.json"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(res, indent=1) + "\n")
     if set_name == "heldout_arc":
-        RESULT.write_text(json.dumps(res, indent=1) + "\n")
+        RESULT.with_name(f"heldout_arc.result{suffix}.json").write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps(res, indent=1))
     return res
 
@@ -645,19 +770,21 @@ def main() -> None:
     ap.add_argument("--heldout-authorised", action="store_true")
     ap.add_argument("--cap-usd", type=float, default=0.0)
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--criteria", default="v1", choices=CRITERIA,
+                    help="Decider criteria for the routed arm: v1 = plan D (superseded on ARC), v2 = derived (ARC)")
     a = ap.parse_args()
     if a.cmd == "verify":
-        verify()
+        verify(a.criteria)
     elif a.cmd == "plan":
         plan()
     elif a.cmd == "estimate":
-        estimate()
+        estimate_v2() if a.criteria == "v2" else estimate()
     elif a.cmd == "dry-run":
         dry_run()
     elif a.cmd == "collect":
-        collect(a.set, a.arm, a.confirm_paid, a.heldout_authorised, a.confirm, a.cap_usd, a.workers)
+        collect(a.set, a.arm, a.confirm_paid, a.heldout_authorised, a.confirm, a.cap_usd, a.workers, a.criteria)
     else:
-        analyse(a.set)
+        analyse(a.set, criteria=a.criteria)
 
 
 if __name__ == "__main__":

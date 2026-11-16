@@ -141,7 +141,10 @@ def test_estimate_stays_under_flag_and_matches_ledger():
     t = e["total"]
     assert 0 < t["low"] < t["expected"] < t["high"] < t["worst_at_cap"]
     assert e["flag_expected_exceeds_50"] is False
-    assert e["ledger_spent_usd"] == pytest.approx(226.0299, abs=5e-4)
+    # ledger grows with every paid ARC step; the estimate must report the live ledger
+    import models
+    assert e["ledger_spent_usd"] == pytest.approx(models.spent_usd(), abs=5e-4)
+    assert e["ledger_spent_usd"] >= 226.0299
     assert e["cap_usd"] == 500.0
     # three arms are priced; expected is well under $50 on this short-form analogue
     assert t["expected"] < 50

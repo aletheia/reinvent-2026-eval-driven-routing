@@ -1,0 +1,27 @@
+{
+ "_label": "ESTIMATE ($0): ARC routed arm under criteria v2, dev + held-out, priced from the measured always-arm cost of each item; NOT RUN.",
+ "split_known": false,
+ "per_set": {
+  "dev_arc": {
+   "n": 40,
+   "all_sonnet_usd": 0.069364,
+   "all_opus_usd": 0.1591788
+  },
+  "heldout_arc": {
+   "n": 300,
+   "all_sonnet_usd": 0.523878,
+   "all_opus_usd": 1.2526976
+  }
+ },
+ "warmup_usd_per_set": 0.015902,
+ "total": {
+  "low": 0.625046,
+  "expected": null,
+  "high": 1.8767845200000002
+ },
+ "ledger_spent_usd": 228.34141080999794,
+ "cap_usd": 500.0,
+ "remaining_usd": 271.6585891900021,
+ "flag_high_exceeds_10": false,
+ "v2_router_config_sha256": null
+}

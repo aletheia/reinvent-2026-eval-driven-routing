@@ -49,13 +49,14 @@ def decider_up() -> bool:
         return False
 
 
-def classify(text: str, client: httpx.Client | None = None, criteria: dict[str, str] | None = None) -> Decision:
+def classify(text: str, client: httpx.Client | None = None, criteria: dict[str, str] | None = None,
+             question: str | None = None) -> Decision:
     own = client is None
     client = client or httpx.Client(timeout=60)
     try:
         body = {
             "state": text,
-            "questions": {"slice": {"type": "choice", "instructions": QUESTION, "criteria": criteria or CRITERIA}},
+            "questions": {"slice": {"type": "choice", "instructions": question or QUESTION, "criteria": criteria or CRITERIA}},
         }
         t0 = time.perf_counter()
         r = client.post(DECIDER_URL, json=body)

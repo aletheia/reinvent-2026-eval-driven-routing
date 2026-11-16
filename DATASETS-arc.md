@@ -98,3 +98,53 @@ uv run python arc_run.py analyse --set heldout_arc
 
 `models.check_budget()` still stops every call at the $500 ledger cap. `--cap-usd` is an additional
 per-arm stop. Do not run the other three shortlisted datasets until Luca has seen the ARC result.
+
+## 6. Amendment, 16 Nov 2026: Decider criteria v2 for ARC (derived from dev only)
+
+**Why.** The routed arm first ran under the frozen plan D Decider criteria (`router.CRITERIA_DYNAMIC`,
+frozen hash `201743fe3dfe…f024c27`). Those criteria describe a customer-support assistant
+(faq / extraction / reasoning / out_of_scope). On ARC the Decider labelled 38 of 40 dev and 287 of 300
+held-out items `out_of_scope`, so the router could not tell ARC requests apart. Luca stopped the routed run
+and decided: "update decider categories with a prior automated evaluation of our evaluation set", then
+"Ok, let's try". This **is** a per-dataset change to the router, so it is recorded here as a deviation from
+section 3 ("same router, no per-dataset tuning"). The answer prompt, the model cells, the request shapes,
+the scorer and the always-Sonnet / always-Opus arms are unchanged.
+
+**What changed, and how (no held-out data).**
+
+1. Criteria (`demo/derive_criteria.py derive`, phase A, run 16 Nov 2026 14:16 Europe/Rome): one call to the
+   plan D cheap cell (Sonnet 5.5, `global.anthropic.claude-sonnet-5-5`) with the 40 `dev_arc` prompts only,
+   asking for 3 to 5 request categories (name + one-line description of the kind of request, not the
+   answer). Gold answers were not in the prompt. The model rejected `temperature`, so the model default was
+   used; Bedrock Converse has no seed. The raw response, parsed criteria and sha256s are in
+   `demo/data/criteria.arc.v2.json` (criteria sha256 `ab1a3ef0…dee6e04a`). Cost $0.0128 (ledger step
+   `arc.derive_criteria.v2`). The Decider question becomes "Which kind of request is this?" (plan D:
+   "Which kind of customer-support request is this?").
+2. Tier map (`derive_criteria.py split` + `freeze`, phase B, pending): the local Decider labels the dev items
+   with the v2 criteria (on Luca's Mac, $0). Rule, fixed before any v2 decision existed:
+   a category goes to the strong tier (always Opus) if Opus passed more dev items of that category than
+   Sonnet did, or if no dev item falls in it; otherwise it goes to the cheap tier when the Decider
+   confidence is at least the plan D threshold (0.9, unchanged) and falls back UP to Opus below it.
+   Only dev decisions and the existing dev always-Sonnet / always-Opus records are read.
+3. Freeze: `demo/data/frozen_router.arc.v2.json` with its own `router_config_sha256`. It copies the plan D
+   router config and replaces only the Decider question, criteria and per-type policy; it records the plan
+   D hash, the criteria file hash, the dev decisions hash and `heldout_used: false`. The plan D frozen file
+   and its hash are not edited. `arc_run.py --criteria v2` uses this file and
+   `router_decisions.arc_v2.{set}.json`; routed records go to `data/arc/{set}/routed.arc_v2.json`.
+
+**Held-out.** The held-out routed arm had answered 25 of 300 items under the old criteria when it was
+stopped. Those 25 answers are discarded and not analysed; they are kept, with the old decisions and the 40
+old dev routed answers, in `demo/data/arc/superseded_criteria_v1/` (README there). The held-out routed arm
+is run **once**, in full, under v2. The ARC routed arm under v1 is refused by the runner from now on. The
+held-out comparison of record is routed (v2) vs the existing always-Sonnet and always-Opus held-out arms.
+
+v2 run, after phase B is frozen and committed:
+
+```
+cd demo
+uv run python arc_run.py verify --criteria v2
+uv run python arc_run.py estimate --criteria v2
+uv run python arc_run.py collect --criteria v2 --set dev_arc --arm routed --confirm-paid --cap-usd 20
+uv run python arc_run.py collect --criteria v2 --set heldout_arc --arm routed --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
+uv run python arc_run.py analyse --criteria v2 --set heldout_arc
+```
