@@ -52,6 +52,8 @@ SETS = {
     "heldout_bbh": DATA_DIR / "heldout_bbh.jsonl",
     "dev_drop": DATA_DIR / "dev_drop.jsonl",
     "heldout_drop": DATA_DIR / "heldout_drop.jsonl",
+    "dev_hotpotqa": DATA_DIR / "dev_hotpotqa.jsonl",
+    "heldout_hotpotqa": DATA_DIR / "heldout_hotpotqa.jsonl",
 }
 # live50 keeps its historical artifact names, so the cached numbers behind the slides stay where they were.
 BENCHMARK_OUT = {

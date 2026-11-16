@@ -366,6 +366,38 @@ def score_drop(answer: str, golds: list[dict]) -> dict:
     return {"pass": best_f1 >= DROP_PASS_F1, "em": best_em, "f1": best_f1, "pred": pred}
 
 
+# ------------------------------------------------------------------ HotpotQA (official answer metric, vendored verbatim)
+HOTPOT_PASS_F1 = 0.8
+_HOTPOT = None
+
+
+def _hotpot():
+    global _HOTPOT
+    if _HOTPOT is None:
+        man = json.loads((VENDOR / "hotpot_eval" / "VENDOR.json").read_text())
+        for name, sha in man["files_sha256"].items():
+            if hashlib.sha256((VENDOR / "hotpot_eval" / name).read_bytes()).hexdigest() != sha:
+                raise SystemExit(f"vendored hotpot_eval/{name} changed")
+        if str(VENDOR) not in sys.path:
+            sys.path.insert(0, str(VENDOR))
+        sys.modules.setdefault("ujson", json)   # only its file-reading main uses ujson
+        from hotpot_eval import hotpot_evaluate_v1  # noqa: PLC0415
+        _HOTPOT = hotpot_evaluate_v1
+    return _HOTPOT
+
+
+def score_hotpot(answer: str, expected: str) -> dict:
+    """Official exact_match_score / f1_score on the last 'Final answer:' line. PASS = F1 >= 0.8."""
+    h = _hotpot()
+    f = final_line(answer)
+    if f is None:
+        lines = [x for x in (answer or "").splitlines() if x.strip()]
+        f = lines[-1] if lines else ""
+    pred = re.sub(r"[*`]", "", f).strip()
+    f1 = float(h.f1_score(pred, expected)[0])
+    return {"pass": f1 >= HOTPOT_PASS_F1, "em": float(h.exact_match_score(pred, expected)), "f1": f1, "pred": pred}
+
+
 # ------------------------------------------------------------------ dispatch
 def score_row(r: dict, answer: str, bcb_py: str | None = None) -> dict:
     m = r["metric"]
@@ -379,6 +411,8 @@ def score_row(r: dict, answer: str, bcb_py: str | None = None) -> dict:
         return score_mc(answer, r["expected"])
     if m == "drop_f1>=0.8":
         return score_drop(answer, r["expected"])
+    if m == "hotpot_f1>=0.8":
+        return score_hotpot(answer, r["expected"])
     if m == "bbh_exact_match":
         return score_bbh(answer, r["expected"])
     raise ValueError(f"unknown metric {m}")

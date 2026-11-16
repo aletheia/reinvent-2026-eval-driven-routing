@@ -20,8 +20,9 @@ import build_squad as bsq  # noqa: E402
 import build_mmlu_pro as bmmp  # noqa: E402
 import build_bbh as bbbh  # noqa: E402
 import build_drop as bdrop  # noqa: E402
+import build_hotpotqa as bhp  # noqa: E402
 
-BUILDERS = {"squad": bsq, "ifeval": bife, "bcb": bbcb, "mmlupro": bmmp, "bbh": bbbh, "drop": bdrop}
+BUILDERS = {"squad": bsq, "ifeval": bife, "bcb": bbcb, "mmlupro": bmmp, "bbh": bbbh, "drop": bdrop, "hotpotqa": bhp}
 
 
 @pytest.mark.parametrize("name", list(C.DATASETS))
@@ -183,3 +184,9 @@ def test_drop_scorer():
     assert not sc.score_drop("Final answer: Chaz Schilens", g)["pass"]          # half the spans: F1 0.5
     n = [{"number": "12", "date": {"day": "", "month": "", "year": ""}, "spans": []}]
     assert sc.score_drop("Final answer: 12.", n)["pass"] and not sc.score_drop("Final answer: 13", n)["pass"]
+
+
+def test_hotpot_scorer():
+    assert sc.score_hotpot("x\nFinal answer: **the Ed Wood**", "Ed Wood")["pass"]
+    assert not sc.score_hotpot("Final answer: no", "yes")["pass"]
+    assert not sc.score_hotpot("Final answer: yes, both were American", "yes")["pass"]   # official yes/no rule

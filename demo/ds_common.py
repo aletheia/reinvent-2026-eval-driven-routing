@@ -78,6 +78,13 @@ DATASETS = {
         "analogue_slices": ("long_doc_qa", "math_hard"), "analogue_out_scale": None,
         "max_tokens": {"opus-5.5:medium": 4000, "sonnet-5.5:medium": 4000},   # same reasoning as mmlupro
     },
+    "hotpotqa": {
+        "label": "HotpotQA (distractor)", "dev": "dev_hotpotqa", "heldout": "heldout_hotpotqa",
+        "manifest": "hotpotqa.manifest.json", "doc": "DATASETS-hotpotqa.md", "metric": "hotpot_f1>=0.8",
+        "strata": ("bridge", "comparison"),
+        "analogue_slices": ("long_doc_qa",), "analogue_out_scale": None,
+        "max_tokens": {"opus-5.5:medium": 4000, "sonnet-5.5:medium": 4000},   # same reasoning as mmlupro
+    },
 }
 
 

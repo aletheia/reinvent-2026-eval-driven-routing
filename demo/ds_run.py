@@ -270,7 +270,7 @@ def gold_answer(r: dict) -> str | None:
         import scorers_ds as _s  # noqa: PLC0415
         g = _s._drop().answer_json_to_strings(r["expected"][0])[0]
         return "Final answer: " + " | ".join(g)
-    if m in ("exact_match_letter_aj", "bbh_exact_match"):
+    if m in ("exact_match_letter_aj", "bbh_exact_match", "hotpot_f1>=0.8"):
         return f"Final answer: {r['expected']}"
     if m == "bcb_unit_tests_pass@1":
         return f"```python\n{r['code_prompt']}\n{r['canonical_solution']}\n```"
