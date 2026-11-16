@@ -23,7 +23,6 @@ ROOT = HERE.parent
 OUT_MD = ROOT / "BENCHMARK.md"
 OUT_DIR = ROOT / "docs" / "benchmark"
 
-# Display order matches RESULTS-more-datasets.md.
 ROWS = [
     ("arc", "ARC", "ARC (Easy+Challenge)", HERE / "data/summary/arc.result.arc_v2.08c4744.json"),
     ("squad", "SQuAD 2.0", "SQuAD 2.0", HERE / "data/squad/heldout_squad.result.json"),
@@ -38,23 +37,18 @@ ROWS = [
 
 ARMS = ("luna", "sonnet", "opus", "routed")
 ARM_LABEL = {"luna": "Luna", "sonnet": "Sonnet", "opus": "Opus", "routed": "Routed"}
-# Colour-blind-safe-ish qualitative palette (Okabe–Ito-inspired).
 ARM_COLOR = {
     "luna": "#009E73",
     "sonnet": "#0072B2",
     "opus": "#000000",
     "routed": "#E69F00",
 }
-GOOD = "#009E73"   # cheaper / faster / more accurate
-BAD = "#D55E00"    # pricier / slower / less accurate
-NEUTRAL = "#7A7A7A"
+BAR = "#0072B2"
+P50_COLOR = "#0072B2"
+P95_COLOR = "#E69F00"
 INK = "#1A1A1A"
 GRID = "#D9D9D9"
-WIN_FILL = "#C8E6D0"
-TIE_FILL = "#EEEEEE"
-LOSS_FILL = "#F5D0C5"
-
-MINUS = "\u2212"  # typographic minus
+MINUS = "\u2212"
 
 
 def minusify(s: str) -> str:
@@ -82,9 +76,15 @@ def rate(x: float) -> str:
 
 
 def usd(x: float) -> str:
-    if x < 0.1:
+    if abs(x) < 0.1:
         return f"${x:.4f}"
     return f"${x:.2f}"
+
+
+def usd1000(x: float) -> str:
+    # Signed dollars: positive = saved relative to the baseline, per 1,000 answers.
+    sign = "+" if x >= 0 else MINUS
+    return f"{sign}${abs(x):.2f}"
 
 
 def sec(ms: float) -> str:
@@ -94,40 +94,21 @@ def sec(ms: float) -> str:
     return f"{s:.1f} s"
 
 
-def call_acc(lo: float, hi: float) -> str:
-    if lo > 0:
-        return "better"
-    if hi < 0:
-        return "worse"
-    return "as good"
+def exchange_rate(dpp: float, dcost: float) -> float | None:
+    """% cost saved per accuracy point given up.
+
+    Only defined when Routed is both less accurate (dpp < 0) and cheaper
+    (dcost < 0). Otherwise None (rendered as n/a). Never invented.
+    """
+    if dpp < 0 and dcost < 0:
+        return (-dcost) / (-dpp)
+    return None
 
 
-def call_cost(lo: float, hi: float) -> str:
-    if hi < 0:
-        return "cheaper"
-    if lo > 0:
-        return "pricier"
-    return "similar cost"
-
-
-def call_lat(lo: float, hi: float) -> str:
-    if hi < 0:
-        return "faster"
-    if lo > 0:
-        return "slower"
-    return "similar"
-
-
-def score(call: str) -> str:
-    if call in {"better", "cheaper", "faster"}:
-        return "win"
-    if call in {"worse", "pricier", "slower"}:
-        return "loss"
-    return "tie"
-
-
-def verdict(cost: str, acc: str) -> str:
-    return f"{cost}, {acc}"
+def fmt_exchange(x: float | None) -> str:
+    if x is None:
+        return "n/a"
+    return minusify(f"{x:.1f}% / pp")
 
 
 def n_opus(cells: dict) -> int:
@@ -167,11 +148,14 @@ def load_row(key: str, short: str, label: str, path: Path) -> dict:
     for baseline in ("sonnet", "opus"):
         p = paired[f"routed_vs_{baseline}"]
         ci = p["ci95"]
+        dpp = p["dquality_pp"]
+        dcost = p["dcost_pct"]
+        saved = (arms[baseline]["answers_usd"] - arms["routed"]["answers_usd"]) / j["n"] * 1000
         row["vs"][baseline] = {
-            "dquality_pp": p["dquality_pp"],
+            "dquality_pp": dpp,
             "dquality_pp_lo": ci["dquality_pp"]["lo95"],
             "dquality_pp_hi": ci["dquality_pp"]["hi95"],
-            "dcost_pct": p["dcost_pct"],
+            "dcost_pct": dcost,
             "dcost_lo": ci["dcost_pct"]["lo95"],
             "dcost_hi": ci["dcost_pct"]["hi95"],
             "dp50_pct": p["dp50_pct"],
@@ -180,16 +164,9 @@ def load_row(key: str, short: str, label: str, path: Path) -> dict:
             "dp95_pct": p["dp95_pct"],
             "dp95_lo": ci["dp95_pct"]["lo95"],
             "dp95_hi": ci["dp95_pct"]["hi95"],
+            "usd_per_1000": saved,
+            "exchange": exchange_rate(dpp, dcost),
         }
-        v = row["vs"][baseline]
-        v["acc_call"] = call_acc(v["dquality_pp_lo"], v["dquality_pp_hi"])
-        v["cost_call"] = call_cost(v["dcost_lo"], v["dcost_hi"])
-        v["lat_call"] = call_lat(v["dp50_lo"], v["dp50_hi"])  # median is the latency dimension
-        v["lat_p95_call"] = call_lat(v["dp95_lo"], v["dp95_hi"])
-        v["acc_score"] = score(v["acc_call"])
-        v["cost_score"] = score(v["cost_call"])
-        v["lat_score"] = score(v["lat_call"])
-        v["verdict"] = verdict(v["cost_call"], v["acc_call"])
     return row
 
 
@@ -205,17 +182,19 @@ def load_all() -> list[dict]:
 def aggregates(rows: list[dict]) -> dict:
     tot_usd = {a: sum(r["arms"][a]["answers_usd"] for r in rows) for a in ARMS}
     mean_pr = {a: sum(r["arms"][a]["pass_rate"] for r in rows) / len(rows) for a in ARMS}
-    tot_pass = {a: sum(r["arms"][a]["pass"] for r in rows) for a in ARMS}
     tot_n = sum(r["n"] for r in rows)
-    return {"usd": tot_usd, "mean_pr": mean_pr, "pass": tot_pass, "n": tot_n, "n_datasets": len(rows)}
-
-
-def count_scores(rows: list[dict], baseline: str, dim: str) -> dict[str, int]:
-    key = {"accuracy": "acc_score", "cost": "cost_score", "latency": "lat_score"}[dim]
-    out = {"win": 0, "tie": 0, "loss": 0}
-    for r in rows:
-        out[r["vs"][baseline][key]] += 1
-    return out
+    vs = {}
+    for b in ("sonnet", "opus"):
+        dpp = 100 * (mean_pr["routed"] - mean_pr[b])
+        dcost = 100 * (tot_usd["routed"] / tot_usd[b] - 1)
+        saved = (tot_usd[b] - tot_usd["routed"]) / tot_n * 1000
+        vs[b] = {
+            "dquality_pp": dpp,
+            "dcost_pct": dcost,
+            "usd_per_1000": saved,
+            "exchange": exchange_rate(dpp, dcost),
+        }
+    return {"usd": tot_usd, "mean_pr": mean_pr, "n": tot_n, "n_datasets": len(rows), "vs": vs}
 
 
 def style_rc() -> None:
@@ -244,16 +223,8 @@ def style_rc() -> None:
     })
 
 
-def _bar_color(value: float, good_when_negative: bool) -> str:
-    if abs(value) < 1e-12:
-        return NEUTRAL
-    good = value < 0 if good_when_negative else value > 0
-    return GOOD if good else BAD
-
-
 def plot_delta_panels(rows: list[dict], field: str, lo: str, hi: str, xlabel: str,
-                      path: Path, good_when_negative: bool, fmt) -> None:
-    """Two-panel horizontal bars with 95% CI, vs Sonnet | vs Opus."""
+                      path: Path, fmt) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(11.2, 5.4), sharey=True)
     labels = [r["short"] for r in rows][::-1]
     y = list(range(len(rows)))
@@ -264,9 +235,8 @@ def plot_delta_panels(rows: list[dict], field: str, lo: str, hi: str, xlabel: st
         vals = [r["vs"][baseline][field] for r in rows][::-1]
         los = [r["vs"][baseline][lo] for r in rows][::-1]
         his = [r["vs"][baseline][hi] for r in rows][::-1]
-        colors = [_bar_color(v, good_when_negative) for v in vals]
         xerr = [[v - l for v, l in zip(vals, los)], [h - v for v, h in zip(vals, his)]]
-        ax.barh(y, vals, color=colors, height=0.66, zorder=3)
+        ax.barh(y, vals, color=BAR, height=0.66, zorder=3)
         ax.errorbar(vals, y, xerr=xerr, fmt="none", ecolor=INK, elinewidth=0.9,
                     capsize=2.4, capthick=0.9, zorder=4)
         ax.axvline(0, color=INK, lw=0.8, zorder=2)
@@ -274,15 +244,11 @@ def plot_delta_panels(rows: list[dict], field: str, lo: str, hi: str, xlabel: st
         ax.set_xlabel(xlabel)
         ax.set_title(title)
         ax.grid(axis="x", zorder=0)
-        # light value labels just beyond the CI
         for yi, v, l, h in zip(y, vals, los, his):
             edge = h if v >= 0 else l
             ha = "left" if v >= 0 else "right"
-            dx = 0.4 if v >= 0 else -0.4
-            # dx in data units is awkward across scales; use annotate with offset points
             ax.annotate(fmt(v), (edge, yi), xytext=(6 if v >= 0 else -6, 0),
                         textcoords="offset points", ha=ha, va="center", fontsize=8, color=INK)
-        # expand x a bit for labels
         xmin = min(los + [0])
         xmax = max(his + [0])
         pad = 0.18 * (xmax - xmin if xmax != xmin else 1)
@@ -294,15 +260,14 @@ def plot_delta_panels(rows: list[dict], field: str, lo: str, hi: str, xlabel: st
 
 
 def plot_latency_panels(rows: list[dict], path: Path) -> None:
-    """Grouped horizontal bars: p50 and p95 \u0394% with CI, vs Sonnet | vs Opus."""
     fig, axes = plt.subplots(1, 2, figsize=(11.2, 6.2), sharey=True)
     labels = [r["short"] for r in rows][::-1]
     y = list(range(len(rows)))
     offset = 0.18
     height = 0.32
     series = [
-        ("p50 (median)", "dp50_pct", "dp50_lo", "dp50_hi", "#0072B2"),
-        ("p95", "dp95_pct", "dp95_lo", "dp95_hi", "#E69F00"),
+        ("p50 (median)", "dp50_pct", "dp50_lo", "dp50_hi", P50_COLOR),
+        ("p95", "dp95_pct", "dp95_lo", "dp95_hi", P95_COLOR),
     ]
     for ax, baseline, title in (
         (axes[0], "sonnet", "Routed vs Sonnet"),
@@ -320,7 +285,7 @@ def plot_latency_panels(rows: list[dict], path: Path) -> None:
                         capsize=2.0, capthick=0.8, zorder=4)
         ax.axvline(0, color=INK, lw=0.8, zorder=2)
         ax.set_yticks(y, labels)
-        ax.set_xlabel("latency \u0394% (negative = Routed faster)")
+        ax.set_xlabel("latency change, % (left of zero = time saved)")
         ax.set_title(title)
         ax.grid(axis="x", zorder=0)
         all_lo = [r["vs"][baseline][k] for r in rows for k in ("dp50_lo", "dp95_lo")]
@@ -328,69 +293,78 @@ def plot_latency_panels(rows: list[dict], path: Path) -> None:
         xmin, xmax = min(all_lo + [0]), max(all_hi + [0])
         pad = 0.12 * (xmax - xmin if xmax != xmin else 1)
         ax.set_xlim(xmin - pad, xmax + pad)
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 1.01), fontsize=9)
-    fig.suptitle("Latency \u0394% for p50 and p95  \u00b7  whiskers are paired-bootstrap 95% CI",
+    handles, labels_ = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels_, loc="upper center", ncol=2, frameon=False,
+               bbox_to_anchor=(0.5, 1.01), fontsize=9)
+    fig.suptitle("Latency change, % for p50 and p95  \u00b7  whiskers are paired-bootstrap 95% CI",
                  fontsize=11, y=1.06)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     fig.savefig(path)
     plt.close(fig)
 
 
-def plot_scatter(rows: list[dict], path: Path) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(11.2, 5.6), sharey=True)
+def plot_tradeoff_scatter(rows: list[dict], path: Path) -> None:
+    """Accuracy \u0394pp vs cost \u0394%, with paired-bootstrap 95% CI whiskers."""
+    fig, axes = plt.subplots(1, 2, figsize=(11.2, 5.8), sharey=False)
+    offsets = {
+        ("sonnet", "ARC"): (-28, -12),
+        ("sonnet", "SQuAD 2.0"): (6, 6),
+        ("sonnet", "IFEval"): (-8, 10),
+        ("sonnet", "BigCodeBench"): (-78, 6),
+        ("sonnet", "MMLU-Pro"): (6, -12),
+        ("sonnet", "BBH"): (6, -12),
+        ("sonnet", "DROP"): (6, -12),
+        ("sonnet", "CLINC150"): (6, -12),
+        ("sonnet", "Banking77"): (6, -14),
+        ("opus", "ARC"): (6, 6),
+        ("opus", "SQuAD 2.0"): (6, -14),
+        ("opus", "IFEval"): (-40, -14),
+        ("opus", "BigCodeBench"): (-78, -12),
+        ("opus", "MMLU-Pro"): (6, -12),
+        ("opus", "BBH"): (6, -12),
+        ("opus", "DROP"): (6, 6),
+        ("opus", "CLINC150"): (6, 6),
+        ("opus", "Banking77"): (6, 6),
+    }
     for ax, baseline, title in (
         (axes[0], "sonnet", "Routed vs Sonnet"),
         (axes[1], "opus", "Routed vs Opus"),
     ):
         xs = [r["vs"][baseline]["dcost_pct"] for r in rows]
         ys = [r["vs"][baseline]["dquality_pp"] for r in rows]
+        xlo = [r["vs"][baseline]["dcost_lo"] for r in rows]
+        xhi = [r["vs"][baseline]["dcost_hi"] for r in rows]
+        ylo = [r["vs"][baseline]["dquality_pp_lo"] for r in rows]
+        yhi = [r["vs"][baseline]["dquality_pp_hi"] for r in rows]
         ax.axvline(0, color=INK, lw=0.8, zorder=1)
         ax.axhline(0, color=INK, lw=0.8, zorder=1)
-        # shade the "cheaper and more accurate" quadrant
-        ax.axhspan(0, 40, xmin=0, xmax=0, color="none")  # no-op; fill after limits
-        ax.scatter(xs, ys, s=64, c=ARM_COLOR["routed"], zorder=3, edgecolors=INK, linewidths=0.4)
-        # Manual offsets to keep labels off the dots and off each other.
-        offsets = {
-            ("sonnet", "ARC"): (-28, -12),
-            ("sonnet", "SQuAD 2.0"): (6, 6),
-            ("sonnet", "IFEval"): (-8, 10),
-            ("sonnet", "BigCodeBench"): (-78, 6),
-            ("sonnet", "MMLU-Pro"): (6, -12),
-            ("sonnet", "BBH"): (6, -12),
-            ("sonnet", "DROP"): (6, -12),
-            ("sonnet", "CLINC150"): (6, -12),
-            ("sonnet", "Banking77"): (6, -14),
-            ("opus", "ARC"): (6, 6),
-            ("opus", "SQuAD 2.0"): (6, -14),
-            ("opus", "IFEval"): (-40, -14),
-            ("opus", "BigCodeBench"): (-78, -12),
-            ("opus", "MMLU-Pro"): (6, -12),
-            ("opus", "BBH"): (6, -12),
-            ("opus", "DROP"): (6, 6),
-            ("opus", "CLINC150"): (6, 6),
-            ("opus", "Banking77"): (6, 6),
-        }
+        ax.errorbar(
+            xs, ys,
+            xerr=[[x - a for x, a in zip(xs, xlo)], [b - x for x, b in zip(xs, xhi)]],
+            yerr=[[y - a for y, a in zip(ys, ylo)], [b - y for y, b in zip(ys, yhi)]],
+            fmt="o", color=ARM_COLOR["routed"], ecolor=INK, elinewidth=0.7,
+            capsize=2.0, capthick=0.7, markersize=7, zorder=3,
+            markeredgecolor=INK, markeredgewidth=0.4,
+        )
         for r, x, y in zip(rows, xs, ys):
             dx, dy = offsets[(baseline, r["short"])]
             ax.annotate(r["short"], (x, y), textcoords="offset points", xytext=(dx, dy),
                         fontsize=8, color=INK)
-        ax.set_xlabel("cost \u0394% (negative = Routed cheaper)")
+        ax.set_xlabel("cost change, % (left of zero = money saved)")
+        ax.set_ylabel("accuracy change, pp (below zero = points given up)")
         ax.set_title(title)
         ax.grid(True, zorder=0)
-    axes[0].set_ylabel("accuracy \u0394pp (positive = Routed more accurate)")
-    # shade after autoscale
-    for ax in axes:
         xmin, xmax = ax.get_xlim()
         ymin, ymax = ax.get_ylim()
-        # pad a little
         ax.set_xlim(min(xmin, -5), max(xmax, 5))
         ax.set_ylim(min(ymin, -2), max(ymax, 2))
         xmin, xmax = ax.get_xlim()
         ymin, ymax = ax.get_ylim()
-        ax.fill_between([xmin, 0], 0, ymax, color=GOOD, alpha=0.08, zorder=0)
-        ax.fill_between([0, xmax], ymin, 0, color=BAD, alpha=0.06, zorder=0)
-    fig.suptitle("Accuracy \u0394pp vs cost \u0394%  \u00b7  shaded: cheaper and more accurate (upper left)",
+        # The quadrant Luca is asking about: points given up, money saved.
+        ax.fill_between([xmin, 0], ymin, 0, color=BAR, alpha=0.06, zorder=0)
+        ax.text(xmin + 0.04 * (xmax - xmin), ymin + 0.06 * (ymax - ymin),
+                "points given up,\nmoney saved", fontsize=8, color=INK, alpha=0.7)
+    fig.suptitle("Points given up vs money saved  \u00b7  whiskers are paired-bootstrap 95% CI",
                  fontsize=11, y=1.02)
     fig.tight_layout()
     fig.savefig(path)
@@ -398,7 +372,7 @@ def plot_scatter(rows: list[dict], path: Path) -> None:
 
 
 def plot_pass_rates(rows: list[dict], path: Path) -> None:
-    fig, ax = plt.subplots(figsize=(11.2, 5.2))
+    fig, ax = plt.subplots(figsize=(11.2, 5.6))
     n = len(rows)
     x = list(range(n))
     width = 0.18
@@ -439,236 +413,188 @@ def plot_routing_split(rows: list[dict], path: Path) -> None:
     plt.close(fig)
 
 
-def plot_scorecard(rows: list[dict], path: Path) -> None:
-    """Win / tie / loss on accuracy, cost, and latency (p50) vs each baseline."""
-    dims = [("acc_score", "accuracy"), ("cost_score", "cost"), ("lat_score", "latency p50")]
-    col_labels = [f"vs Sonnet\n{d}" for _, d in dims] + [f"vs Opus\n{d}" for _, d in dims]
-    data = []
-    for r in rows:
-        data.append([r["vs"]["sonnet"][k] for k, _ in dims] + [r["vs"]["opus"][k] for k, _ in dims])
-    color = {"win": WIN_FILL, "tie": TIE_FILL, "loss": LOSS_FILL}
-    text_color = {"win": "#0B5A2A", "tie": INK, "loss": "#8A2B12"}
-    fig, ax = plt.subplots(figsize=(11.2, 5.8))
-    ax.set_xlim(0, 6)
-    ax.set_ylim(0, len(rows))
-    ax.set_xticks([i + 0.5 for i in range(6)], col_labels, rotation=0, ha="center")
-    ax.set_yticks([len(rows) - 1 - i + 0.5 for i in range(len(rows))], [r["short"] for r in rows])
-    ax.tick_params(length=0)
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-    for i, row in enumerate(data):
-        yi = len(rows) - 1 - i
-        for j, val in enumerate(row):
-            ax.add_patch(plt.Rectangle((j, yi), 1, 1, facecolor=color[val],
-                                       edgecolor="white", linewidth=1.2))
-            ax.text(j + 0.5, yi + 0.5, val, ha="center", va="center", fontsize=9,
-                    color=text_color[val], fontweight="bold")
-    ax.set_title("Scorecard: win / tie / loss on each dimension (CI-based; latency uses p50)")
-    fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
-
-
-def md_vs_table(rows: list[dict], baseline: str, baseline_label: str) -> list[str]:
-    b = baseline
-    bl = baseline_label
+def md_diff_table(rows: list[dict], baseline: str, baseline_label: str) -> list[str]:
     lines = [
-        f"| dataset | n | Routed | {bl} | \u0394pp | 95% CI | Routed $ | {bl} $ | cost \u0394% | 95% CI | Routed p50 | {bl} p50 | p50 \u0394% | 95% CI | verdict |",
-        "|---|---:|---:|---:|---:|---|---:|---:|---:|---|---:|---:|---:|---|---|",
+        f"| dataset | n | Acc. \u0394pp | 95% CI | Cost \u0394% | 95% CI | USD saved / 1,000 answers | p50 \u0394% | 95% CI | p95 \u0394% | % cost saved per pp given up |",
+        "|---|---:|---:|---|---:|---|---:|---:|---|---:|---|",
     ]
-    for r in rows:
-        a_r, a_b = r["arms"]["routed"], r["arms"][b]
-        v = r["vs"][b]
-        lines.append(
-            f"| {r['label']} | {r['n']} | {rate(a_r['pass_rate'])} | {rate(a_b['pass_rate'])} | "
-            f"{pp(v['dquality_pp'])} | {ci_pp(v['dquality_pp_lo'], v['dquality_pp_hi'])} | "
-            f"{usd(a_r['answers_usd'])} | {usd(a_b['answers_usd'])} | {pct1(v['dcost_pct'])} | "
-            f"{ci_pct(v['dcost_lo'], v['dcost_hi'])} | {sec(a_r['p50_ms'])} | {sec(a_b['p50_ms'])} | "
-            f"{pct1(v['dp50_pct'])} | {ci_pct(v['dp50_lo'], v['dp50_hi'])} | {v['verdict']} |"
-        )
-    return lines
-
-
-def md_dim_table(rows: list[dict], baseline: str, field: str, lo: str, hi: str,
-                 fmt, extra_cols: list[tuple[str, callable]] | None = None) -> list[str]:
-    header = ["dataset", "n", "\u0394", "95% CI", "call"]
-    extras = extra_cols or []
-    for name, _ in extras:
-        header.insert(-1, name) if False else None
-    # keep extras before call
-    names = ["dataset", "n"] + [n for n, _ in extras] + ["\u0394", "95% CI", "call"]
-    align = ["---|", "---:|"] + ["---:|" if "s" in n.lower() or "$" in n or "\u0394" in n or "p5" in n else "---|"
-                                  for n, _ in extras] + ["---:|", "---|", "---|"]
-    # simpler fixed alignment
-    lines = [
-        "| " + " | ".join(names) + " |",
-        "|" + "|".join(["---" if i < 1 else "---:" if i != len(names) - 1 and i != len(names) - 2 else "---"
-                        for i in range(len(names))]) + "|",
-    ]
-    # Fix alignment row more carefully
-    aligns = ["---", "---:"] + ["---:" for _ in extras] + ["---:", "---", "---"]
-    lines[1] = "|" + "|".join(aligns) + "|"
     for r in rows:
         v = r["vs"][baseline]
-        extra_vals = [fn(r, v) for _, fn in extras]
-        if field.startswith("dquality"):
-            call = v["acc_call"]
-        elif field.startswith("dcost"):
-            call = v["cost_call"]
-        elif field.startswith("dp50"):
-            call = v["lat_call"]
-        else:
-            call = v["lat_p95_call"]
-        cells = [r["label"], str(r["n"]), *extra_vals, fmt(v[field]),
-                 (ci_pp if field.startswith("dquality") else ci_pct)(v[lo], v[hi]), call]
-        lines.append("| " + " | ".join(cells) + " |")
+        lines.append(
+            f"| {r['label']} | {r['n']} | {pp(v['dquality_pp'])} | "
+            f"{ci_pp(v['dquality_pp_lo'], v['dquality_pp_hi'])} | {pct1(v['dcost_pct'])} | "
+            f"{ci_pct(v['dcost_lo'], v['dcost_hi'])} | {usd1000(v['usd_per_1000'])} | "
+            f"{pct1(v['dp50_pct'])} | {ci_pct(v['dp50_lo'], v['dp50_hi'])} | "
+            f"{pct1(v['dp95_pct'])} | {fmt_exchange(v['exchange'])} |"
+        )
     return lines
 
 
 def write_markdown(rows: list[dict], agg: dict, images: dict[str, str]) -> str:
-    cs_s = {d: count_scores(rows, "sonnet", d) for d in ("accuracy", "cost", "latency")}
-    cs_o = {d: count_scores(rows, "opus", d) for d in ("accuracy", "cost", "latency")}
-
-    def tally(c: dict) -> str:
-        return f"{c['win']} win / {c['tie']} tie / {c['loss']} loss"
-
-    # hashes (short, as in RESULTS-more-datasets.md)
     hash_bits = ", ".join(f"{r['label']} `{r['router_config_sha256'][:8]}`" for r in rows)
-
     headline = (
-        "Always picking the most powerful model is a habit that comes from flat-rate desktop plans, "
-        "where Opus and Luna feel like they cost the same. Under pay-as-you-go they do not. This "
-        "benchmark puts an automatically tuned router \u2014 Luna or Opus, never Sonnet, with rules "
-        "frozen from 40 dev items \u2014 next to always-Sonnet and always-Opus on nine held-out "
-        "datasets. Accuracy, cost, and latency are given equal weight. Against Opus, routing is "
-        "cheaper and faster on every dataset; it trails on accuracy on eight of nine, with DROP the "
-        "exception (a 2-point gap whose 95% confidence interval includes zero). Against Sonnet the "
-        "tradeoff depends on the dataset: Banking77 is cheaper and faster with no measurable accuracy "
-        "loss; IFEval is faster with no measurable difference in accuracy or cost; BigCodeBench is 22 "
-        "points more accurate but more than three times as expensive and more than twice as slow; "
-        "MMLU-Pro and BIG-Bench Hard show where a router tuned on 40 dev items goes wrong."
+        "This report is about the difference, not about winning or losing. "
+        "An automatically tuned router \u2014 Luna or Opus, never Sonnet, with rules frozen from 40 "
+        "dev items \u2014 is compared with always-Sonnet and always-Opus on nine held-out datasets. "
+        "For each dataset the tables show how many accuracy points Routed gives up (\u0394pp, with a "
+        "95% CI), how much cost changes (\u0394%, and dollars saved per 1,000 answers), and how much "
+        "latency changes (p50 and p95 \u0394%). Where Routed is both less accurate and cheaper, an "
+        "exchange rate is given: the percent of cost saved per accuracy point given up. Elsewhere "
+        "that cell is n/a. Whether a few points of accuracy are worth the saving is for the reader "
+        "to decide."
     )
-
     lines = [
         "# COM322 Benchmark: Routed vs Sonnet and Routed vs Opus",
         "",
-        "Measured held-out numbers only. No new Bedrock calls. Accuracy, cost, and latency have equal weight. "
-        "A \u0394 whose paired-bootstrap 95% CI spans 0 is a tie (\u201cas good\u201d / \u201csimilar cost\u201d / \u201csimilar\u201d latency). "
-        "The latency scorecard uses median (p50); p95 is reported alongside it.",
+        "Measured held-out numbers only. No new Bedrock calls. Differences are Routed minus the baseline: "
+        "a negative accuracy \u0394pp is points given up; a negative cost or latency \u0394% is money or time saved. "
+        "USD saved per 1,000 answers is scaled from held-out `answers_usd` and n; a negative dollar figure is extra spend. "
+        "The exchange rate is computed only when both the accuracy point estimate and the cost point estimate are lower for Routed.",
         "",
         headline,
         "",
-        "## Scorecard",
+        "## Points given up vs money saved",
         "",
-        "Per dataset, win / tie / loss on each of the three dimensions, against each baseline. "
-        "Accuracy: win if the \u0394pp CI is entirely above 0, loss if entirely below 0, otherwise tie. "
-        "Cost: win if the cost \u0394% CI is entirely below 0 (cheaper), loss if entirely above 0, otherwise tie. "
-        "Latency: the same rule on p50 \u0394% (negative = faster).",
+        "One point per dataset. Horizontal and vertical whiskers are the paired-bootstrap 95% CI on cost \u0394% and accuracy \u0394pp. "
+        "The shaded region is where accuracy is given up and money is saved. "
+        "Left of the vertical axis is a cost saving; below the horizontal axis is a lower pass rate.",
         "",
-        f"![Scorecard]({images['scorecard']})",
+        f"![Points given up vs money saved]({images['scatter']})",
         "",
-        "| baseline | accuracy | cost | latency (p50) |",
-        "|---|---|---|---|",
-        f"| Routed vs Sonnet | {tally(cs_s['accuracy'])} | {tally(cs_s['cost'])} | {tally(cs_s['latency'])} |",
-        f"| Routed vs Opus | {tally(cs_o['accuracy'])} | {tally(cs_o['cost'])} | {tally(cs_o['latency'])} |",
+        "Exchange rate: percent of cost saved per accuracy point given up. n/a when Routed is not both less accurate and cheaper.",
         "",
-        "| dataset | vs Sonnet accuracy | cost | latency p50 | vs Opus accuracy | cost | latency p50 |",
-        "|---|---|---|---|---|---|---|",
+        "### Routed vs Sonnet",
+        "",
+        "| dataset | Acc. \u0394pp | Cost \u0394% | USD saved / 1,000 answers | % cost saved per pp given up |",
+        "|---|---:|---:|---:|---|",
     ]
     for r in rows:
-        s, o = r["vs"]["sonnet"], r["vs"]["opus"]
+        v = r["vs"]["sonnet"]
         lines.append(
-            f"| {r['label']} | {s['acc_score']} | {s['cost_score']} | {s['lat_score']} | "
-            f"{o['acc_score']} | {o['cost_score']} | {o['lat_score']} |"
+            f"| {r['label']} | {pp(v['dquality_pp'])} | {pct1(v['dcost_pct'])} | "
+            f"{usd1000(v['usd_per_1000'])} | {fmt_exchange(v['exchange'])} |"
+        )
+    lines += [
+        "",
+        "### Routed vs Opus",
+        "",
+        "| dataset | Acc. \u0394pp | Cost \u0394% | USD saved / 1,000 answers | % cost saved per pp given up |",
+        "|---|---:|---:|---:|---|",
+    ]
+    for r in rows:
+        v = r["vs"]["opus"]
+        lines.append(
+            f"| {r['label']} | {pp(v['dquality_pp'])} | {pct1(v['dcost_pct'])} | "
+            f"{usd1000(v['usd_per_1000'])} | {fmt_exchange(v['exchange'])} |"
         )
 
-    # Accuracy
+    lines += [
+        "",
+        "## Routed vs Sonnet, per dataset",
+        "",
+        "Held-out answer cost only. USD saved per 1,000 answers = (Sonnet cost \u2212 Routed cost) / n \u00d7 1,000.",
+        "",
+    ]
+    lines += md_diff_table(rows, "sonnet", "Sonnet")
+    lines += [
+        "",
+        "## Routed vs Opus, per dataset",
+        "",
+        "Held-out answer cost only. USD saved per 1,000 answers = (Opus cost \u2212 Routed cost) / n \u00d7 1,000.",
+        "",
+    ]
+    lines += md_diff_table(rows, "opus", "Opus")
+
     lines += [
         "",
         "## Accuracy",
         "",
-        "Paired-bootstrap 95% CI on Routed \u2212 baseline, in percentage points. "
-        "A CI that spans 0 is a tie, even when the point estimate is not zero.",
+        "Paired-bootstrap 95% CI on Routed \u2212 baseline, in percentage points. A negative value is points given up.",
         "",
         f"![Accuracy \u0394pp]({images['accuracy']})",
         "",
         "### Routed vs Sonnet",
         "",
+        "| dataset | n | Routed | Sonnet | \u0394pp | 95% CI |",
+        "|---|---:|---:|---:|---:|---|",
     ]
-    lines += md_dim_table(
-        rows, "sonnet", "dquality_pp", "dquality_pp_lo", "dquality_pp_hi", pp,
-        extras := [
-            ("Routed", lambda r, v: rate(r["arms"]["routed"]["pass_rate"])),
-            ("Sonnet", lambda r, v: rate(r["arms"]["sonnet"]["pass_rate"])),
-        ],
-    )
+    for r in rows:
+        v = r["vs"]["sonnet"]
+        lines.append(
+            f"| {r['label']} | {r['n']} | {rate(r['arms']['routed']['pass_rate'])} | "
+            f"{rate(r['arms']['sonnet']['pass_rate'])} | {pp(v['dquality_pp'])} | "
+            f"{ci_pp(v['dquality_pp_lo'], v['dquality_pp_hi'])} |"
+        )
     lines += [
         "",
         "### Routed vs Opus",
         "",
+        "| dataset | n | Routed | Opus | \u0394pp | 95% CI |",
+        "|---|---:|---:|---:|---:|---|",
     ]
-    lines += md_dim_table(
-        rows, "opus", "dquality_pp", "dquality_pp_lo", "dquality_pp_hi", pp,
-        [
-            ("Routed", lambda r, v: rate(r["arms"]["routed"]["pass_rate"])),
-            ("Opus", lambda r, v: rate(r["arms"]["opus"]["pass_rate"])),
-        ],
-    )
+    for r in rows:
+        v = r["vs"]["opus"]
+        lines.append(
+            f"| {r['label']} | {r['n']} | {rate(r['arms']['routed']['pass_rate'])} | "
+            f"{rate(r['arms']['opus']['pass_rate'])} | {pp(v['dquality_pp'])} | "
+            f"{ci_pp(v['dquality_pp_lo'], v['dquality_pp_hi'])} |"
+        )
 
-    # Cost
     lines += [
         "",
         "## Cost",
         "",
         "Held-out answer cost only (the 300 answers, or 297 on BigCodeBench), not phase-A or dev spend. "
-        "\u0394% is Routed relative to the baseline, with a paired-bootstrap 95% CI. "
-        "IFEval vs Sonnet is a tie: the point estimate is cheaper, but the CI includes both a saving and an increase.",
+        "A negative \u0394% is money saved. USD saved per 1,000 answers is the same difference, scaled.",
         "",
         f"![Cost \u0394%]({images['cost']})",
         "",
         "### Routed vs Sonnet",
         "",
+        "| dataset | n | Routed $ | Sonnet $ | \u0394% | 95% CI | USD saved / 1,000 answers |",
+        "|---|---:|---:|---:|---:|---|---:|",
     ]
-    lines += md_dim_table(
-        rows, "sonnet", "dcost_pct", "dcost_lo", "dcost_hi", pct1,
-        [
-            ("Routed $", lambda r, v: usd(r["arms"]["routed"]["answers_usd"])),
-            ("Sonnet $", lambda r, v: usd(r["arms"]["sonnet"]["answers_usd"])),
-        ],
-    )
+    for r in rows:
+        v = r["vs"]["sonnet"]
+        lines.append(
+            f"| {r['label']} | {r['n']} | {usd(r['arms']['routed']['answers_usd'])} | "
+            f"{usd(r['arms']['sonnet']['answers_usd'])} | {pct1(v['dcost_pct'])} | "
+            f"{ci_pct(v['dcost_lo'], v['dcost_hi'])} | {usd1000(v['usd_per_1000'])} |"
+        )
     lines += [
         "",
         "### Routed vs Opus",
         "",
+        "| dataset | n | Routed $ | Opus $ | \u0394% | 95% CI | USD saved / 1,000 answers |",
+        "|---|---:|---:|---:|---:|---|---:|",
     ]
-    lines += md_dim_table(
-        rows, "opus", "dcost_pct", "dcost_lo", "dcost_hi", pct1,
-        [
-            ("Routed $", lambda r, v: usd(r["arms"]["routed"]["answers_usd"])),
-            ("Opus $", lambda r, v: usd(r["arms"]["opus"]["answers_usd"])),
-        ],
-    )
+    for r in rows:
+        v = r["vs"]["opus"]
+        lines.append(
+            f"| {r['label']} | {r['n']} | {usd(r['arms']['routed']['answers_usd'])} | "
+            f"{usd(r['arms']['opus']['answers_usd'])} | {pct1(v['dcost_pct'])} | "
+            f"{ci_pct(v['dcost_lo'], v['dcost_hi'])} | {usd1000(v['usd_per_1000'])} |"
+        )
 
-    # Latency
     lines += [
         "",
         "## Latency",
         "",
-        "Median (p50) and 95th percentile (p95) latency, as \u0394% of the baseline, with paired-bootstrap 95% CI. "
-        "The scorecard uses p50 only. Negative means Routed is faster.",
+        "Median (p50) and 95th percentile (p95) latency as \u0394% of the baseline, with paired-bootstrap 95% CI. "
+        "A negative value is time saved.",
         "",
         f"![Latency \u0394% for p50 and p95]({images['latency']})",
         "",
         "### Routed vs Sonnet",
         "",
-        "| dataset | n | Routed p50 | Sonnet p50 | p50 \u0394% | 95% CI | call | Routed p95 | Sonnet p95 | p95 \u0394% | 95% CI |",
-        "|---|---:|---:|---:|---:|---|---|---:|---:|---:|---|",
+        "| dataset | n | Routed p50 | Sonnet p50 | p50 \u0394% | 95% CI | Routed p95 | Sonnet p95 | p95 \u0394% | 95% CI |",
+        "|---|---:|---:|---:|---:|---|---:|---:|---:|---|",
     ]
     for r in rows:
         a_r, a_b, v = r["arms"]["routed"], r["arms"]["sonnet"], r["vs"]["sonnet"]
         lines.append(
             f"| {r['label']} | {r['n']} | {sec(a_r['p50_ms'])} | {sec(a_b['p50_ms'])} | "
-            f"{pct1(v['dp50_pct'])} | {ci_pct(v['dp50_lo'], v['dp50_hi'])} | {v['lat_call']} | "
+            f"{pct1(v['dp50_pct'])} | {ci_pct(v['dp50_lo'], v['dp50_hi'])} | "
             f"{sec(a_r['p95_ms'])} | {sec(a_b['p95_ms'])} | {pct1(v['dp95_pct'])} | "
             f"{ci_pct(v['dp95_lo'], v['dp95_hi'])} |"
         )
@@ -676,49 +602,20 @@ def write_markdown(rows: list[dict], agg: dict, images: dict[str, str]) -> str:
         "",
         "### Routed vs Opus",
         "",
-        "| dataset | n | Routed p50 | Opus p50 | p50 \u0394% | 95% CI | call | Routed p95 | Opus p95 | p95 \u0394% | 95% CI |",
-        "|---|---:|---:|---:|---:|---|---|---:|---:|---:|---|",
+        "| dataset | n | Routed p50 | Opus p50 | p50 \u0394% | 95% CI | Routed p95 | Opus p95 | p95 \u0394% | 95% CI |",
+        "|---|---:|---:|---:|---:|---|---:|---:|---:|---|",
     ]
     for r in rows:
         a_r, a_b, v = r["arms"]["routed"], r["arms"]["opus"], r["vs"]["opus"]
         lines.append(
             f"| {r['label']} | {r['n']} | {sec(a_r['p50_ms'])} | {sec(a_b['p50_ms'])} | "
-            f"{pct1(v['dp50_pct'])} | {ci_pct(v['dp50_lo'], v['dp50_hi'])} | {v['lat_call']} | "
+            f"{pct1(v['dp50_pct'])} | {ci_pct(v['dp50_lo'], v['dp50_hi'])} | "
             f"{sec(a_r['p95_ms'])} | {sec(a_b['p95_ms'])} | {pct1(v['dp95_pct'])} | "
             f"{ci_pct(v['dp95_lo'], v['dp95_hi'])} |"
         )
 
-    # Combined comparison tables (original brief)
     lines += [
         "",
-        "## Routed vs Sonnet, per dataset",
-        "",
-        "Costs are the held-out answers only. Verdict combines the cost call and the accuracy call, both CI-based. "
-        "Median latency is shown here; p95 is in the Latency section.",
-        "",
-    ]
-    lines += md_vs_table(rows, "sonnet", "Sonnet")
-    lines += [
-        "",
-        "## Routed vs Opus, per dataset",
-        "",
-    ]
-    lines += md_vs_table(rows, "opus", "Opus")
-
-    # Scatter
-    lines += [
-        "",
-        "## Accuracy \u0394pp vs cost \u0394%",
-        "",
-        "One point per dataset. The upper-left quadrant is cheaper and more accurate. "
-        "No dataset vs Opus lands there. Vs Sonnet, Banking77 is the closest: cheaper, with an accuracy CI that includes zero.",
-        "",
-        f"![Accuracy \u0394pp vs cost \u0394%]({images['scatter']})",
-        "",
-    ]
-
-    # Pass rates
-    lines += [
         "## Pass rates, all four arms",
         "",
         f"![Pass rates for Luna, Sonnet, Opus, and Routed]({images['pass_rates']})",
@@ -733,7 +630,6 @@ def write_markdown(rows: list[dict], agg: dict, images: dict[str, str]) -> str:
             f"{rate(r['arms']['routed']['pass_rate'])} |"
         )
 
-    # Routing split
     lines += [
         "",
         "## Routing split",
@@ -746,18 +642,19 @@ def write_markdown(rows: list[dict], agg: dict, images: dict[str, str]) -> str:
         "|---|---:|---:|---:|---:|",
     ]
     for r in rows:
-        to_luna = r["n"] - r["to_opus"]
         lines.append(
-            f"| {r['label']} | {r['n']} | {r['to_opus']} | {to_luna} | {100 * r['to_opus_share']:.1f}% |"
+            f"| {r['label']} | {r['n']} | {r['to_opus']} | {r['n'] - r['to_opus']} | "
+            f"{100 * r['to_opus_share']:.1f}% |"
         )
 
-    # Aggregates
+    a = agg["vs"]
     lines += [
         "",
-        "## Aggregates across datasets",
+        "## Aggregates, as differences",
         "",
         "Total cost is the sum of held-out answer costs across all nine datasets (2,697 scorable items). "
-        "Mean pass rate is unweighted: each dataset counts once, including BigCodeBench (n = 297).",
+        "Mean pass rate is unweighted: each dataset counts once, including BigCodeBench (n = 297). "
+        "USD saved per 1,000 answers uses the same 2,697 items.",
         "",
         "| arm | total held-out answer cost | unweighted mean pass rate |",
         "|---|---:|---:|",
@@ -766,28 +663,22 @@ def write_markdown(rows: list[dict], agg: dict, images: dict[str, str]) -> str:
         f"| Routed | {usd(agg['usd']['routed'])} | {rate(agg['mean_pr']['routed'])} |",
         f"| Opus | {usd(agg['usd']['opus'])} | {rate(agg['mean_pr']['opus'])} |",
         "",
-        "Relative to the summed baselines: Routed costs "
-        f"{pct1(100 * (agg['usd']['routed'] / agg['usd']['sonnet'] - 1))} vs Sonnet and "
-        f"{pct1(100 * (agg['usd']['routed'] / agg['usd']['opus'] - 1))} vs Opus, at an unweighted mean pass rate "
-        f"{pp(100 * (agg['mean_pr']['routed'] - agg['mean_pr']['sonnet']))} pp vs Sonnet and "
-        f"{pp(100 * (agg['mean_pr']['routed'] - agg['mean_pr']['opus']))} pp vs Opus.",
+        "| comparison | Acc. \u0394pp (unweighted mean) | Cost \u0394% (summed) | USD saved / 1,000 answers | % cost saved per pp given up |",
+        "|---|---:|---:|---:|---|",
+        f"| Routed vs Sonnet | {pp(a['sonnet']['dquality_pp'])} | {pct1(a['sonnet']['dcost_pct'])} | "
+        f"{usd1000(a['sonnet']['usd_per_1000'])} | {fmt_exchange(a['sonnet']['exchange'])} |",
+        f"| Routed vs Opus | {pp(a['opus']['dquality_pp'])} | {pct1(a['opus']['dcost_pct'])} | "
+        f"{usd1000(a['opus']['usd_per_1000'])} | {fmt_exchange(a['opus']['exchange'])} |",
         "",
-    ]
-
-    # Caveats
-    lines += [
         "## Caveats",
         "",
-        "- The router picks only Luna or Opus, never Sonnet. A three-way router is a different experiment.",
+        "- The router picks only Luna or Opus, never Sonnet.",
         "- Each router was derived from 40 dev items and frozen before any held-out routed answer. Held-out ran once.",
-        "- MMLU-Pro and BIG-Bench Hard are routing failures: categories in which Opus has the held-out lead were tiered to Luna on the dev evidence, and Routed lost 14 to 17 points vs Opus.",
-        "- On CLINC150 the Decider labelled 188 of 300 items `out_of_scope`; the gold set has 55 out-of-scope items. The routed arm is therefore Opus-heavy.",
-        "- ARC is at ceiling: Sonnet 300/300, Opus 299/300, Luna and Routed 292/300. Routing can only trade a small accuracy gap for cost and latency.",
-        "- HotpotQA was stopped at dev because the measured full-run projection was $11.81, above the $10 cap. GPQA was skipped because the dataset is gated.",
-        "- BigCodeBench n = 297 of 300 held-out items. Three canonical solutions fail offline (network) and are masked in every arm.",
-        "- Model cells: Luna = GPT-6 Luna, effort none; Opus = Opus 5.5 medium; Sonnet = Sonnet 5.5 medium. All on Bedrock `us-east-1`.",
-        "- Total ledger spend: ARC \u2248 $2.33; the other datasets $56.79; running ledger \u2248 $285.13 of the $500 Bedrock budget (the branch ledger includes the ARC inheritance).",
-        "- Tables report held-out answer cost, which is only the always-arm and routed-arm answers, not criteria derivation or dev runs.",
+        "- MMLU-Pro and BIG-Bench Hard have a taxonomy issue: categories in which Opus has the held-out lead were tiered to Luna on the dev evidence, and Routed is 14 to 17 points behind Opus.",
+        "- On CLINC150 the Decider labelled 188 of 300 items `out_of_scope`; the gold set has 55 out-of-scope items, so the routed arm is Opus-heavy.",
+        "- ARC is at ceiling (Sonnet 300/300, Opus 299/300, Luna and Routed 292/300), so the accuracy gap is small and the cost gap is large.",
+        "- HotpotQA was stopped at dev (projected $11.81, above the $10 cap). GPQA was skipped because the dataset is gated. BigCodeBench n = 297 of 300; three canonical solutions fail offline and are masked in every arm.",
+        "- Model cells: Luna = GPT-6 Luna, effort none; Opus = Opus 5.5 medium; Sonnet = Sonnet 5.5 medium. All on Bedrock `us-east-1`. Tables use held-out answer cost, not criteria or dev spend. Ledger: ARC \u2248 $2.33, other datasets $56.79, running total \u2248 $285.13 of $500.",
         "",
         "## Reproducibility",
         "",
@@ -800,7 +691,7 @@ def write_markdown(rows: list[dict], agg: dict, images: dict[str, str]) -> str:
         f"- Frozen router config sha256: {hash_bits}.",
         "- The plan D frozen router `201743fe\u2026f024c27` was left untouched.",
         "- Cheap tier: `gpt-6-luna:none`. Strong tier: `opus-5.5:medium`. Sonnet baseline: `sonnet-5.5:medium`. Region: Bedrock `us-east-1`.",
-        "- Pre-registrations: `DATASETS-arc.md` and `DATASETS-*.md` for the later datasets. Method notes: `RESULTS-arc.md`, `RESULTS-more-datasets.md`.",
+        "- Pre-registrations: `DATASETS-arc.md` and `DATASETS-*.md`. Method notes: `RESULTS-arc.md`, `RESULTS-more-datasets.md`.",
         "",
     ]
     return "\n".join(lines) + "\n"
@@ -812,7 +703,6 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     style_rc()
     images = {
-        "scorecard": "docs/benchmark/scorecard.png",
         "accuracy": "docs/benchmark/accuracy-delta.png",
         "cost": "docs/benchmark/cost-delta.png",
         "latency": "docs/benchmark/latency-delta.png",
@@ -820,36 +710,36 @@ def main() -> None:
         "pass_rates": "docs/benchmark/pass-rates.png",
         "routing": "docs/benchmark/routing-split.png",
     }
-    plot_scorecard(rows, OUT_DIR / "scorecard.png")
     plot_delta_panels(rows, "dquality_pp", "dquality_pp_lo", "dquality_pp_hi",
-                      "accuracy \u0394pp (positive = Routed more accurate)",
-                      OUT_DIR / "accuracy-delta.png", good_when_negative=False, fmt=pp)
+                      "accuracy change, pp (below zero = points given up)",
+                      OUT_DIR / "accuracy-delta.png", fmt=pp)
     plot_delta_panels(rows, "dcost_pct", "dcost_lo", "dcost_hi",
-                      "cost \u0394% (negative = Routed cheaper)",
-                      OUT_DIR / "cost-delta.png", good_when_negative=True, fmt=pct1)
+                      "cost change, % (left of zero = money saved)",
+                      OUT_DIR / "cost-delta.png", fmt=pct1)
     plot_latency_panels(rows, OUT_DIR / "latency-delta.png")
-    plot_scatter(rows, OUT_DIR / "scatter-accuracy-vs-cost.png")
+    plot_tradeoff_scatter(rows, OUT_DIR / "scatter-accuracy-vs-cost.png")
     plot_pass_rates(rows, OUT_DIR / "pass-rates.png")
     plot_routing_split(rows, OUT_DIR / "routing-split.png")
+    stale = OUT_DIR / "scorecard.png"
+    if stale.exists():
+        stale.unlink()
+        print("removed docs/benchmark/scorecard.png")
     OUT_MD.write_text(write_markdown(rows, agg, images), encoding="utf-8")
     print(f"wrote {OUT_MD.relative_to(ROOT)}")
     for name in images.values():
         print(f"wrote {name}")
-    # compact dump for the Page
-    summary = []
-    for r in rows:
-        summary.append({
-            "key": r["key"], "short": r["short"], "label": r["label"], "n": r["n"],
-            "sha": r["router_config_sha256"],
-            "to_opus": r["to_opus"],
-            "arms": {a: {"pass": r["arms"][a]["pass"], "pr": r["arms"][a]["pass_rate"],
-                         "usd": r["arms"][a]["answers_usd"],
-                         "p50_ms": r["arms"][a]["p50_ms"], "p95_ms": r["arms"][a]["p95_ms"],
-                         "wilson": r["arms"][a]["wilson95"]} for a in ARMS},
-            "vs": r["vs"],
-        })
     dump = Path("/tmp/benchmark_numbers.json")
-    dump.write_text(json.dumps({"rows": summary, "aggregates": agg}, indent=1) + "\n")
+    dump.write_text(json.dumps({
+        "rows": [{
+            "short": r["short"], "label": r["label"], "n": r["n"],
+            "sha": r["router_config_sha256"], "to_opus": r["to_opus"],
+            "arms": {a: {"pr": r["arms"][a]["pass_rate"], "usd": r["arms"][a]["answers_usd"],
+                         "p50_ms": r["arms"][a]["p50_ms"], "p95_ms": r["arms"][a]["p95_ms"]}
+                     for a in ARMS},
+            "vs": r["vs"],
+        } for r in rows],
+        "aggregates": agg,
+    }, indent=1) + "\n")
     print(f"wrote {dump}")
 
 
