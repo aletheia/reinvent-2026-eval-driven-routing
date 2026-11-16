@@ -18,8 +18,9 @@ import build_ifeval as bife  # noqa: E402
 import build_squad as bsq  # noqa: E402
 
 import build_mmlu_pro as bmmp  # noqa: E402
+import build_bbh as bbbh  # noqa: E402
 
-BUILDERS = {"squad": bsq, "ifeval": bife, "bcb": bbcb, "mmlupro": bmmp}
+BUILDERS = {"squad": bsq, "ifeval": bife, "bcb": bbcb, "mmlupro": bmmp, "bbh": bbbh}
 
 
 @pytest.mark.parametrize("name", list(C.DATASETS))
@@ -163,3 +164,12 @@ def test_batch2_mmlupro_and_caps():
     assert c[C.STRONG]["max_tokens"] == 4000 == c[C.STRONG]["request_shape"][0]["maxTokens"]
     assert C.cells()[C.STRONG]["max_tokens"] == 6000      # other datasets keep the plan D cap
     assert c[C.LUNA]["max_tokens"] == 1500
+
+
+def test_bbh_scorer_forms():
+    for a, e, ok in [("Final answer: **(B)**", "(B)", True), ("Final answer: invalid", "valid", False),
+                     ("Final answer: ])>", "] ) >", True), ("Final answer: -1,234", "-1234", True),
+                     ("Final answer: apple, banana", "apple banana", True), ("Final answer: (C)", "(B)", False)]:
+        assert sc.score_bbh(a, e)["pass"] is ok
+    assert all(sc.score_bbh(f"Final answer: {r['expected']}", r["expected"])["pass"]
+               for r in C.rows("dev_bbh") + C.rows("heldout_bbh"))

@@ -1,6 +1,6 @@
 # SQuAD 2.0 / IFEval / BigCodeBench: $0 cost projection (no Bedrock call)
 
-Ledger on this branch: $234.40 of $500.00 (remaining $265.60). Dev + held-out, 20 discarded warmup calls per arm. Output tokens are MEASURED on dev_v2 analogue slices with the same three cells, not on these datasets; routed expected assumes 50% Opus (no tier map yet). Worst = every output at the cell cap.
+Ledger on this branch: $239.73 of $500.00 (remaining $260.27). Dev + held-out, 20 discarded warmup calls per arm. Output tokens are MEASURED on dev_v2 analogue slices with the same three cells, not on these datasets; routed expected assumes 50% Opus (no tier map yet). Worst = every output at the cell cap.
 
 ## SQuAD 2.0 (40 dev + 300 held-out)
 
@@ -66,9 +66,25 @@ Analogue: math_hard, long_doc_qa
 
 Flag expected > $10: False; high > $10: True.
 
+## BIG-Bench Hard (40 dev + 300 held-out)
+
+Analogue: math_hard, long_doc_qa
+
+| arm | low | expected | high | worst (cap) |
+|---|---|---|---|---|
+| always-luna | 0.01 | 0.02 | 0.05 | 0.28 |
+| always-opus | 2.19 | 3.39 | 7.16 | 32.16 |
+| always-sonnet | 0.78 | 1.11 | 2.09 | 14.62 |
+| routed | 0.01 | 1.71 | 7.16 | 32.16 |
+| phase A (one Sonnet call) | | 0.016 | | 0.049 |
+| **total Luna + Opus + routed + phase A** | **2.24** | **5.13** | **14.40** | **64.64** |
+| total incl. always-Sonnet | 3.01 | 6.24 | 16.48 | 79.26 |
+
+Flag expected > $10: False; high > $10: True.
+
 ## All three datasets
 
 | | low | expected | high | worst |
 |---|---|---|---|---|
-| Luna + Opus + routed + phase A | 11.21 | 24.44 | 67.06 | 354.88 |
-| incl. always-Sonnet | 15.05 | 29.89 | 76.63 | 435.22 |
+| Luna + Opus + routed + phase A | 13.45 | 29.57 | 81.46 | 419.52 |
+| incl. always-Sonnet | 18.06 | 36.13 | 93.12 | 514.48 |

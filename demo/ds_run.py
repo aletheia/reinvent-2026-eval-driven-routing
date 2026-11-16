@@ -266,7 +266,7 @@ def gold_answer(r: dict) -> str | None:
     m = r["metric"]
     if m == "squad_v2_f1>=0.8":
         return f"Final answer: {r['gold_answers'][0] if r['gold_answers'] else 'unanswerable'}"
-    if m == "exact_match_letter_aj":
+    if m in ("exact_match_letter_aj", "bbh_exact_match"):
         return f"Final answer: {r['expected']}"
     if m == "bcb_unit_tests_pass@1":
         return f"```python\n{r['code_prompt']}\n{r['canonical_solution']}\n```"
@@ -375,8 +375,14 @@ def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confi
     rec = json.loads(p.read_text()) if p.exists() else {}
     if C.is_heldout(set_name) and rec and len(rec) >= len(rows):
         raise SystemExit(f"refused: {p.name} already complete; held-out runs once")
-    start = models.spent_usd()
-    os.environ["DEMO_STEP"] = f"{name}.{set_name}.{arm}"
+    step = f"{name}.{set_name}.{arm}"
+    os.environ["DEMO_STEP"] = step
+
+    def arm_spend() -> float:  # this step's own ledger lines only (other runs may share the ledger concurrently)
+        return models.spend_by("what").get(step, 0.0) - start
+
+    start = 0.0
+    start = arm_spend()
     cl = models.client()
     todo = sorted(i for i in plan_ if i not in rec)
     by = {r["id"]: r for r in rows}
@@ -408,14 +414,14 @@ def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confi
             done += 1
             if done % 25 == 0:
                 _save(p, rec)
-                print(f"{set_name}.{arm}: {len(rec)}/{len(plan_)}, arm spend ${models.spent_usd() - start:.2f}", flush=True)
-            if models.spent_usd() - start > cap_usd:
+                print(f"{set_name}.{arm}: {len(rec)}/{len(plan_)}, arm spend ${arm_spend():.2f}", flush=True)
+            if arm_spend() > cap_usd:
                 for x in futs:
                     x.cancel()
                 _save(p, rec)
                 raise SystemExit(f"stopped: arm spend passed ${cap_usd:.2f}")
     _save(p, rec)
-    print(f"{set_name}.{arm}: {len(rec)} answers, arm spend ${models.spent_usd() - start:.2f}, "
+    print(f"{set_name}.{arm}: {len(rec)} answers, arm spend ${arm_spend():.2f}, "
           f"ledger ${models.spent_usd():.2f}", flush=True)
 
 

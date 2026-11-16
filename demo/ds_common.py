@@ -64,6 +64,13 @@ DATASETS = {
         "analogue_slices": ("math_hard", "long_doc_qa"), "analogue_out_scale": None,
         "max_tokens": {"opus-5.5:medium": 4000, "sonnet-5.5:medium": 4000},
     },
+    "bbh": {
+        "label": "BIG-Bench Hard", "dev": "dev_bbh", "heldout": "heldout_bbh", "manifest": "bbh.manifest.json",
+        "doc": "DATASETS-bbh.md", "metric": "bbh_exact_match",
+        "strata": ('boolean_expressions', 'causal_judgement', 'date_understanding', 'disambiguation_qa', 'dyck_languages', 'formal_fallacies', 'geometric_shapes', 'hyperbaton', 'logical_deduction_five_objects', 'logical_deduction_seven_objects', 'logical_deduction_three_objects', 'movie_recommendation', 'multistep_arithmetic_two', 'navigate', 'object_counting', 'penguins_in_a_table', 'reasoning_about_colored_objects', 'ruin_names', 'salient_translation_error_detection', 'snarks', 'sports_understanding', 'temporal_sequences', 'tracking_shuffled_objects_five_objects', 'tracking_shuffled_objects_seven_objects', 'tracking_shuffled_objects_three_objects', 'web_of_lies', 'word_sorting'),
+        "analogue_slices": ("math_hard", "long_doc_qa"), "analogue_out_scale": None,
+        "max_tokens": {"opus-5.5:medium": 4000, "sonnet-5.5:medium": 4000},   # same reasoning as mmlupro
+    },
 }
 
 

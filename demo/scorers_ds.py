@@ -288,6 +288,43 @@ def score_mc(answer: str, expected: str, letters: str = "ABCDEFGHIJ") -> dict:
     return {"pass": got == expected, "pred": got}
 
 
+# ------------------------------------------------------------------ BIG-Bench Hard (exact match on the official target)
+def _bbh_clean(t: str) -> str:
+    t = re.sub(r"[*`$]", "", t).strip()
+    t = re.sub(r"^\\boxed\{(.*)\}$", r"\1", t).strip()
+    return t.strip(" \"'").rstrip(".").strip()
+
+
+def bbh_extract(answer: str, expected: str) -> str | None:
+    """Normalise the final answer to the official target's form (decided by the target's form only)."""
+    f = final_line(answer)
+    if f is None:
+        lines = [x for x in (answer or "").splitlines() if x.strip()]
+        f = lines[-1] if lines else ""
+    f = _bbh_clean(f)
+    if re.fullmatch(r"\([A-R]\)", expected):
+        m = re.search(r"\(([A-R])\)", f) or re.search(r"\b([A-R])\b", f)
+        return f"({m.group(1)})" if m else None
+    if re.fullmatch(r"-?\d+", expected):
+        m = re.search(r"-?\d+", f.replace(",", ""))
+        return m.group(0) if m else None
+    if re.fullmatch(r"[\]\)\}> ]+", expected):
+        return " ".join(re.findall(r"[\]\)\}>]", f))
+    if expected in ("True", "False", "Yes", "No", "yes", "no", "valid", "invalid"):
+        m = re.match(r"[A-Za-z]+", f)
+        if not m:
+            return None
+        w = m.group(0).lower()
+        return next((e for e in ("True", "False", "Yes", "No", "yes", "no", "valid", "invalid")
+                     if e.lower() == w and e[0].isupper() == expected[0].isupper()), w)
+    return " ".join(re.split(r"[\s,]+", f.lower())).strip()  # word_sorting
+
+
+def score_bbh(answer: str, expected: str) -> dict:
+    got = bbh_extract(answer, expected)
+    return {"pass": got == expected, "pred": got}
+
+
 # ------------------------------------------------------------------ dispatch
 def score_row(r: dict, answer: str, bcb_py: str | None = None) -> dict:
     m = r["metric"]
@@ -299,6 +336,8 @@ def score_row(r: dict, answer: str, bcb_py: str | None = None) -> dict:
         return score_bcb(r, answer, bcb_py)
     if m == "exact_match_letter_aj":
         return score_mc(answer, r["expected"])
+    if m == "bbh_exact_match":
+        return score_bbh(answer, r["expected"])
     raise ValueError(f"unknown metric {m}")
 
 
