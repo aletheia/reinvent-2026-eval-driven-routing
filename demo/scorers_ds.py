@@ -398,6 +398,23 @@ def score_hotpot(answer: str, expected: str) -> dict:
     return {"pass": f1 >= HOTPOT_PASS_F1, "em": float(h.exact_match_score(pred, expected)), "f1": f1, "pred": pred}
 
 
+# ------------------------------------------------------------------ intent classification (CLINC150, Banking77)
+def intent_pred(answer: str) -> str:
+    f = final_line(answer)
+    if f is None:
+        lines = [x for x in (answer or "").splitlines() if x.strip()]
+        f = lines[-1] if lines else ""
+    f = re.sub(r"[*`\"']", "", f).strip().rstrip(".").strip().lower()
+    return re.sub(r"[\s\-]+", "_", f)
+
+
+def score_intent(answer: str, expected: str) -> dict:
+    """Exact match on the intent name: last 'Final answer:' line, markdown / quotes / trailing period stripped,
+    lower-cased, spaces and hyphens -> underscores."""
+    got = intent_pred(answer)
+    return {"pass": got == expected.lower(), "pred": got}
+
+
 # ------------------------------------------------------------------ dispatch
 def score_row(r: dict, answer: str, bcb_py: str | None = None) -> dict:
     m = r["metric"]
@@ -411,6 +428,8 @@ def score_row(r: dict, answer: str, bcb_py: str | None = None) -> dict:
         return score_mc(answer, r["expected"])
     if m == "drop_f1>=0.8":
         return score_drop(answer, r["expected"])
+    if m == "intent_exact_match":
+        return score_intent(answer, r["expected"])
     if m == "hotpot_f1>=0.8":
         return score_hotpot(answer, r["expected"])
     if m == "bbh_exact_match":

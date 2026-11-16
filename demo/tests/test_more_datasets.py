@@ -21,8 +21,16 @@ import build_mmlu_pro as bmmp  # noqa: E402
 import build_bbh as bbbh  # noqa: E402
 import build_drop as bdrop  # noqa: E402
 import build_hotpotqa as bhp  # noqa: E402
+import build_intents as bint  # noqa: E402
 
-BUILDERS = {"squad": bsq, "ifeval": bife, "bcb": bbcb, "mmlupro": bmmp, "bbh": bbbh, "drop": bdrop, "hotpotqa": bhp}
+
+class _Intent:
+    def __init__(self, name):
+        self.SEED, self.REV = bint.SEED, bint.CFG[name]["rev"]
+
+
+BUILDERS = {"squad": bsq, "ifeval": bife, "bcb": bbcb, "mmlupro": bmmp, "bbh": bbbh, "drop": bdrop, "hotpotqa": bhp,
+            "clinc": _Intent("clinc"), "banking77": _Intent("banking77")}
 
 
 @pytest.mark.parametrize("name", list(C.DATASETS))
@@ -190,3 +198,9 @@ def test_hotpot_scorer():
     assert sc.score_hotpot("x\nFinal answer: **the Ed Wood**", "Ed Wood")["pass"]
     assert not sc.score_hotpot("Final answer: no", "yes")["pass"]
     assert not sc.score_hotpot("Final answer: yes, both were American", "yes")["pass"]   # official yes/no rule
+
+
+def test_intent_scorer():
+    assert sc.score_intent("x\nFinal answer: **card arrival**", "card_arrival")["pass"]
+    assert sc.score_intent("Final answer: oos.", "oos")["pass"]
+    assert not sc.score_intent("Final answer: card_linking", "card_arrival")["pass"]

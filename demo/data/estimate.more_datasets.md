@@ -1,6 +1,6 @@
 # SQuAD 2.0 / IFEval / BigCodeBench: $0 cost projection (no Bedrock call)
 
-Ledger on this branch: $250.38 of $500.00 (remaining $249.62). Dev + held-out, 20 discarded warmup calls per arm. Output tokens are MEASURED on dev_v2 analogue slices with the same three cells, not on these datasets; routed expected assumes 50% Opus (no tier map yet). Worst = every output at the cell cap.
+Ledger on this branch: $253.55 of $500.00 (remaining $246.45). Dev + held-out, 20 discarded warmup calls per arm. Output tokens are MEASURED on dev_v2 analogue slices with the same three cells, not on these datasets; routed expected assumes 50% Opus (no tier map yet). Worst = every output at the cell cap.
 
 ## SQuAD 2.0 (40 dev + 300 held-out)
 
@@ -114,9 +114,41 @@ Analogue: long_doc_qa
 
 Flag expected > $10: True; high > $10: True.
 
+## CLINC150 (plus) (40 dev + 300 held-out)
+
+Analogue: long_doc_qa
+
+| arm | low | expected | high | worst (cap) |
+|---|---|---|---|---|
+| always-luna | 0.03 | 0.03 | 0.03 | 0.29 |
+| always-opus | 3.18 | 3.74 | 5.44 | 33.18 |
+| always-sonnet | 1.25 | 1.43 | 1.82 | 15.08 |
+| routed | 0.03 | 1.88 | 5.44 | 33.18 |
+| phase A (one Sonnet call) | | 0.067 | | 0.125 |
+| **total Luna + Opus + routed + phase A** | **3.30** | **5.72** | **10.98** | **66.77** |
+| total incl. always-Sonnet | 4.55 | 7.15 | 12.80 | 81.86 |
+
+Flag expected > $10: False; high > $10: True.
+
+## Banking77 (40 dev + 300 held-out)
+
+Analogue: long_doc_qa
+
+| arm | low | expected | high | worst (cap) |
+|---|---|---|---|---|
+| always-luna | 0.02 | 0.03 | 0.03 | 0.29 |
+| always-opus | 2.98 | 3.54 | 5.24 | 32.98 |
+| always-sonnet | 1.16 | 1.34 | 1.73 | 14.99 |
+| routed | 0.02 | 1.78 | 5.24 | 32.98 |
+| phase A (one Sonnet call) | | 0.057 | | 0.110 |
+| **total Luna + Opus + routed + phase A** | **3.08** | **5.40** | **10.57** | **66.36** |
+| total incl. always-Sonnet | 4.24 | 6.74 | 12.30 | 81.35 |
+
+Flag expected > $10: False; high > $10: True.
+
 ## All three datasets
 
 | | low | expected | high | worst |
 |---|---|---|---|---|
-| Luna + Opus + routed + phase A | 21.73 | 44.42 | 112.08 | 556.24 |
-| incl. always-Sonnet | 29.52 | 54.67 | 128.79 | 682.05 |
+| Luna + Opus + routed + phase A | 28.10 | 55.53 | 133.63 | 689.37 |
+| incl. always-Sonnet | 38.31 | 68.56 | 153.90 | 845.26 |

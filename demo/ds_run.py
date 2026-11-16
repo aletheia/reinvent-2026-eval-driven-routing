@@ -270,7 +270,7 @@ def gold_answer(r: dict) -> str | None:
         import scorers_ds as _s  # noqa: PLC0415
         g = _s._drop().answer_json_to_strings(r["expected"][0])[0]
         return "Final answer: " + " | ".join(g)
-    if m in ("exact_match_letter_aj", "bbh_exact_match", "hotpot_f1>=0.8"):
+    if m in ("exact_match_letter_aj", "bbh_exact_match", "hotpot_f1>=0.8", "intent_exact_match"):
         return f"Final answer: {r['expected']}"
     if m == "bcb_unit_tests_pass@1":
         return f"```python\n{r['code_prompt']}\n{r['canonical_solution']}\n```"
@@ -471,7 +471,12 @@ def project(name: str, limit: float = CAP_FLAG_USD) -> dict:
     if not done(dev_s, "routed"):
         rem["dev.routed (worst: all Opus)"] = mean["opus"] * (n_dev + gm.WARMUP_N)
     if not done(ho_s, "routed"):
-        rem["heldout.routed (worst: all Opus)"] = mean["opus"] * (n_ho + gm.WARMUP_N)
+        if done(ho_s, "opus"):   # measured held-out always-Opus is the better worst case for routed
+            ho = json.loads(C.arm_path(ho_s, "opus").read_text())
+            rem["heldout.routed (worst: all Opus, measured held-out)"] = (
+                sum(v["cost_usd"] for v in ho.values()) * (n_ho + gm.WARMUP_N) / n_ho)
+        else:
+            rem["heldout.routed (worst: all Opus)"] = mean["opus"] * (n_ho + gm.WARMUP_N)
     tot = spent + sum(rem.values())
     no_sonnet = tot - rem.get("heldout.sonnet", 0)
     out = {"dataset": name, "spent_usd": spent, "remaining_usd": rem, "projected_total_usd": tot,
