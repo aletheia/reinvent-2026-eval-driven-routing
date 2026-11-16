@@ -325,6 +325,47 @@ def score_bbh(answer: str, expected: str) -> dict:
     return {"pass": got == expected, "pred": got}
 
 
+# ------------------------------------------------------------------ DROP (official evaluator, vendored verbatim)
+DROP_PASS_F1 = 0.8
+_DROP = None
+
+
+def _drop():
+    global _DROP
+    if _DROP is None:
+        man = json.loads((VENDOR / "drop_eval" / "VENDOR.json").read_text())
+        for name, sha in man["files_sha256"].items():
+            if hashlib.sha256((VENDOR / "drop_eval" / name).read_bytes()).hexdigest() != sha:
+                raise SystemExit(f"vendored drop_eval/{name} changed")
+        if str(VENDOR) not in sys.path:
+            sys.path.insert(0, str(VENDOR))
+        from drop_eval import drop_eval  # noqa: PLC0415  (needs uv group 'drop': numpy, scipy)
+        _DROP = drop_eval
+    return _DROP
+
+
+def drop_pred(answer: str) -> list[str] | str:
+    f = final_line(answer)
+    if f is None:
+        lines = [x for x in (answer or "").splitlines() if x.strip()]
+        f = lines[-1] if lines else ""
+    f = re.sub(r"[*`]", "", f).strip().rstrip(".").strip()
+    parts = [p.strip() for p in f.split("|") if p.strip()]
+    return parts if len(parts) > 1 else f
+
+
+def score_drop(answer: str, golds: list[dict]) -> dict:
+    """Official get_metrics against answer + validated_answers, max over golds (as evaluate_json does).
+    PASS = F1 >= DROP_PASS_F1 (pre-registered, same threshold as SQuAD 2.0)."""
+    d = _drop()
+    pred = drop_pred(answer)
+    best_em, best_f1 = 0.0, 0.0
+    for g in golds:
+        em, f1 = d.get_metrics(pred, d.answer_json_to_strings(g)[0])
+        best_em, best_f1 = max(best_em, float(em)), max(best_f1, float(f1))
+    return {"pass": best_f1 >= DROP_PASS_F1, "em": best_em, "f1": best_f1, "pred": pred}
+
+
 # ------------------------------------------------------------------ dispatch
 def score_row(r: dict, answer: str, bcb_py: str | None = None) -> dict:
     m = r["metric"]
@@ -336,6 +377,8 @@ def score_row(r: dict, answer: str, bcb_py: str | None = None) -> dict:
         return score_bcb(r, answer, bcb_py)
     if m == "exact_match_letter_aj":
         return score_mc(answer, r["expected"])
+    if m == "drop_f1>=0.8":
+        return score_drop(answer, r["expected"])
     if m == "bbh_exact_match":
         return score_bbh(answer, r["expected"])
     raise ValueError(f"unknown metric {m}")

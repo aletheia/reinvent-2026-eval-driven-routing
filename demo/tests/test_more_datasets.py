@@ -19,8 +19,9 @@ import build_squad as bsq  # noqa: E402
 
 import build_mmlu_pro as bmmp  # noqa: E402
 import build_bbh as bbbh  # noqa: E402
+import build_drop as bdrop  # noqa: E402
 
-BUILDERS = {"squad": bsq, "ifeval": bife, "bcb": bbcb, "mmlupro": bmmp, "bbh": bbbh}
+BUILDERS = {"squad": bsq, "ifeval": bife, "bcb": bbcb, "mmlupro": bmmp, "bbh": bbbh, "drop": bdrop}
 
 
 @pytest.mark.parametrize("name", list(C.DATASETS))
@@ -173,3 +174,12 @@ def test_bbh_scorer_forms():
         assert sc.score_bbh(a, e)["pass"] is ok
     assert all(sc.score_bbh(f"Final answer: {r['expected']}", r["expected"])["pass"]
                for r in C.rows("dev_bbh") + C.rows("heldout_bbh"))
+
+
+def test_drop_scorer():
+    pytest.importorskip("scipy")
+    g = [{"number": "", "date": {"day": "", "month": "", "year": ""}, "spans": ["Chaz Schilens", "JaMarcus Russell"]}]
+    assert sc.score_drop("Final answer: JaMarcus Russell | Chaz Schilens", g)["pass"]
+    assert not sc.score_drop("Final answer: Chaz Schilens", g)["pass"]          # half the spans: F1 0.5
+    n = [{"number": "12", "date": {"day": "", "month": "", "year": ""}, "spans": []}]
+    assert sc.score_drop("Final answer: 12.", n)["pass"] and not sc.score_drop("Final answer: 13", n)["pass"]

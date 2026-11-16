@@ -71,6 +71,13 @@ DATASETS = {
         "analogue_slices": ("math_hard", "long_doc_qa"), "analogue_out_scale": None,
         "max_tokens": {"opus-5.5:medium": 4000, "sonnet-5.5:medium": 4000},   # same reasoning as mmlupro
     },
+    "drop": {
+        "label": "DROP", "dev": "dev_drop", "heldout": "heldout_drop", "manifest": "drop.manifest.json",
+        "doc": "DATASETS-drop.md", "metric": "drop_f1>=0.8",
+        "strata": ("date", "number", "span", "spans"),
+        "analogue_slices": ("long_doc_qa", "math_hard"), "analogue_out_scale": None,
+        "max_tokens": {"opus-5.5:medium": 4000, "sonnet-5.5:medium": 4000},   # same reasoning as mmlupro
+    },
 }
 
 

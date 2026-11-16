@@ -266,6 +266,10 @@ def gold_answer(r: dict) -> str | None:
     m = r["metric"]
     if m == "squad_v2_f1>=0.8":
         return f"Final answer: {r['gold_answers'][0] if r['gold_answers'] else 'unanswerable'}"
+    if m == "drop_f1>=0.8":
+        import scorers_ds as _s  # noqa: PLC0415
+        g = _s._drop().answer_json_to_strings(r["expected"][0])[0]
+        return "Final answer: " + " | ".join(g)
     if m in ("exact_match_letter_aj", "bbh_exact_match"):
         return f"Final answer: {r['expected']}"
     if m == "bcb_unit_tests_pass@1":
@@ -331,6 +335,8 @@ def guard_collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool,
         sc.bcb_python()   # refuse to spend on answers that cannot be scored
     if name == "ifeval":
         sc._ifeval()
+    if name == "drop":
+        sc._drop()        # uv run --group drop
     return name
 
 
