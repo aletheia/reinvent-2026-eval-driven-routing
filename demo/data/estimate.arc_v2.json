@@ -27,9 +27,9 @@
   "expected": 0.011317200000000001,
   "high": 1.8363035600000002
  },
- "ledger_spent_usd": 228.35272600999835,
+ "ledger_spent_usd": 228.35430840999834,
  "cap_usd": 500.0,
- "remaining_usd": 271.6472739900016,
+ "remaining_usd": 271.64569159000166,
  "flag_high_exceeds_10": false,
  "v2_router_config_sha256": "7440637c548cc57adcc03950f20b14dabb82d13188140612def54b18fe977511"
 }
