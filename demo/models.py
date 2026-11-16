@@ -51,7 +51,7 @@ def require_prices(tiers) -> None:
 # ------------------------------------------------------------------ spend ledger + budget stop
 # Every paid Bedrock call appends its real cost (from the response's token usage) to data/spend_ledger.jsonl.
 # Before each paid call: if the ledger total + `reserve` would exceed the budget, refuse (SystemExit). The budget is
-# Luca's cap ($65 from 17:20, raised to $200 at 23:02 on 2026-10-31) (env DEMO_BUDGET_USD overrides; tests point DEMO_SPEND_LEDGER elsewhere).
+# Luca's cap ($65 from 17:20, $200 at 23:02 on 2026-10-31, $500 on 2026-11-03 for plan D; config.json budget_usd) (env DEMO_BUDGET_USD overrides; tests point DEMO_SPEND_LEDGER elsewhere).
 _LEDGER_LOCK = threading.Lock()
 DEFAULT_BUDGET_USD = 200.0
 

@@ -882,3 +882,81 @@ comparison), and always-Sonnet's latency comes from the routed run.
 - Worst cases assume every answer at its cap and never fit. `models.check_budget()` stops any run at the cap.
 - Needs Luca: the cap raise, the plan, and whether the always-Sonnet arm may reuse the routed run's first-tier answers.
 
+
+## 2026-11-04
+
+### Plan D results (Luca 2026-11-03: cap $500, plan D; branch `feat/heldout-plan-d`)
+Every figure below is read from `demo/data/generic/heldout_v2.headline.result.json`, `demo/data/generic/heldout_v2/runs.jsonl`,
+`demo/data/v2/dev_v2/{truncation,judge_crosscheck}.json` and `demo/data/spend_ledger.jsonl` (Europe/Rome times).
+Held-out v3 (871) stayed sealed: not opened, not run.
+
+**Frozen config.** The routed arm loaded `demo/data/generic/heldout_v2.headline.frozen.json` (commit `312db42`, pushed
+before the smoke; `router_config_sha256` `201743fe3dfe43685adf3836bdb5bbf81bc2abb421031736c803787f3f024c27`), the
+recommended pick of `frontier.dev.no_nova.opus_only.json`: faq, reasoning, out_of_scope → always Sonnet 5.5 medium;
+extraction → `static:0.9`. As the code implements it (`event_router.EventRouter.route`): an item the local Decider
+predicts as extraction goes to Sonnet if the Decider's calibrated `conf` ≥ 0.90, otherwise **directly to Opus 5.5
+medium** (one answer, no Sonnet first call, no learning judge). Correction to the 2026-11-03 note above: there is no
+"Sonnet first tier" on extraction, so the reuse option described there would not have covered escalated items as
+written. Decider decisions for the 1,350 items were made with strands-decider 0.1.0 on Luca's Mac (the box has no RAM
+for the 2B model); it reproduced 24 dev decisions exactly first. Result: 254 items to Opus (all extraction, of 300),
+1,096 to Sonnet (the estimate assumed ~262 escalated).
+
+**Original held-out `heldout_v2` (1,350 items, fresh answers per arm, Opus 5.5 judge on all).**
+
+| Arm | Pass | Pass rate [Wilson 95%] | Answers $ | Opus judge $ | Arm total $ (ledger) | Estimate typical / high $ | p50 / p95 ms | Truncated |
+|---|---|---|---|---|---|---|---|---|
+| routed Sonnet 5.5 medium@0.98 | 1001 | 74.1% [71.7, 76.4] | 6.74 | 10.67 | 17.46 | 17.69 / 22.99 | 3236 / 6503 | 0 |
+| always-Opus 5.5 medium | 984 | 72.9% [70.5, 75.2] | 13.84 | 10.88 | 24.85 | 25.19 / 32.75 | 5053 / 9623 | 0 |
+| always-Sonnet 5.5 medium | 982 | 72.7% [70.3, 75.0] | 4.94 | 10.61 | 15.60 | 15.51 / 20.17 | 2713 / 5954 | 0 |
+
+Arm totals include the 10 dev warm-ups per arm. No judge verdict hit its token cap.
+
+Paired (bootstrap 2,000, same 1,350 items; cost and latency deltas are on answers):
+
+| Comparison | Δ quality pp [95% CI] | Δ answer cost % [95% CI] | Δ p50 % | Δ p95 % |
+|---|---|---|---|---|
+| routed vs always-Sonnet | **+1.41 [0.00, +2.89]** | +36.5 [+32.1, +41.3] | +19.3 | +9.2 |
+| routed vs always-Opus | **+1.26 [−0.15, +2.59]** | −51.3 [−53.0, −49.4] | −36.0 | −32.4 |
+| always-Sonnet vs always-Opus | −0.15 [−1.70, +1.33] | −64.3 [−64.8, −63.8] | −46.3 | −38.1 |
+
+Per type (pass rate; paired Δ pp [95% CI]):
+
+| Type (n) | routed | Opus | Sonnet | routed − Sonnet | routed − Opus |
+|---|---|---|---|---|---|
+| extraction (300) | 89.7% | 89.0% | 80.7% | +9.0 [+5.3, +12.7] | +0.7 [−1.0, +2.3] |
+| faq (450) | 78.9% | 79.8% | 80.4% | −1.6 [−4.4, +1.3] | −0.9 [−3.8, +2.0] |
+| out_of_scope (300) | 27.7% | 21.7% | 28.0% | −0.3 [−3.0, +2.3] | +6.0 [+3.0, +9.3] |
+| reasoning (300) | 98.0% | 97.7% | 98.0% | 0.0 [−1.3, +1.3] | +0.3 [−1.3, +2.0] |
+
+Reading: on fresh held-out the routed config matches always-Opus quality (+1.3 pp, CI includes 0) at about half the
+answer cost and ~36% lower p50. All of its gain over always-Sonnet comes from extraction (+9.0 pp); the lower CI bound
+vs always-Sonnet overall is exactly 0.0, so "better than always-Sonnet" is borderline, at +36% answer cost.
+Always-Sonnet vs always-Opus is a tie (−0.15 pp) at −64% answer cost, as on dev. Out-of-scope pass rates are low for
+every arm (22–28%) under the Opus judge; worth a look before the talk.
+Latency caveat: the v2 dev jobs ran concurrently with the first ~6 min of the routed arm (Bedrock load shared).
+
+**v2 dev, 40 items per type** (the items `estimate_datasets_v2.py --per-type 40` priced, `--subset estimate`; the
+runner's default hash subset overlaps only 136/240 of them). Equal caps per type (math_hard 8000, long_doc_qa 4000,
+code 4000, multi_turn 3000, summarization 3000, translation 3000). Pass / 40, Opus 5.5 judge where judged:
+
+| Cell | math_hard | long_doc_qa | code | multi_turn | summarization | translation | Truncated | Answers $ | Opus judge $ | p50 / p95 ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Opus 5.5 medium | 40 | 38 | 40 | 40 | 38 | 40 | 0 | 4.66 | 1.89 | 4985 / 9470 |
+| Sonnet 5.5 medium | 40 | 38 | 40 | 37 | 36 | 36 | 0 | 1.70 | 1.89 | 2701 / 5469 |
+| GPT-6 Luna none | 27 | 33 | 38 | 34 | 36 | 38 | 0 | 0.02 | 1.87 | 2026 / 5678 |
+
+Metric vs Opus-verdict cross-check (AUC of ROUGE-L / chrF++ for PASS vs FAIL answers; gate ≥ 0.65): Opus cell —
+summarization 0.816, multi_turn and translation undefined (no FAIL verdicts); Sonnet — multi_turn 0.306,
+summarization 0.618, translation 0.382; Luna — 0.559, 0.472, 0.316. Only one of seven defined AUCs passes the gate,
+with very few FAIL answers per cell, so the overlap metrics do not back the Opus verdicts on these types. No Sol second
+judge in plan D, so no kappa. Dev only: this chooses routing for the new types and is not a result. With n = 40 per
+type the expected Opus margin on math_hard did not appear (Sonnet 40/40); Sonnet trails Opus by 3–4 items on
+multi_turn, summarization and translation. Conclusions wait for held-out v3.
+
+**Spend (ledger).** Before $156.05. Smoke $0.04. Original held-out $57.92 (estimate $58.39 typical / $75.91 high).
+v2 dev $12.02 (estimate $10.95; answers $6.38, Opus judge $5.64). Total plan D $69.98 (estimate $69.34 typical).
+Ledger after: **$226.03 / $500**.
+
+**Wall-clock.** v2 dev 23:43:22–23:54:22 (paid calls; one judge process died with a box session and was resumed from
+cache, $0 lost), report 00:02. Original held-out 23:48:35–01:15:20 (86m45s): routed 28m48s (answers 1,040 s, judge
+677 s), always-Opus 33m37s (1,151 s / 846 s), always-Sonnet 24m20s (674 s / 773 s).
