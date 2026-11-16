@@ -170,9 +170,9 @@
    "with_sonnet": 118.63509553312255
   }
  },
- "ledger_spent_usd": 228.34141080999794,
+ "ledger_spent_usd": 253.55956730999858,
  "cap_usd": 500.0,
- "remaining_usd": 271.6585891900021,
+ "remaining_usd": 246.44043269000142,
  "flag_expected_exceeds_10": false,
  "flag_high_exceeds_10": true
 }
