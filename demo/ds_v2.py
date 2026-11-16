@@ -110,7 +110,7 @@ def dec_path(ds, rnd, stage):
 
 
 def frozen_path(ds):
-    return DATA / f"frozen_router.{ds}.v2.json"
+    return DATA / f"frozen_router.{ds}.router_v2.json"
 
 
 def load(p):

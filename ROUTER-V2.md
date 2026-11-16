@@ -59,7 +59,7 @@ category. Otherwise Luna. Router picks Luna or Opus only; Decider label outside 
 fallback. BigCodeBench: gold-failing dev items are left out of the counts.
 
 ## 6. Freeze, then held-out once
-`data/frozen_router.<ds>.v2.json` (sha256 of the router config) is committed and pushed before the Decider labels
+`data/frozen_router.<ds>.router_v2.json` (sha256 of the router config) is committed and pushed before the Decider labels
 any held-out item. Then the Decider labels the 300 held-out items once, and routed v2 is assembled from the cached
 held-out Luna / Opus answers. Stats as v1: Wilson 95% CI, paired bootstrap (2,000 resamples) of routed v2 vs Luna,
 Sonnet and Opus; v1 numbers kept alongside. Reported as differences (accuracy points given up vs cost and latency
