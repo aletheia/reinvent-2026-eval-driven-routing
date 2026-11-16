@@ -1126,5 +1126,38 @@
       "_note": "Cross-check of Opus judging Opus: GPT-5.6 Sol (config judge; promotional price documented until 2026-11-21, re-check after) re-judges a fixed-seed sample with the same prompt; same items in both cells (paired)."
     },
     "multi_turn_mode": "messages"
+  },
+  "arc": {
+    "_status": "PREPARED, NOT RUN. Public AI2 ARC (allenai/ai2_arc, CC BY-SA 4.0). Exact-match letter, no judge. Frozen headline router, generic system prompt, cells and maxTokens are UNCHANGED.",
+    "seed": 20261116,
+    "dev_n": {
+      "ARC-Easy": 20,
+      "ARC-Challenge": 20
+    },
+    "heldout_n": {
+      "ARC-Easy": 150,
+      "ARC-Challenge": 150
+    },
+    "dev_source_splits": [
+      "train",
+      "validation"
+    ],
+    "heldout_source_splits": [
+      "test"
+    ],
+    "metric": "exact_match_letter",
+    "judge": false,
+    "arms": [
+      "routed",
+      "opus",
+      "sonnet"
+    ],
+    "cells": [
+      "opus-5.5:medium",
+      "sonnet-5.5:medium"
+    ],
+    "router_file": "data/generic/heldout_v2.headline.frozen.json",
+    "system_prompt": "generic_matrix.system_prompt (unchanged)",
+    "max_tokens": "frozen cell max_tokens (6000, unchanged)"
   }
 }
