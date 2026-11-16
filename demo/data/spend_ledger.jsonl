@@ -66402,3 +66402,6 @@
 {"t": "2026-11-16T13:59:39+0100", "model": "global.anthropic.claude-sonnet-5-5", "what": "arc.heldout_arc.routed", "in": 295, "out": 108, "usd": 0.00167}
 {"t": "2026-11-16T13:59:39+0100", "model": "global.anthropic.claude-sonnet-5-5", "what": "arc.heldout_arc.routed", "in": 311, "out": 73, "usd": 0.001352}
 {"t": "2026-11-16T14:16:31+0100", "model": "global.anthropic.claude-sonnet-5-5", "what": "arc.derive_criteria.v2", "in": 5270, "out": 229, "usd": 0.01283}
+{"t": "2026-11-16T14:56:08+0100", "model": "global.anthropic.claude-sonnet-5-5", "what": "squad.derive_criteria", "in": 15116, "out": 247, "usd": 0.032702}
+{"t": "2026-11-16T14:56:18+0100", "model": "global.anthropic.claude-sonnet-5-5", "what": "ifeval.derive_criteria", "in": 2702, "out": 333, "usd": 0.008734}
+{"t": "2026-11-16T14:56:23+0100", "model": "global.anthropic.claude-sonnet-5-5", "what": "bcb.derive_criteria", "in": 10429, "out": 346, "usd": 0.024318}
