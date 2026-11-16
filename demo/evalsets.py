@@ -25,6 +25,10 @@ SETS = {
     "dev": DATA_DIR / "dev_calib_v1.jsonl",
     "heldout": DATA_DIR / "heldout_v1.jsonl",
     "heldout_v2": DATA_DIR / "heldout_v2.jsonl",
+    # datasets v2 (DATASETS-v2.md): six new request types. heldout_v3 is SEALED: gitignored, rebuilt by
+    # data/build_datasets_v2.py, never opened for tuning.
+    "dev_v2": DATA_DIR / "dev_v2.jsonl",
+    "heldout_v3": DATA_DIR / ".cache" / "v2" / "out" / "heldout_v3.jsonl",
 }
 # live50 keeps its historical artifact names, so the cached numbers behind the slides stay where they were.
 BENCHMARK_OUT = {
@@ -44,6 +48,7 @@ THRESHOLD_FILE = DATA_DIR / "threshold.dev_calib_v1.json"  # written by calibrat
 # Slices whose correct routing is "fall back to Large" (the router has no class for them).
 FALLBACK_SLICES = {"ambiguous", "out_of_scope"}
 ALL_SLICES = ["faq", "extraction", "reasoning", "ambiguous", "out_of_scope"]
+V2_SLICES = ["math_hard", "code", "long_doc_qa", "multi_turn", "summarization", "translation"]
 
 
 def load(name: str) -> list[dict]:

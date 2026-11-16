@@ -266,7 +266,7 @@ def judge_cost_estimate(prompt_chars: int, answer_chars: int, rubric_key: str, r
 
 
 def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None, rubric_key: str | None = None,
-          model: dict | None = None) -> dict:
+          model: dict | None = None, preamble: str = "You are a strict evaluator of customer-support answers.") -> dict:
     """LLM-as-judge with a binary rubric. Returns {"pass": bool, "reason": str}.
 
     The 50 live-demo requests have no reference answer (expected=None, rubric = slice). Held-out/dev rows carry
@@ -281,7 +281,7 @@ def judge(prompt: str, answer: str, slice_name: str, expected: str | None = None
     rubric = RUBRICS[rubric_key or slice_name]
     ref = f"Reference (from the dataset's labels; treat it as correct):\n{expected}\n\n" if expected is not None else ""
     instr = (
-        "You are a strict evaluator of customer-support answers.\n"
+        f"{preamble}\n"
         f"Rubric: {rubric}\n\nCustomer request:\n{prompt}\n\n{ref}Answer to evaluate:\n{answer}\n\n"
         'Reply with ONLY a JSON object: {"pass": true|false, "reason": "<one sentence>"}'
     )

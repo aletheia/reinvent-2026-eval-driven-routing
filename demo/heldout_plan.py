@@ -4,6 +4,8 @@ explicit authorisation (Luca 2026-11-01 00:51: "YES in principle, but FIRST only
     uv run python heldout_plan.py estimate          # $0, dev data only, opens NO held-out file
     uv run python heldout_plan.py estimate-fresh    # $0, fresh held-out (heldout_v2) cost table; reads only the
                                                     # v2 MANIFEST (slice counts), the dev cells and the ledger
+    uv run python heldout_plan.py estimate-headline # $0, heldout_v2 headline run: routed Sonnet medium@0.98 vs
+                                                    # always-Opus medium vs always-Sonnet medium, Opus judge
     uv run python heldout_plan.py collect --confirm LUCA-AUTHORISED-HELDOUT-ONCE --scope a|b --cap-usd X   # PAID
 
 Estimate method (assumptions labelled):
@@ -260,14 +262,103 @@ def collect(confirm: str | None, scope: str, cap_usd: float, workers: int = 6) -
     print("collected; next: frontier.heldout_curve() on the frozen picks (not wired to auto-run).")
 
 
+HEADLINE_OUT = gm.DIR / "heldout_v2.headline.estimate.json"
+
+
+def headline_estimate() -> dict:
+    """$0. The queued ORIGINAL-4-types held-out run (heldout_v2, 1,350) that confirms the talk headline: routed
+    Sonnet 5.5 medium@0.98 vs always-Opus 5.5 medium vs always-Sonnet 5.5 medium, all judged by Opus 5.5 only.
+    Typical = fresh_estimate() method (dev measured per-item cost x v2 slice counts, +10 warm-ups per cell), plus the
+    always-Sonnet medium baseline from the same dev cell (plain answer, no Ministral call) and its Opus verdicts.
+    High = typical x 1.3 (repo convention). Worst = every answer at the medium cap (generic_matrix 6,000 tokens) with
+    dev mean input x 1.3, every Opus verdict at 1,200 output tokens; routed extraction worst = Sonnet + Ministral +
+    Opus escalation on every item. Reads only the v2 manifest (counts), dev cells and the ledger."""
+    f = fresh_estimate()
+    n = f["heldout_v2_n"]
+    cm = _cellmap()
+    son, opu = cm["sonnet-5.5:medium"], cm["opus-5.5:medium"]
+    d_son = gm.load_cell(*son)
+    oj = {c: json.loads((gm.DIR / "opus_judge" / f"{m['key']}.{lv}.json").read_text())
+          for c, (m, lv) in (("sonnet-5.5:medium", son), ("opus-5.5:medium", opu))}
+    rows = {r["id"]: r for r in gm.dev_rows()}
+    big, lj = gm.CONFIG["models"]["large"], gm.CONFIG["learning_judge"]
+    cap = gm.G["max_tokens_by_level"]["medium"]
+
+    def mean(xs):
+        xs = list(xs)
+        return sum(xs) / len(xs)
+
+    def worst_cell(c, sl):
+        m, lv = cm[c]
+        d = gm.load_cell(m, lv)
+        es = [(rid, e) for rid, e in d.items() if rows.get(rid, {}).get("slice") == sl]
+        tin = mean(e["in"] for _, e in es) * 1.3
+        jin = mean(oj[c][rid]["judge_input_tokens"] for rid, _ in es if rid in oj[c]) * 1.3
+        return (tin * m["in"] + cap * m["out"]) / 1e6, (jin * big["in"] + J_CAP * big["out"]) / 1e6, tin
+
+    per = {"sonnet_answers": {}, "opus_judge_sonnet": {}}
+    worst = {"routed": 0.0, "opus": 0.0, "sonnet": 0.0}
+    for sl in n:
+        rs = [r for r, e in d_son.items() if rows.get(r, {}).get("slice") == sl]
+        per["sonnet_answers"][sl] = mean(d_son[r]["cost_usd"] for r in rs)
+        per["opus_judge_sonnet"][sl] = mean(oj["sonnet-5.5:medium"][r]["judge_cost_usd"] for r in rs)
+        sa, sj, stin = worst_cell("sonnet-5.5:medium", sl)
+        oa, ojw, _ = worst_cell("opus-5.5:medium", sl)
+        ljw = ((stin + cap) * lj["in"] + lj["max_tokens"] * lj["out"]) / 1e6
+        worst["sonnet"] += n[sl] * (sa + sj)
+        worst["opus"] += n[sl] * (oa + ojw)
+        worst["routed"] += n[sl] * (sa + ljw + max(sj, ojw) + (oa if sl == "extraction" else 0.0))
+    T = f["totals_by_component"]
+    son_ans = sum(per["sonnet_answers"][sl] * n[sl] for sl in n)
+    son_j = sum(per["opus_judge_sonnet"][sl] * n[sl] for sl in n)
+    warm_son = gm.WARMUP_N * mean(e["cost_usd"] for r, e in d_son.items() if r in rows)
+    arms = {
+        "routed Sonnet 5.5 medium@0.98": {"answers": T["routed_answers"] + T["warmup_routed"],
+                                          "opus_judge": T["opus_judge_routed"], "worst": worst["routed"]},
+        "always-Opus 5.5 medium": {"answers": T["opus_answers"] + T["warmup_opus"], "opus_judge": T["opus_judge_opus"],
+                                   "worst": worst["opus"]},
+        "always-Sonnet 5.5 medium": {"answers": son_ans + warm_son, "opus_judge": son_j, "worst": worst["sonnet"]},
+    }
+    for a in arms.values():
+        a["typical"] = a["answers"] + a["opus_judge"]
+        a["high"] = a["typical"] * 1.3
+    # Option (needs Luca's OK): the routed run already calls Sonnet 5.5 medium first on EVERY item (always_small on
+    # faq / reasoning / out_of_scope, first tier of the static:0.9 cascade on extraction). If collect() keeps that
+    # first-tier answer, always-Sonnet needs no new answers; only the escalated items' Sonnet answers need an Opus
+    # verdict (the routed run judges the Opus answer there).
+    esc = f["per_item_dev_mean"]["escalated_share"]
+    reuse = {sl: esc[sl] * n[sl] * per["opus_judge_sonnet"][sl] for sl in n}
+    tot = {k: sum(a[k] for a in arms.values()) for k in ("typical", "high", "worst")}
+    sonnet_reuse = sum(reuse.values())
+    return {"_label": "ESTIMATE ($0): dev measured per-item costs x heldout_v2 slice counts; NOT RUN",
+            "basis": "heldout_plan.fresh_estimate (PR #5, docs/fresh-heldout-plan.md) + always-Sonnet medium",
+            "heldout_v2_n": n, "per_item_dev_mean": per, "arms": arms, "total": tot,
+            "always_sonnet_if_reusing_routed_sonnet_answers": {
+                "typical": sonnet_reuse, "high": sonnet_reuse * 1.3,
+                "note": "routed run's Sonnet-medium first-tier answers reused; only escalated items get a new Opus "
+                        "verdict; same answers in two arms (paired), changes the procedure, needs Luca's OK"},
+            "ledger_spent_usd": f["ledger_spent_usd"], "cap_usd": f["cap_usd"], "remaining_usd": f["remaining_usd"]}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["estimate", "estimate-fresh", "collect"])
+    ap.add_argument("cmd", choices=["estimate", "estimate-fresh", "estimate-headline", "collect"])
     ap.add_argument("--rule", default="final", choices=["final", "symmetric"])
     ap.add_argument("--scope", default="a")
     ap.add_argument("--cap-usd", type=float, default=0.0)
     ap.add_argument("--confirm")
     a = ap.parse_args()
+    if a.cmd == "estimate-headline":
+        r = headline_estimate()
+        HEADLINE_OUT.write_text(json.dumps(r, indent=1) + "\n")
+        for k, v in r["arms"].items():
+            print(f"  {k:32s} answers ${v['answers']:6.2f} + Opus judge ${v['opus_judge']:6.2f} = ${v['typical']:6.2f}"
+                  f"  high ${v['high']:6.2f}  worst ${v['worst']:7.2f}")
+        t = r["total"]
+        print(f"  total typical ${t['typical']:.2f}  high ${t['high']:.2f}  worst ${t['worst']:.2f};"
+              f" always-Sonnet with reuse ${r['always_sonnet_if_reusing_routed_sonnet_answers']['typical']:.2f}")
+        print(f"ledger ${r['ledger_spent_usd']:.2f} / cap ${r['cap_usd']:.2f}, remaining ${r['remaining_usd']:.2f}")
+        return
     if a.cmd == "estimate-fresh":
         r = fresh_estimate()
         FRESH_OUT.write_text(json.dumps(r, indent=1) + "\n")
