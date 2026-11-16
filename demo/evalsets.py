@@ -13,6 +13,10 @@
                                      heldout_v1 nor dev (id + text + CUAD excerpt span). PREPARED, NOT RUN.
   dev_arc    data/dev_arc.jsonl      AI2 ARC dev (train+validation, 20 Easy + 20 Challenge, seed 20261116).
   heldout_arc data/heldout_arc.jsonl AI2 ARC held-out (official test, 150 Easy + 150 Challenge). Exact-match, no judge.
+  dev_squad / heldout_squad   SQuAD 2.0 (train 20+20 / validation 150+150 answerable+unanswerable), official EM/F1.
+  dev_ifeval / heldout_ifeval IFEval (40 / 300 of the 541 prompts, by instruction group), official checker.
+  dev_bcb / heldout_bcb       BigCodeBench v0.1.4 instruct (20+20 / 100+200 hard+other), sandboxed unit tests.
+                              (DATASETS-squad.md, DATASETS-ifeval.md, DATASETS-bigcodebench.md; ds_run.py)
 """
 from __future__ import annotations
 
@@ -34,6 +38,13 @@ SETS = {
     # AI2 ARC (DATASETS-arc.md): Easy + Challenge, exact-match letter, no judge.
     "dev_arc": DATA_DIR / "dev_arc.jsonl",
     "heldout_arc": DATA_DIR / "heldout_arc.jsonl",
+    # SQuAD 2.0 / IFEval / BigCodeBench (ds_run.py): Luna vs Opus, derived Decider criteria, no judge.
+    "dev_squad": DATA_DIR / "dev_squad.jsonl",
+    "heldout_squad": DATA_DIR / "heldout_squad.jsonl",
+    "dev_ifeval": DATA_DIR / "dev_ifeval.jsonl",
+    "heldout_ifeval": DATA_DIR / "heldout_ifeval.jsonl",
+    "dev_bcb": DATA_DIR / "dev_bcb.jsonl",
+    "heldout_bcb": DATA_DIR / "heldout_bcb.jsonl",
 }
 # live50 keeps its historical artifact names, so the cached numbers behind the slides stay where they were.
 BENCHMARK_OUT = {
