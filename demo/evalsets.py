@@ -11,6 +11,8 @@
                                      NOTE: already used once (31 Oct 2026) and configs were chosen afterwards.
   heldout_v2 data/heldout_v2.jsonl   FRESH held-out (build_heldout.py --fresh, seed 20261102): TEST rows not in
                                      heldout_v1 nor dev (id + text + CUAD excerpt span). PREPARED, NOT RUN.
+  dev_arc    data/dev_arc.jsonl      AI2 ARC dev (train+validation, 20 Easy + 20 Challenge, seed 20261116).
+  heldout_arc data/heldout_arc.jsonl AI2 ARC held-out (official test, 150 Easy + 150 Challenge). Exact-match, no judge.
 """
 from __future__ import annotations
 
@@ -29,6 +31,9 @@ SETS = {
     # data/build_datasets_v2.py, never opened for tuning.
     "dev_v2": DATA_DIR / "dev_v2.jsonl",
     "heldout_v3": DATA_DIR / ".cache" / "v2" / "out" / "heldout_v3.jsonl",
+    # AI2 ARC (DATASETS-arc.md): Easy + Challenge, exact-match letter, no judge.
+    "dev_arc": DATA_DIR / "dev_arc.jsonl",
+    "heldout_arc": DATA_DIR / "heldout_arc.jsonl",
 }
 # live50 keeps its historical artifact names, so the cached numbers behind the slides stay where they were.
 BENCHMARK_OUT = {

@@ -28,10 +28,35 @@ def final_line(text: str) -> str | None:
     return m[-1].group(1).strip() if m else None
 
 
-def score_letter(answer: str, expected: str) -> bool:
+# Official ARC keys may be A-E or 1-5; we always score in A-E (1=A .. 5=E).
+_CANON_CHOICE = {"1": "A", "2": "B", "3": "C", "4": "D", "5": "E"}
+
+
+def canon_choice(s: str | None) -> str | None:
+    if not s:
+        return None
+    t = str(s).strip().upper()
+    if t in "ABCDE":
+        return t
+    return _CANON_CHOICE.get(t)
+
+
+def extract_choice(answer: str) -> str | None:
+    """Letter (A-E) or digit (1-5) from 'Final answer:' if present, else the last one in the text."""
     f = final_line(answer)
-    cand = re.findall(r"\b([ABCD])\b", f if f else (answer or ""))
-    return bool(cand) and cand[0 if f else -1] == expected
+    src = f if f else (answer or "")
+    letters = re.findall(r"\b([A-E])\b", src, flags=re.I)
+    digits = re.findall(r"\b([1-5])\b", src)
+    if f:
+        raw = letters[0] if letters else (digits[0] if digits else None)
+    else:
+        raw = letters[-1] if letters else (digits[-1] if digits else None)
+    return canon_choice(raw)
+
+
+def score_letter(answer: str, expected: str) -> bool:
+    got, exp = extract_choice(answer), canon_choice(expected)
+    return bool(got) and got == exp
 
 
 def _strip_boxed(s: str) -> str:
