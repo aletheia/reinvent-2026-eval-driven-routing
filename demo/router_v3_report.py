@@ -496,7 +496,8 @@ def section_text(b: dict, audit_md: str) -> str:
         "The router v1 and router v2 sections below are unchanged. Router v3 was pre-registered in "
         "[ROUTER-V3.md](ROUTER-V3.md) and frozen per dataset "
         "(`demo/data/frozen_router.<ds>.router_v3.json`) before any v3 held-out read. Held-out ran once, "
-        "from the cached Luna, Sonnet, and Opus answers.",
+        "from the cached Luna, Sonnet, and Opus answers. The same figures are on one static page, "
+        "[docs/benchmark/index.html](docs/benchmark/index.html), written by `demo/benchmark_html.py`.",
         "",
         "The method is an automated offline framework. Re-tune it when prices or models change.",
         "",
