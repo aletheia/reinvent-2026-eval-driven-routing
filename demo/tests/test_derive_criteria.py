@@ -189,10 +189,22 @@ def test_luna_cell_from_repo_tables():
 
 
 def test_arc_cap_guard(monkeypatch):
-    monkeypatch.setattr("models.spent_usd", lambda: arc_run.ARC_START_LEDGER + 9.5)
+    monkeypatch.setattr("models.spend_by", lambda key="what": {"arc.dev_arc.luna": 9.5})
     with pytest.raises(SystemExit, match="ARC cap"):
         arc_run.guard_arc_cap(1.0)
     arc_run.guard_arc_cap(0.4)
+
+
+def test_arc_cap_ignores_non_arc_ledger_lines(monkeypatch):
+    """Non-ARC lines must not count. Total-minus-$226.0299 would already be over $10."""
+    monkeypatch.setattr("models.spend_by", lambda key="what": {
+        "arc.heldout_arc.luna": 2.33,
+        "v2.squad.dev150.opus": 70.0,
+    })
+    assert arc_run.arc_spent_usd() == pytest.approx(2.33)
+    arc_run.guard_arc_cap(7.0)  # 2.33 + 7 <= 10
+    with pytest.raises(SystemExit, match="ARC cap"):
+        arc_run.guard_arc_cap(8.0)
 
 
 def test_estimate_v2_bounds(tmp_path, monkeypatch):

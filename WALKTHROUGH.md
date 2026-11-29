@@ -118,7 +118,30 @@ uv run --no-project --with fonttools python make_drawings.py          # all boar
 uv run --no-project --with fonttools python make_drawings.py b4 b9    # just some
 ```
 
-This writes `board/*.svg` and `board/*.png`. Every text and line is checked for overlap and clipping before saving, and the script raises an error if any check fails. The talk order v8 is b1–b6, d7b (judge) and b8–b10, plus `board-plan`. The d1–d8 boards are kept as a backup.
+This writes `board/*.svg` and `board/*.png`. Every text and line is checked for overlap and clipping before saving, and the script raises an error if any check fails. The talk order v8 is b1–b6, d7b (judge) and b8–b10, plus `board-plan`. Drawing 6 is the three held-out task sets (SQuAD 2.0, IFEval, BigCodeBench) at the router v3 gold points. The d1–d8 boards are kept as a backup.
+
+### 2.6 Router v3, the nine datasets, and the benchmark page ($0)
+
+Router v3 is not the sealed `heldout_v3` set in `DATASETS-v2.md`. It reads cached Luna, Sonnet, and Opus answers. That read added $0. Sources: `ROUTER-V3.md`, `demo/data/frozen_router.<ds>.router_v3.json`, `demo/data/<ds>/heldout_<ds>.result.v3.json`, `demo/router_v3_report.py`, `BENCHMARK.md`.
+
+The three task sets on board 6, plus the other six on the same page:
+
+| Dataset | Held-out records | Result |
+|---|---|---|
+| SQuAD 2.0 | `demo/data/squad/` | `demo/data/squad/heldout_squad.result.v3.json` |
+| IFEval | `demo/data/ifeval/` | `demo/data/ifeval/heldout_ifeval.result.v3.json` |
+| BigCodeBench | `demo/data/bcb/` (n = 297) | `demo/data/bcb/heldout_bcb.result.v3.json` |
+| MMLU-Pro, BBH, DROP, CLINC150, Banking77, ARC | `demo/data/<ds>/` | `demo/data/<ds>/heldout_<ds>.result.v3.json` |
+
+Gold L50 on the benchmark page (`BENCHMARK.md`): SQuAD 87.7%, vs Opus +0.3 pp (0.0, +1.0), cost saved +0.8%. IFEval 90.0%, +4.0 pp (+1.0, +7.3), cost saved +61.4%. BigCodeBench 86.9%, +6.1 pp (+3.4, +9.1), cost saved +18.2%.
+
+```bash
+cd demo
+uv run python router_v3_report.py    # rewrites BENCHMARK.md's v3 section from the result files; $0
+uv run python benchmark_html.py      # writes docs/benchmark/index.html; $0
+```
+
+`benchmark_html.py` does not call Bedrock.
 
 ---
 
@@ -126,11 +149,11 @@ This writes `board/*.svg` and `board/*.png`. Every text and line is checked for 
 
 ### 3.1 Guards: budget, ledger, step caps
 
-- **Ledger:** every paid call appends its real cost, taken from the response's token usage, to `demo/data/spend_ledger.jsonl`. It stood at **$228.36** after the ARC run. `models.spend_by()` sums it by step.
+- **Ledger:** every paid call appends its real cost, taken from the response's token usage, to `demo/data/spend_ledger.jsonl`. After the ARC run on 16 Nov 2026 it stood at **$228.36**. The current file sums to **$299.16** (exact 299.16380401). `models.spend_by()` sums it by step.
 - **Global budget cap:** `config.json` `budget_usd` = **$700** (Luca, 2026-11-29 09:19 PT: "move the 300 cap and set it to 700"; there is no $300 cap, so this is the cumulative ledger cap), or the `DEMO_BUDGET_USD` env var. `models.check_budget()` refuses any call that would push the ledger past the cap. Change the cap only with Luca's OK. The router v2/v3 job used `DEMO_BUDGET_USD=535.13` on top of the then-current $500 cap; that job ceiling is unchanged.
 - **Per-step cap:** every `collect` needs `--cap-usd N` and stops when that arm's spend passes N. Plan D also refuses if the arm's *high estimate* is above `--cap-usd`. A pre-flight also refuses if ledger + high estimate + $3 margin would pass the global cap.
-- **ARC cap:** `arc_run.py` `ARC_SPEND_CAP = $10`, measured from `ARC_START_LEDGER = $226.03` (ARC has spent $2.33, so $7.67 is left on the committed ledger).
-- **Separate ledger:** `DEMO_SPEND_LEDGER=/path/to/ledger.jsonl` points the ledger somewhere else. On a fresh, empty ledger the ARC $10 guard has nothing to subtract from, so rely on `--cap-usd` and `DEMO_BUDGET_USD`.
+- **ARC cap:** `arc_run.py` `ARC_SPEND_CAP = $10`. `arc_spent_usd()` sums ledger lines whose step name starts with `arc.`. It does not subtract `$226.0299` from the whole ledger, so later non-ARC calls do not count as ARC spend. The ARC steps in `RESULTS-arc.md` total **$2.3341**, measured when the ledger was $228.36.
+- **Separate ledger:** `DEMO_SPEND_LEDGER=/path/to/ledger.jsonl` points the ledger somewhere else. On a fresh, empty ledger the ARC lines sum to $0, so the $10 guard is the cap for new ARC calls. `--cap-usd` and `DEMO_BUDGET_USD` still apply.
 - **Held-out guard:** held-out collection needs `--confirm LUCA-AUTHORISED-HELDOUT-ONCE`, and ARC also needs `--heldout-authorised`. The held-out sets are run **once**. Don't tune anything on them.
 - **Kill switch:** `DEMO_OFFLINE=1` makes `arc_run.py collect` refuse.
 
@@ -223,4 +246,4 @@ On the $0 path, these numbers should match **exactly**. On the paid path, expect
 - **Latency** depends on the region, the time of day and cross-region inference routing. Compare medians and ratios, not exact milliseconds.
 - **Pricing changes.** Costs use the prices in `config.json` (retrieved 2026-10-31; the GPT-5.6 Sol judge price is promotional until at least 2026-11-21). Run `uv run python check_prices.py` before a paid run. A `null` price blocks every paid step.
 - **Never re-tune on held-out.** The router rules were set on dev only and then frozen with a hash. The ARC finding that all 8 misses were `concept_application` was seen only on held-out and must not be used to change the ARC router. The held-out sets are run once, and `heldout_v3` (datasets v2) is still sealed.
-- **ARC is near the ceiling** for the strong models, so it can show the cost/accuracy tradeoff but not a routing win.
+- **ARC is near the ceiling** for the strong models. Router v2 routed − Opus is −2.33 pp [−4.33, −0.67] (`RESULTS-arc.md`). That is the held-out difference on that task.
