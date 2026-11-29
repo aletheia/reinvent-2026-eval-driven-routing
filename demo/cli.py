@@ -1,17 +1,21 @@
 """COM322 stage demo: eval-driven LLM routing, as a projector-friendly CLI (rich).
 
-  uv run python cli.py list                                     # configs you can run
-  uv run python cli.py run --config no-nova                     # REPLAY (default): $0, offline, cached dev data
-  uv run python cli.py run --config headline                    # routed Sonnet 5.5 medium @0.98 (frontier recommended)
+  uv run python cli.py run                                      # DEFAULT: router v3, gold L50 and L80, $0
+  uv run python cli.py run --router v2                          # same replay on the frozen router v2 tier map
+  uv run python cli.py run --point L50                          # one v3 operating point
+  uv run python cli.py run --source judge --point L80          # judge-only v3 policy
+  uv run python cli.py list                                     # older per-type configs
+  uv run python cli.py run --config no-nova                     # older per-type REPLAY: $0, cached dev data
+  uv run python cli.py run --config headline                    # routed Sonnet 5.5 medium @0.98
   uv run python cli.py run --config old-nova --speed 1.5        # stage pacing: seconds per request
-  uv run python cli.py run --config no-nova --limit 360 --speed 0   # the whole dev set, no pacing
-  uv run python cli.py run --config no-nova --export artifacts/demo   # also writes .svg / .html / .cast
-  uv run --project demo python -m demo.cli run ...              # same, from the repo root
 
-REPLAY reads only DEV files: the dev set (evalsets "dev"), the router's cached predictions
-(data/router_decisions.dynamic.dev.json), the cached dev answers of each cell (data/generic/<cell>.dev.json),
-the cached Sol verdicts (in those files) and the Opus 5.5 verdicts (data/generic/opus_judge/). No network.
-Held-out files are never opened (guarded).
+The default run reads frozen router v3 (the λ dial) and cached held-out Luna, Sonnet, and Opus answers.
+It does not call Bedrock. `--router v2` keeps the frozen v2 tier map selectable.
+
+`--config` is the earlier per-type stage demo. That replay reads only DEV files: the dev set
+(evalsets "dev"), the router's cached predictions (data/router_decisions.dynamic.dev.json), the cached
+dev answers of each cell (data/generic/<cell>.dev.json), the cached Sol verdicts (in those files) and
+the Opus 5.5 verdicts (data/generic/opus_judge/). No network. Held-out files are never opened (guarded).
 
 LIVE (`--live`) makes real Bedrock calls (AWS profile from config.json, hero-main): the chosen model answers, then
 Sol and Opus judge. It REFUSES unless `--confirm-paid` AND `--max-spend USD` are given; every call goes to the spend
@@ -37,6 +41,8 @@ from rich.panel import Panel  # noqa: E402
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeElapsedColumn  # noqa: E402
 from rich.table import Table  # noqa: E402
 from rich.text import Text  # noqa: E402
+
+import router_replay  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent
 GEN = ROOT / "data" / "generic"
@@ -462,6 +468,8 @@ def run(a) -> dict:
 
 def list_configs() -> None:
     con = Console(width=WIDTH, height=40)
+    con.print("Default `run` (no --config) replays router v3, gold L50 and L80, from cached held-out answers ($0).")
+    con.print("`--router v2` selects the frozen router v2 tier map. `--config` below is the earlier per-type demo.")
     t = Table(title="Configs", header_style="bold")
     t.add_column("--config")
     t.add_column("description")
@@ -476,27 +484,53 @@ def parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list")
     r = sub.add_parser("run")
-    r.add_argument("--config", default="no-nova")
+    r.add_argument("--config", default=None, help="earlier per-type stage config. Omit to replay the dataset router.")
+    r.add_argument("--router", choices=["v3", "v2"], default=None, help="dataset router. Default v3; v2 stays selectable.")
+    r.add_argument("--point", default=None, help="v3 operating points, comma-separated (default L50,L80)")
+    r.add_argument("--source", choices=["gold", "judge"], default=None, help="v3 quality source (default gold)")
     m = r.add_mutually_exclusive_group()
-    m.add_argument("--replay", action="store_true", default=True, help="default: $0, offline, cached dev data")
-    m.add_argument("--live", action="store_true", help="PAID: real Bedrock calls; needs --confirm-paid and --max-spend")
+    m.add_argument("--replay", action="store_true", default=True, help="default: $0, offline, cached answers")
+    m.add_argument("--live", action="store_true", help="PAID, --config only: real Bedrock calls; needs --confirm-paid and --max-spend")
     r.add_argument("--confirm-paid", action="store_true")
     r.add_argument("--max-spend", type=float)
-    r.add_argument("--limit", type=int, default=12, help="requests to show (default 12; 360 = whole dev set)")
-    r.add_argument("--speed", type=float, default=0.0, help="seconds to pause after each request (stage pacing)")
-    r.add_argument("--rule", choices=list(RULES), default="sol_and_opus", help="verdict rule highlighted in the progress/chart")
+    r.add_argument("--limit", type=int, default=12, help="--config only: requests to show (default 12; 360 = whole dev set)")
+    r.add_argument("--speed", type=float, default=0.0, help="--config only: seconds to pause after each request (stage pacing)")
+    r.add_argument("--rule", choices=list(RULES), default="sol_and_opus", help="--config only: verdict rule highlighted in the progress/chart")
     r.add_argument("--seed", type=int, default=SEED)
     r.add_argument("--no-color", action="store_true")
-    r.add_argument("--export", help="path stem: writes <stem>.svg, <stem>.html and <stem>.cast")
+    r.add_argument("--export", help="path stem: router replay writes <stem>.txt; --config writes <stem>.svg, .html and .cast")
     return ap
+
+
+def run_router(a) -> str:
+    if a.live:
+        raise SystemExit("router replay is offline only ($0). It does not call Bedrock. Drop --live.")
+    router = a.router or "v3"
+    if router == "v2" and (a.point or a.source):
+        raise SystemExit("router v2 has no λ dial. Drop --point and --source, or run router v3.")
+    source = a.source or "gold"
+    points = router_replay.parse_points(a.point or "L50,L80")
+    text = router_replay.format_report(router_replay.replay(router, source, points if router == "v3" else ()))
+    print(text, end="")
+    if a.export:
+        base = pathlib.Path(a.export)
+        base.parent.mkdir(parents=True, exist_ok=True)
+        base.with_suffix(".txt").write_text(text)
+        print(f"exported {base.with_suffix('.txt')}", file=sys.stderr)
+    return text
 
 
 def main(argv=None) -> None:
     a = parser().parse_args(argv)
     if a.cmd == "list":
         list_configs()
-    else:
+        return
+    if a.config and (a.router or a.point or a.source):
+        raise SystemExit("--config is the earlier per-type demo. --router selects v3 (default) or v2. Pass one.")
+    if a.config:
         run(a)
+    else:
+        run_router(a)
 
 
 if __name__ == "__main__":
