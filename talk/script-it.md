@@ -314,7 +314,13 @@ mixed_v1 è 360 dev e 1350 held-out. BigCodeBench è 39 dev e 297 held-out. Le a
 
 Non è un risultato di routing. È l'insieme su cui un demo può camminare senza mischiare gli split.
 
-Il comando di lancio del demo v3 non è su main, e non l'ho trovato su feat/router-v3. [DA VERIFICARE], TODO sul comando.
+Il demo v3 a costo zero, dalla PR 22, commit f0ded20:
+
+```bash
+cd demo && python3 cli.py run --no-color
+```
+
+L'intestazione è router=v3 source=gold mode=REPLAY cost_usd=0. Ripete l'oro L50 e L80. Con --router v2 resta il v2.
 
 Quello che su main c'è, in demo/DEMO.md, è un altro router. Non chiamatelo v3.
 
