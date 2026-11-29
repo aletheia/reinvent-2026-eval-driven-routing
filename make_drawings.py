@@ -709,38 +709,45 @@ def b6():
     s = Svg("Drawing 6 · Three more task sets: same method, different curves", "Part 6 · gold source · held-out once")
     frames = [
         ("SQuAD 2.0", "n = 300",
-         ["Luna 67.0% · Sonnet 77.0% · Opus 88.0%",
-          "v3 L50–L86: 295 Opus / 5 Sonnet",
-          "routed 87.7% (83.5–90.9)",
-          "0.3 pp given up (0.0, 1.0)",
-          "0.8% cost saved"]),
+         "baselines: Luna 67.0% · Sonnet 77.0% · Opus 88.0%",
+         [("v3 L50–L86: 295 Opus / 5 Sonnet", K, 400),
+          ("router v3 routed 87.7% (83.5–90.9)", G, 700),
+          ("0.3 pp given up (0.0, 1.0)", K, 400),
+          ("0.8% cost saved", K, 400)]),
         ("IFEval", "n = 300",
-         ["Luna 85.0% · Sonnet 87.7% · Opus 94.0%",
-          "v3 L50: 90.0% (86.1–92.9)",
-          "4.0 pp given up (1.0, 7.3)",
-          "61.4% cost saved",
-          "v3 L80: 93.7% · 3.2% cost saved"]),
-        ("BigCodeBench", "n = 297",
-         ["Luna 49.2% · Sonnet 66.7% · Opus 92.9%",
-          "v3 L50: 86.9% (82.6–90.2)",
-          "6.1 pp given up (3.4, 9.1)",
-          "18.2% cost saved",
-          "v3 L60–L86: 92.9% · 0.0% saved"]),
+         "baselines: Luna 85.0% · Sonnet 87.7% · Opus 94.0%",
+         [("router v3 L50: 90.0% (86.1–92.9)", G, 700),
+          ("4.0 pp given up (1.0, 7.3)", K, 400),
+          ("61.4% cost saved", K, 400),
+          ("v3 L80: 93.7% · 3.2% cost saved", K, 400)]),
+        ("BigCodeBench", "n = 297 · pass rate · held-out",
+         "baselines: Luna 49.2% · Sonnet 66.7% · Opus 92.9%",
+         [("router v3 L50: 86.9% (82.6–90.2)", G, 700),
+          ("6.1 pp given up (3.4, 9.1)", K, 400),
+          ("18.2% cost saved", K, 400),
+          ("v3 L60–L86: 92.9% · 0.0% saved", K, 400)]),
     ]
-    for i, (name, nline, lines) in enumerate(frames):
+    for i, (name, nline, baseline, lines) in enumerate(frames):
         x = 40 + i * 520
         s.box(x, 100, 500, 500, "", K, sw=3.5)
         s.step(x + 24, 114, i + 1)
         s.text(x + 250, 150, name, 30, K, weight=700, inside=(x, 100, 500, 500))
         s.text(x + 250, 188, nline, 20, GREY, inside=(x, 100, 500, 500))
         yy = 228
-        for line in lines:
-            s.text(x + 24, yy, line, 20, K, "start", inside=(x, 100, 500, 500))
+        # "single-model baselines: …" does not fit the box; "baselines:" is the same line, shortened.
+        s.text(x + 24, yy, baseline, 20, GREY, "start", inside=(x, 100, 500, 500))
+        yy += 36
+        for line, color, weight in lines:
+            s.text(x + 24, yy, line, 20, color, "start", weight=weight, inside=(x, 100, 500, 500))
             yy += 36
     # Gold L50 pass rate vs always-Opus. y is the measured pass rate (45% at the axis, 100% at the top).
     # BENCHMARK.md Against Opus, plus always-Opus from the v1/v2 held-out table in that file.
     s.step(40, 620, 4)
-    s.text(40, 618, "gold L50 vs Opus 5.5, pass rate (BENCHMARK.md)", 22, K, "start", weight=700)
+    s.text(76, 618, "gold L50 vs Opus 5.5, pass rate (BENCHMARK.md)", 22, K, "start", weight=700)
+    s.circle(608, 626, 5, G, 2.5, fill=G)
+    s.text(620, 632, "router v3 L50", 16, K, "start")
+    s.circle(748, 626, 5, K, 2.5, fill=K)
+    s.text(760, 632, "always Opus 5.5", 16, K, "start")
     graphs = [
         ("SQuAD", 87.7, 88.0),
         ("IFEval", 90.0, 94.0),
