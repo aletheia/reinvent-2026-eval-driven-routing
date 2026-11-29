@@ -69,4 +69,4 @@ By subset (accuracy): ARC-Easy: routed 98.00%, luna 97.33%, opus 100.00%, sonnet
 | arc.heldout_arc.routed.v2 | 0.0097 |
 | **total ARC (since 16 Nov, ledger start $226.03)** | **2.3341** |
 
-Ledger now $228.36 of $500. `arc.dev_arc.routed` / `arc.heldout_arc.routed` are the superseded v1-criteria routed run (see `demo/data/arc/superseded_criteria_v1/`).
+Ledger now $299.16 of $700 (exact sum of `demo/data/spend_ledger.jsonl`: 299.16380401). After the ARC run on 16 Nov 2026 the ledger stood at $228.36. `arc.dev_arc.routed` / `arc.heldout_arc.routed` are the superseded v1-criteria routed run (see `demo/data/arc/superseded_criteria_v1/`).

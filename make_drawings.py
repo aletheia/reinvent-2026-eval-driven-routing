@@ -21,6 +21,7 @@ import random
 import shutil
 import subprocess
 import sys
+import tempfile
 from html import escape
 
 from fontTools import subset
@@ -267,10 +268,13 @@ class Svg:
         png = OUT / f"{name}.png"
         if not CHROME:
             raise SystemExit("Chrome/Chromium not found: set CHROME=/path/to/chrome")
-        subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--screenshot={png}",
-                        f"--window-size={self.w},{self.h}", "--force-device-scale-factor=1",
-                        "--virtual-time-budget=2000", p.resolve().as_uri()],
-                       check=True, capture_output=True)
+        # A private profile: the shared debugging profile on this machine does not exit after a screenshot.
+        with tempfile.TemporaryDirectory(prefix="board-chrome-") as ud:
+            subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
+                            f"--user-data-dir={ud}", "--hide-scrollbars", f"--screenshot={png}",
+                            f"--window-size={self.w},{self.h}", "--force-device-scale-factor=1",
+                            "--virtual-time-budget=4000", p.resolve().as_uri()],
+                           check=True, capture_output=True, timeout=60)
         return png
 
 
@@ -491,44 +495,27 @@ def d7():
 
 
 def d7b():
-    # Route = routed:sonnet-5.5:medium@0.98, the out-of-fold pick under the Opus judge (REPORT.md §7.4-7.5). Its full-dev
-    # pick (demo/data/generic/frontier.dev.no_nova.opus_only.md): faq, reasoning, out_of_scope always_small (Sonnet
-    # medium); extraction static:0.9 (event_router.route: Decider confidence >= 0.90 -> Sonnet medium, else Opus medium).
-    # 0.98 is rel (frontier.py): per type, the cheapest policy with dev quality >= 0.98 x always-Opus; not a threshold.
-    # Numbers: REPORT.md §5 (Sol vs Opus agreement, kappa, pass rates per type), §7.2 (Nova on the 42 misrouted FAQs);
-    # same figures in RESULTS.md §3-4 (PR #3).
-    # DECISIONS.md "Open": the Decider-uncertainty filter (decision 19) was dropped on 31 Oct; Nova Micro dropped 1 Nov.
-    s = Svg("Drawing 7b · Who judges the judge? What does judging cost?", "Part 7 · B draws, A asks · dev, 360 requests")
-    s.text(90, 194, "request", 36)
-    s.arrow(160, 180, 200, 180)
-    s.box(200, 125, 220, 110, "Decider", K, 40, weight=700); s.step(200, 125, 1)
-    s.arrow(420, 160, 520, 138); s.arrow(420, 200, 520, 246)
-    s.box(520, 92, 340, 92, "Sonnet 5.5 medium", K, 34, sub="FAQ · reasoning · OOS", sub_size=22)
-    s.text(875, 150, "$$", 40, R, "start", weight=700)
-    s.box(520, 200, 340, 92, "Opus 5.5 medium", K, 34, sub="extraction, confidence < 0.90", sub_size=22)
-    s.text(875, 258, "$$$", 40, R, "start", weight=700)
-    s.text(250, 322, "extraction with confidence ≥ 0.90 → Sonnet", 24, GREY, "start")
-    s.arrow(950, 138, 1060, 165); s.arrow(980, 246, 1060, 205)
-    s.box(1060, 125, 220, 110, "answer", K, 40)
-    s.step(1300, 125, 2)
-    s.arrow(1170, 235, 760, 380); s.arrow(1170, 235, 1240, 380)
-    s.box(520, 380, 420, 110, "GPT-5.6 Sol", K, 40, weight=700, sub="judges every answer", sub_size=26)
-    s.box(1000, 380, 420, 110, "Opus 5.5", K, 40, weight=700, sub="judges every answer", sub_size=26)
-    s.step(70, 400, 3)
-    s.text(105, 418, "agree?", 40, K, "start", weight=700)
-    s.text(105, 470, "86.3%", 44, G, "start", weight=700)
-    s.text(105, 512, "kappa 0.69", 30, G, "start")
-    s.step(520, 555, 4)
-    s.text(560, 570, "out-of-scope only:  agree 63.4%  ·  kappa 0.27", 38, R, "start", weight=700)
-    s.text(560, 625, "OOS answers passed:  Sol 49.9%  ·  Opus 13.3%", 36, K, "start")
-    s.text(560, 665, "Opus wants an explicit scope statement", 26, GREY, "start")
-    s.box(50, 700, 690, 130, "", R, sw=5.5, fill=FILL_R); s.step(50, 700, 5)
-    s.text(395, 755, "judge cost counts in total cost", 42, R, weight=700)
-    s.text(395, 805, "total = $ answers + $ judging", 34, R)
-    s.text(800, 745, "routed Sonnet medium @0.98: 0.98 = quality target", 28, GREY, "start")
-    s.text(800, 783, "vs Opus per type, not a confidence cut", 28, GREY, "start")
-    s.text(800, 821, "Nova Micro dropped: Opus passed 16.7% of its misrouted FAQs", 24, GREY, "start")
-    s.note("where the two judges disagree is where the routing errors are", y=868)
+    # Agreement and cost only. REPORT.md §5 / RESULTS.md §4: Sol vs Opus on the 360-item dev set.
+    # Mixed-run judge add-on ≈ $10.7 per arm is WALKTHROUGH.md §4 (three different judge totals, rounded).
+    # No Decider diagram and no Nova Micro line: those are not this board.
+    s = Svg("Drawing 7b · Who judges the judge? What does judging cost?", "Part 7 · dev, 360 requests")
+    s.box(80, 140, 640, 150, "GPT-5.6 Sol", K, 40, weight=700, sub="judges every answer", sub_size=26)
+    s.step(80, 140, 1)
+    s.box(860, 140, 640, 150, "Opus 5.5", K, 40, weight=700, sub="judges every answer", sub_size=26)
+    s.step(860, 140, 2)
+    s.text(800, 380, "agree  86.3%", 52, G, weight=700)
+    s.text(800, 440, "kappa 0.69", 36, G)
+    s.step(80, 500, 3)
+    s.text(110, 530, "out-of-scope only:  agree 63.4%  ·  kappa 0.27", 34, R, "start", weight=700)
+    s.text(110, 580, "OOS answers passed:  Sol 49.9%  ·  Opus 13.3%", 32, K, "start")
+    s.box(80, 640, 700, 150, "", R, sw=5.5, fill=FILL_R)
+    s.step(80, 640, 4)
+    cost_box = (80, 640, 700, 150)
+    s.text(430, 700, "judge cost counts in total cost", 32, R, weight=700, inside=cost_box)
+    s.text(430, 750, "total = $ answers + $ judging", 28, R, inside=cost_box)
+    s.text(860, 700, "mixed held-out: judging adds", 30, K, "start")
+    s.text(860, 748, "≈ $10.7 per arm", 36, R, "start", weight=700)
+    s.note("where the two judges disagree is where the routing errors are", y=860)
     return s.save("d7b-judge")
 
 
@@ -601,10 +588,10 @@ def b2():
 
 
 def b3():
-    s = Svg("Drawing 3 · The method", "Part 3 · column 2 top · same for every dataset")
+    s = Svg("Drawing 3 · The method", "Part 3 · column 2 top · same method")
     s.box(60, 190, 260, 170, "labelled\ntask set", K, 40, weight=700, sub="public, pinned", sub_size=26)
     s.step(60, 190, 1)
-    tiers = [(130, "small · Luna / Haiku", "$"), (240, "medium · Sonnet", "$$"), (350, "large · Opus", "$$$")]
+    tiers = [(130, "small · Luna", "$"), (240, "medium · Sonnet", "$$"), (350, "large · Opus", "$$$")]
     for y, lab, cost in tiers:
         s.arrow(320, 275, 420, y + 40, K, 3.5)
         s.box(420, y, 400, 80, lab, K, 32)
@@ -619,28 +606,31 @@ def b3():
     s.step(60, y2, 4)
     s.arrow(520, y2 + 75, 600, y2 + 75)
     s.box(600, y2, 420, 150, "freeze", B, 44, weight=700, sub="config + hash, before testing", sub_size=26, sub_color=B)
+    s.step(600, y2, 5)
     s.lock(950, y2 + 18, 40, B)
     s.arrow(1020, y2 + 75, 1100, y2 + 75)
     s.box(1100, y2, 440, 150, "held-out", K, 44, weight=700, sub="untouched, run once", sub_size=30, sub_color=K)
-    s.step(1100, y2, 5)
-    s.step(80, 775, 6)
-    s.text(115, 790, "same generic prompt for every model · no per-task tuning · every decision logged",
-           32, K, "start", weight=700)
-    s.note("tiers in the runs: small = GPT-6 Luna, medium = Sonnet 5.5, large = Opus 5.5 (medium effort)", y=860)
+    s.step(1100, y2, 6)
+    s.step(80, 760, 7)
+    s.text(115, 778, "same generic prompt for every model · no per-task tuning · every decision logged",
+           28, K, "start", weight=700)
+    s.text(115, 822, "same method, not always the same rule",
+           28, B, "start", weight=700)
+    s.note("tiers in the runs: small = GPT-6 Luna, medium = Sonnet 5.5, large = Opus 5.5 (medium effort)", y=868)
     return s.save("b3-method")
 
 
 def b4():
     # RESULTS-arc.md held-out table + paired bootstrap (routed vs opus). USD/answer: Opus 0.004176, Luna 0.000031
     # (ratio 134.7 -> "~135x"); p50: routed 548 ms, Opus 2155 ms, Sonnet 1519 ms (2155/548 = 3.9 -> "~4x").
-    s = Svg("Drawing 4 · ARC: the router puts the tradeoff in front of you", "Part 4 · held-out, 300 items, run once")
+    s = Svg("Drawing 4 · ARC: the router puts the tradeoff in front of you", "Part 4 · router v2 · held-out, 300 items, run once")
     c1, c2, c3 = 760, 1060, 1340                    # accuracy, $ per answer, p50
     s.text(c1, 150, "accuracy", 36, G, weight=700)
     s.text(c2, 150, "$ / answer", 36, R, weight=700)
     s.text(c3, 150, "p50", 36, R, weight=700)
     s.line(60, 175, 1540, 175, K, 3.5, check=False)
     s.step(70, 140, 1)
-    rows = [(240, "routed = Luna", "300 / 300 sent to Luna", "97.3%", "$0.000031", "0.55 s", K),
+    rows = [(240, "router v2", "routed = Luna · 300/300", "97.3%", "$0.000031", "0.55 s", K),
             (340, "always Opus", "", "99.7%", "$0.004176", "2.2 s", K),
             (420, "always Sonnet", "", "100%", "$0.001746", "1.5 s", GREY)]
     for y, name, sub, acc, cost, lat, col in rows:
@@ -651,22 +641,24 @@ def b4():
         s.text(c2, y, cost, 40, R if col == K else GREY, weight=700)
         s.text(c3, y, lat, 40, R if col == K else GREY, weight=700)
     s.line(60, 460, 1540, 460, EDGE, 2.5, rough=False, check=False)
-    s.step(70, 520, 2)
-    s.text(110, 535, "Opus over Luna:", 40, K, "start", weight=700)
-    s.text(440, 535, "+2.3 pp", 44, G, "start", weight=700)
-    s.text(640, 535, "for", 40, K, "start")
-    s.text(720, 535, "~135× cost", 44, R, "start", weight=700)
-    s.text(990, 535, "and", 40, K, "start")
-    s.text(1080, 535, "~4× latency", 44, R, "start", weight=700)
-    s.text(110, 590, "gap [−4.33, −0.67] pp: real, not noise", 30, GREY, "start")
+    s.step(70, 500, 2)
+    # RESULTS-arc.md line 20: routed vs opus = -2.33 [-4.33, -0.67]. Same sign on the point and the interval.
+    # ~135× and ~4× are Opus/Luna ratios (0.004176/0.000031 and 2155/548), not a second sign.
+    s.text(110, 520, "routed − Opus:", 34, K, "start", weight=700)
+    s.text(420, 520, "−2.33 pp", 36, G, "start", weight=700)
+    s.text(640, 520, "[−4.33, −0.67]", 28, GREY, "start")
+    s.text(920, 520, "~135× cost", 36, R, "start", weight=700)
+    s.text(1180, 520, "~4× latency", 36, R, "start", weight=700)
+    s.text(110, 575, "same sign on the point and the interval: the gap is real, not noise", 26, GREY, "start")
     s.box(110, 640, 900, 150, "", B, sw=5)
     s.step(110, 640, 3)
     s.text(560, 700, "the router does not decide for you:", 36, B, weight=700)
     s.text(560, 755, "it puts the tradeoff on the table", 36, B, weight=700)
+    s.step(1040, 660, 4)
     s.text(1060, 690, "caveat: ARC is at the ceiling", 30, GREY, "start")
     s.text(1060, 730, "for strong models", 30, GREY, "start")
     s.text(1060, 770, "(Sonnet 300/300, Opus 299/300)", 30, GREY, "start")
-    s.note("multiple choice, exact-match scoring, no judge · rule tuned on 40 dev items, then frozen", y=862)
+    s.note("router v2 · multiple choice, exact match, no judge · rule tuned on 40 dev items, then frozen", y=862)
     return s.save("b4-arc")
 
 
@@ -693,7 +685,7 @@ def b5():
     s.step(70, 520, 2)
     s.text(110, 535, "routed vs Opus:", 40, K, "start", weight=700)
     s.box(95, 480, 1445, 80, "", K, sw=4)
-    s.text(420, 535, "+1.3 pp", 44, G, "start", weight=700)
+    s.text(420, 535, "+1.26 pp", 40, G, "start", weight=700)
     s.text(590, 535, "[−0.15, +2.59]", 30, GREY, "start")
     s.text(810, 535, "−51% answer cost", 44, R, "start", weight=700)
     s.text(1250, 535, "−36% p50", 44, R, "start", weight=700)
@@ -701,58 +693,117 @@ def b5():
     s.text(110, 655, "routed vs Sonnet:", 36, K, "start", weight=700)
     s.text(420, 655, "+1.4 pp [0.00, +2.89] at +36% answer cost", 36, K, "start")
     s.text(110, 705, "small edge, all from extraction (+9.0 pp)", 34, R, "start", weight=700)
-    s.text(110, 790, "router ties Opus at about half the answer cost", 44, K, "start", weight=700)
+    s.text(110, 770, "interval includes zero: a tie, not a win, not a ruled-out loss", 28, K, "start", weight=700)
+    s.text(110, 812, "+1.26 pp [−0.15, +2.59] at −51% answer cost", 28, K, "start")
     s.note("Opus 5.5 judge on every answer · judging adds ≈ $10.7 per arm on top · 254 of 1,350 went to Opus", y=862)
     return s.save("b5-mixed")
 
 
 def b6():
-    s = Svg("Drawing 6 · Three more task sets: pending runs", "Part 6 · column 3 bottom · draw empty, fill later")
-    for i, name in enumerate(["SQuAD 2.0", "IFEval", "BigCodeBench"]):
-        x = 70 + i * 500
-        s.box(x, 130, 460, 560, "", K, sw=3.5, dash=True)
-        s.text(x + 230, 190, name, 40, K, weight=700)
-        ox, oy = x + 70, 610
-        s.line(ox, oy, x + 420, oy, K, 3.5, check=False); s._head(ox, oy, x + 420, oy, K, 3.5)
-        s.line(ox, oy, ox, 250, K, 3.5, check=False); s._head(ox, oy, ox, 250, K, 3.5)
-        s.text(x + 255, 660, "cost + latency →", 26, R)
-        s.text(x + 95, 270, "quality", 26, G, "start")
-        s.text(x + 255, 440, "?", 110, GREY, weight=700)
-    s.step(70, 130, 1)
-    s.box(330, 730, 940, 90, "PENDING RUNS · no numbers yet", R, 44, weight=700, sw=5)
-    s.note("one curve per task set once the held-out runs land: where routing pays depends on the task", y=865)
+    # Gold / reference scores. Always-arms: RESULTS-more-datasets.md and BENCHMARK.md.
+    # v3 gold vs Opus: BENCHMARK.md Against Opus. Not the v2 routed rates 80.7 / 88.0 / 88.9.
+    # Filename stays b6-pending.png because storyboard-v7 names that file.
+    s = Svg("Drawing 6 · Three more task sets: same method, different curves", "Part 6 · gold source · held-out once")
+    frames = [
+        ("SQuAD 2.0", "n = 300",
+         ["Luna 67.0% · Sonnet 77.0% · Opus 88.0%",
+          "v3 L50–L86: 295 Opus / 5 Sonnet",
+          "routed 87.7% (83.5–90.9)",
+          "0.3 pp given up (0.0, 1.0)",
+          "0.8% cost saved"]),
+        ("IFEval", "n = 300",
+         ["Luna 85.0% · Sonnet 87.7% · Opus 94.0%",
+          "v3 L50: 90.0% (86.1–92.9)",
+          "4.0 pp given up (1.0, 7.3)",
+          "61.4% cost saved",
+          "v3 L80: 93.7% · 3.2% cost saved"]),
+        ("BigCodeBench", "n = 297",
+         ["Luna 49.2% · Sonnet 66.7% · Opus 92.9%",
+          "v3 L50: 86.9% (82.6–90.2)",
+          "6.1 pp given up (3.4, 9.1)",
+          "18.2% cost saved",
+          "v3 L60–L86: 92.9% · 0.0% saved"]),
+    ]
+    for i, (name, nline, lines) in enumerate(frames):
+        x = 40 + i * 520
+        s.box(x, 100, 500, 500, "", K, sw=3.5)
+        s.step(x + 24, 114, i + 1)
+        s.text(x + 250, 150, name, 30, K, weight=700, inside=(x, 100, 500, 500))
+        s.text(x + 250, 188, nline, 20, GREY, inside=(x, 100, 500, 500))
+        yy = 228
+        for line in lines:
+            s.text(x + 24, yy, line, 20, K, "start", inside=(x, 100, 500, 500))
+            yy += 36
+    # Gold L50 pass rate vs always-Opus. y is the measured pass rate (45% at the axis, 100% at the top).
+    # BENCHMARK.md Against Opus, plus always-Opus from the v1/v2 held-out table in that file.
+    s.step(40, 620, 4)
+    s.text(40, 618, "gold L50 vs Opus 5.5, pass rate (BENCHMARK.md)", 22, K, "start", weight=700)
+    graphs = [
+        ("SQuAD", 87.7, 88.0),
+        ("IFEval", 90.0, 94.0),
+        ("BCB", 86.9, 92.9),
+        ("DROP", 89.7, 89.7),
+        ("ARC v3", 97.7, 99.7),
+    ]
+    for i, (name, gold, opus) in enumerate(graphs):
+        x = 40 + i * 310
+        top, bot = 660, 800
+        s.line(x + 20, bot, x + 150, bot, K, 3, check=False)
+        s.line(x + 20, bot, x + 20, top, K, 3, check=False)
+
+        def y_at(pct, bot=bot, top=top):
+            return bot - (pct - 45.0) / 55.0 * (bot - top)
+
+        s.circle(x + 70, y_at(gold), 7, G, 3, fill=G)
+        s.circle(x + 120, y_at(opus), 7, K, 3, fill=K)
+        s.text(x + 70, y_at(gold) - 16, f"{gold:.1f}", 16, G)
+        s.text(x + 120, y_at(opus) - 16, f"{opus:.1f}", 16, K)
+        s.text(x + 90, 828, name, 18, K, weight=700)
+    s.note("v3 lambda, gold not judge-only. Audit flags SQuAD, IFEval, BigCodeBench POOR. Where it pays depends on the task and on lambda.", y=868)
     return s.save("b6-pending")
 
 
 def b8():
-    s = Svg("Drawing 8 · The real problem: tuning the router automatically", "Part 8 · column 4 bottom")
-    items = [("dev data", 60, 230), ("candidate\nrules", 340, 250), ("pick: cheapest\nwithin target", 640, 320),
-             ("freeze\n+ hash", 1010, 220), ("held-out\nonce", 1280, 260)]
-    y = 210
+    # Nine-dataset held-out means: BENCHMARK.md. Mix shares: docs/benchmark/index.html mixTotals / 2,697.
+    # "what hurt" keeps the 1.9–2.9 out-of-fold line (RESULTS.md §5), as storyboard-v7 writes it.
+    s = Svg("Drawing 8 · The real problem: tuning the router automatically", "Part 8 · v1 → v2 → v3")
+    items = [("dev", 50, 180), ("rules", 280, 180), ("lambda dial", 510, 260),
+             ("freeze\n+ hash", 820, 220), ("held-out\nonce", 1100, 240), ("2,697 items", 1390, 170)]
+    y = 155
     for i, (lab, x, w) in enumerate(items):
-        s.box(x, y - 75, w, 150, lab, B if lab.startswith("freeze") else K, 36, weight=700)
+        s.box(x, y - 42, w, 84, lab, B if lab.startswith("freeze") else K, 26, weight=700)
         if i + 1 < len(items):
             s.arrow(x + w, y, items[i + 1][1], y)
-    s.step(60, y - 75, 1)
-    s.text(800, 330, "target = share of always-largest quality (e.g. 0.98 × Opus), set by a human", 28, B)
-    s.step(70, 400, 2)
-    s.text(110, 415, "what worked", 38, G, "start", weight=700)
-    s.text(110, 470, "✓ quality target relative to the largest model", 30, K, "start")
-    s.text(110, 515, "✓ pick out of fold (nested CV), not in-sample", 30, K, "start")
-    s.text(110, 560, "✓ freeze config + hash before any held-out call", 30, K, "start")
-    s.text(110, 605, "✓ same generic prompt, every decision logged", 30, K, "start")
-    s.line(800, 390, 800, 655, EDGE, 2.5, rough=False, check=False)
-    s.step(840, 400, 3)
-    s.text(880, 415, "what hurt", 38, R, "start", weight=700)
-    s.text(880, 470, "✗ a fixed 90% floor: no model reached it", 30, K, "start")
-    s.text(880, 515, "✗ in-sample picks lost 1.9–2.9 pts out of fold", 30, K, "start")
-    s.text(880, 560, "✗ the judge changes the pick", 30, K, "start")
-    s.text(880, 605, "✗ dev can miss a failure mode:", 30, K, "start")
-    s.text(920, 645, "ARC concept questions: dev 16/16, held-out 8 misses", 26, GREY, "start")
-    s.box(60, 680, 1480, 120, "", K, sw=3.5)
-    s.step(60, 680, 4)
-    s.text(110, 730, "open: how much dev data before you trust a rule?", 36, K, "start", weight=700)
-    s.text(110, 778, "re-tune when a model, a price or the traffic changes", 32, K, "start")
+    s.step(50, y - 42, 1)
+    s.step(70, 230, 2)
+    s.text(70, 248, "held-out mean · answer cost · vs Opus · mix Luna / Sonnet / Opus", 22, GREY, "start")
+    rows = [
+        "v1   40 dev   86.3%   $13.20   gives up 6.8 pp, 50.2% cost saved   53.5 / 0 / 46.5",
+        "v2   150 dev  91.4%   $22.84   gives up 1.7 pp, 13.8% cost saved   24.0 / 0 / 76.0",
+        "v3 L50  lambda $1   90.3%   $14.93   gives up 2.8 pp, 43.7% cost saved   24.5 / 34.0 / 41.5",
+        "v3 L80  lambda $5.01   92.5%   $22.91   gives up 0.6 pp, 13.5% cost saved   11.3 / 20.2 / 68.5",
+    ]
+    for i, row in enumerate(rows):
+        s.text(70, 286 + i * 34, row, 20, K, "start")
+    s.text(70, 430, "cheapest model, unless a pricier one buys points at no more than lambda", 24, B, "start", weight=700)
+    s.step(70, 470, 3)
+    s.text(70, 478, "what worked", 26, G, "start", weight=700)
+    s.text(70, 510, "✓ 2 Nov 2026 · pick out of fold (RESULTS.md)", 18, K, "start")
+    s.text(70, 536, "✓ 31 Oct 2026 · freeze + hash (DECISIONS 34)", 18, K, "start")
+    s.text(70, 562, "✓ 31 Oct 2026 · one generic prompt (DECISIONS 28)", 18, K, "start")
+    s.line(780, 470, 780, 640, EDGE, 2.5, rough=False, check=False)
+    s.step(820, 470, 4)
+    s.text(800, 478, "what hurt", 26, R, "start", weight=700)
+    s.text(800, 508, "✗ 31 Oct 2026 · 90% floor: none reached it (DECISIONS 22)", 16, K, "start")
+    s.text(800, 532, "✗ 2 Nov 2026 · earlier mixed-task: lost 1.9–2.9 pts (RESULTS.md)", 16, K, "start")
+    s.text(800, 556, "✗ v3 CV 1.329–2.316 pp below in-sample (BENCHMARK.md)", 16, K, "start")
+    s.text(800, 580, "✗ 2 Nov 2026 · the judge changes the pick (RESULTS.md)", 16, K, "start")
+    s.text(800, 604, "✗ 16 Nov 2026 · ARC v2 concepts: dev 16/16, held-out 8 misses", 16, K, "start")
+    s.box(50, 690, 1500, 110, "", K, sw=3.5)
+    s.step(50, 690, 5)
+    open_box = (50, 690, 1500, 110)
+    s.text(80, 735, "open: how much dev data before you trust a rule?", 30, K, "start", weight=700, inside=open_box)
+    s.text(80, 775, "re-tune when a model, a price or the traffic changes", 26, K, "start", inside=open_box)
     s.note("the router is easy; choosing its rule from data without fooling yourself is the hard part", y=860)
     return s.save("b8-tuning")
 
@@ -813,15 +864,16 @@ def b9():
 def b10():
     s = Svg("Drawing 10 · Close: takeaways", "Part 10 · column 5 bottom")
     s.text(800, 165, "A router is an if-statement.", 52, K, weight=700)
-    s.text(800, 235, "Knowing which branch is safe is an eval problem.", 52, G, weight=700)
-    s.line(160, 280, 1440, 280, EDGE, 2.5, rough=False, check=False)
+    s.text(800, 225, "Knowing which branch is good enough", 36, G, weight=700)
+    s.text(800, 270, "(within the tolerance you chose) is an eval problem.", 30, G, weight=700)
+    s.line(160, 310, 1440, 310, EDGE, 2.5, rough=False, check=False)
     tk = [("“Always the best model” is a flat-plan habit, not a decision", K),
           ("Measure quality, cost and latency on your own tasks", K),
           ("Tune on dev, freeze, test once on held-out", K),
           ("The router puts the tradeoff in front of you: a human picks the point", B),
           ("Router, cascade, fallback: every switch passes an eval", R)]
     for i, (t, c) in enumerate(tk):
-        yy = 360 + i * 92
+        yy = 370 + i * 84
         s.step(130, yy - 12, i + 1)
         s.text(175, yy, t, 38, c, "start", weight=700 if i in (3, 4) else 400)
     s.note("Monday: turn on invocation logging, sample one request type, label it, validate one judge", y=862)
@@ -830,13 +882,13 @@ def b10():
 
 # ====================================================================== board map
 def board():
-    s = Svg("Board plan v8 · where each drawing goes", "pre-draw: title, 5 column lines, empty b6 frames")
+    s = Svg("Board plan v8 · where each drawing goes", "pre-draw: title and the five column lines")
     s.text(800, 140, "Eval-Driven LLM Routing", 48, K, weight=700)
     # columns follow the talk: left to right, top to bottom (talk sequence v8)
     cols = [
         [("B1", "misconception", "Part 1", K), ("B2", "the question:\na curve", "Part 2", K)],
-        [("B3", "method", "Part 3", K), ("B4", "ARC tradeoff", "Part 4", K)],
-        [("B5", "mixed tasks", "Part 5", K), ("B6", "pending runs", "Part 6", GREY)],
+        [("B3", "method", "Part 3", K), ("B4", "ARC\nrouter v2", "Part 4", K)],
+        [("B5", "mixed tasks", "Part 5", K), ("B6", "three datasets\nv3 curves", "Part 6", K)],
         [("D7b", "who judges\nthe judge?", "Part 7", K), ("B8", "tuning the\nrouter", "Part 8", K)],
         [("B9", "BONUS\ncascade", "Part 9", K), ("B10", "close", "Part 10", K)],
     ]

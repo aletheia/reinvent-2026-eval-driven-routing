@@ -129,8 +129,8 @@
     "small",
     "large"
   ],
-  "budget_usd": 500.0,
-  "_budget_note": "Luca 2026-11-03 (re:Invent room, his words: \"500$\", plan \"D\"): cap raised from $200 to $500 cumulative, ledger $156.05 before plan D. Earlier: Luca 2026-10-31 23:02 Rome (1:1 chat, his words): 'Sì: tetto $200, ...'. Cap raised from $65 to $200 cumulative. models.check_budget() enforces it from data/spend_ledger.jsonl (actual cost of every paid call). Earlier: 17:20 approval of ~$65.",
+  "budget_usd": 700.0,
+  "_budget_note": "Luca 2026-11-29 09:19 PT (re:Invent room, his words: \"move the 300 cap and set it to 700\"): there is no $300 cap. The global cumulative ledger cap is raised from $500 to $700. The $535.13 DEMO_BUDGET_USD figure was the router v2/v3 job ceiling, not this cap. Ceiling only; no paid run authorised. Earlier: Luca 2026-11-03 (re:Invent room, his words: \"500$\", plan \"D\"): cap raised from $200 to $500 cumulative, ledger $156.05 before plan D. Earlier: Luca 2026-10-31 23:02 Rome (1:1 chat, his words): 'Sì: tetto $200, ...'. Cap raised from $65 to $200 cumulative. models.check_budget() enforces it from data/spend_ledger.jsonl (actual cost of every paid call). Earlier: 17:20 approval of ~$65.",
   "learning_judge": {
     "_status": "PROPOSED, pending Luca (DECISIONS.md open item 'which small model is the learning judge').",
     "_role": "The dynamic router's learning signal (DECISIONS.md 18): sees the request AND the answer, outputs correct/incorrect. No dataset label, no reference answer. Separate from the routing Decider (Qwen 3.5 based) and from both candidates (Amazon Nova, Anthropic Opus) and from the final-vote judge (OpenAI GPT-5.6 Sol).",

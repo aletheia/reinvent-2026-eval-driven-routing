@@ -145,7 +145,7 @@ def test_estimate_stays_under_flag_and_matches_ledger():
     import models
     assert e["ledger_spent_usd"] == pytest.approx(models.spent_usd(), abs=5e-4)
     assert e["ledger_spent_usd"] >= 226.0299
-    assert e["cap_usd"] == 500.0
+    assert e["cap_usd"] == 700.0
     # three arms are priced; expected is well under $50 on this short-form analogue
     assert t["expected"] < 50
     xref = e["crosscheck_plan_d_per_item_reasoning"]["total_three_arms"]
