@@ -2,9 +2,9 @@
 
 AWS re:Invent 2026 · COM322 · Chalk talk · 60 min · Level 300 · Wed 2 Dec 2026 · Luca Bianchi (leads content, drives the demo on his M4 Pro) and Olivier Leplus (AWS)
 
-**v7** (2026-11-02): the talk now runs on the measured **dev** results (360 requests) instead of the illustrative board example and the 15 Oct 50-request demo. Headline: **"Opus quality at half the cost" under the strict Opus judge.** The −79% per-type config is shown only as the cautionary contrast: it holds under the lenient judge, in-sample. `archive/outline-v6.md` is kept unchanged for reference. `storyboard-v6.md` and `script.md` follow this file.
+**v7** (2026-11-02): the talk now runs on the measured **dev** results (360 requests) instead of the illustrative board example and the 15 Oct 50-request demo. Headline: **"Opus quality at half the cost" under the strict Opus judge.** The −79% per-type config is shown only as the cautionary contrast: it holds under the lenient judge, in-sample. `outline-v6.md` is kept unchanged for reference. `../storyboard-v6.md` and `../script.md` follow this file.
 
-Sources of truth for every number: `RESULTS.md`, `REPORT.md`, `DECISIONS.md`, `DISCUSSION.md`, `demo/data/generic/report.md`. Latency of the headline route: `demo/data/generic/frontier.dev.opus_only.json`. Board drawings **d4, d5 and d7b** are redrawn with these figures in a separate PR (`board/findings-v2`). This file only references them.
+Sources of truth for every number: `../RESULTS.md`, `../REPORT.md`, `../DECISIONS.md`, `../DISCUSSION.md`, `../demo/data/generic/report.md`. Latency of the headline route: `../demo/data/generic/frontier.dev.opus_only.json`. Board drawings **d4, d5 and d7b** are redrawn with these figures in a separate PR (`board/findings-v2`). This file only references them.
 
 Conventions
 - **Luca** and **Olivier** by name. Whoever is not at the board is the **room runner**: repeats audience questions into the mic, writes deferred ones on the parking-lot flip chart, keeps time (5 fingers = 5 min left; touching an ear = wrap up).
@@ -56,9 +56,9 @@ Conventions
 
 ### Board plan
 
-![Board plan](board/board-plan.png)
+![Board plan](../board/board-plan.png)
 
-Pre-draw before the session: the title, the five column dividers, and the EMPTY d5 frame (column heads "Sol judge | Opus judge | cost", row labels only, as in `archive/board/d5-table.png`). Everything else is drawn live. Columns follow the talk: D1 + D2 · D3 + D4 · D5 (whole column) · D6 + D8 underneath · D7 + D7b.
+Pre-draw before the session: the title, the five column dividers, and the EMPTY d5 frame (column heads "Sol judge | Opus judge | cost", row labels only, as in `board/d5-table.png`). Everything else is drawn live. Columns follow the talk: D1 + D2 · D3 + D4 · D5 (whole column) · D6 + D8 underneath · D7 + D7b.
 
 ---
 
@@ -81,7 +81,7 @@ Pre-draw before the session: the title, the five column dividers, and the EMPTY 
 
 🎤 Rules: "This is a chalk talk. Interrupt us. Long questions go on the parking lot."
 
-**Drawing 1 — the problem** (`archive/board/d1-problem.png`, unchanged)
+**Drawing 1 — the problem** (`board/d1-problem.png`, unchanged)
 
 ✏️ Olivier: one tall **red** bar "100% → Frontier", "to be safe?".
 🎤 Luca: "Teams pick the biggest model because it feels safe. Nobody measured whether it was needed, so it isn't *safe*, it's *unknown*."
@@ -91,7 +91,7 @@ Pre-draw before the session: the title, the five column dividers, and the EMPTY 
 
 ## Part 2 — The idea (0:06–0:08, Olivier)
 
-**Drawing 2 — the if-statement** (`archive/board/d2-idea.png`, unchanged)
+**Drawing 2 — the if-statement** (`board/d2-idea.png`, unchanged)
 
 ✏️ Olivier: "router" box, three arrows to small / medium / large (red $), big "?".
 🎤 "A router is an if-statement. Anyone here can write it. The hard part is knowing which branch is *safe* for which request. That's an eval problem, so the rest of the hour is about the evidence."
@@ -100,7 +100,7 @@ Pre-draw before the session: the title, the five column dividers, and the EMPTY 
 
 ## Part 3 — Evidence: data, one prompt, two judges (0:08–0:17, Olivier)
 
-**Drawing 3 — the evidence pipeline** (`archive/board/d3-evidence.png`, unchanged)
+**Drawing 3 — the evidence pipeline** (`board/d3-evidence.png`, unchanged)
 
 ✏️ Left → right, talking as you go:
 1. "prod logs → sample". 🎤 "Real traffic is the goal. On stage we can't show customer traffic, so our experiment uses four public datasets as stand-ins for four request types." (Say them once, they are also on the credits slide: Banking77 for FAQ, CUAD v1 for contract extraction, GSM8K for reasoning, CLINC150 out-of-scope for requests you shouldn't answer.)
@@ -120,7 +120,7 @@ Pre-draw before the session: the title, the five column dividers, and the EMPTY 
 
 ## Part 4 — The floor nobody reaches ⭐ (0:17–0:26, Luca then Olivier)
 
-**Drawing 4 — the floor** (**d4**, redrawn in PR `board/findings-v2`: `archive/board/d4-floor.png`)
+**Drawing 4 — the floor** (**d4**, redrawn in PR `board/findings-v2`: `board/d4-floor.png`)
 
 **Luca — the human decision (0:17–0:21):**
 ✏️ Luca, **blue**: stick figure "owner" → box "FLOOR ≥ __%".
@@ -142,7 +142,7 @@ Pre-draw before the session: the title, the five column dividers, and the EMPTY 
 
 ## Part 5 — The curve: which judge, in-sample vs out of fold (0:26–0:34, Olivier + Luca)
 
-**Drawing 5 — the decision table** (**d5**, redrawn in PR `board/findings-v2`: `archive/board/d5-table.png`; frame pre-drawn)
+**Drawing 5 — the decision table** (**d5**, redrawn in PR `board/findings-v2`: `board/d5-table.png`; frame pre-drawn)
 
 ✏️ Header: "vs always-Opus medium: 72.5% Sol · 72.2% Opus · $3.81".
 
@@ -179,7 +179,7 @@ Pre-draw before the session: the title, the five column dividers, and the EMPTY 
 
 ## Part 6 — Runtime: route or cascade, a generic router (0:34–0:40, Olivier)
 
-**Drawing 6 — runtime** (`archive/board/d6-runtime.png`, unchanged)
+**Drawing 6 — runtime** (`board/d6-runtime.png`, unchanged)
 
 ✏️ Olivier: top line first (route), then "conf. low → L", then the dotted cascade line.
 🎤 Two patterns: **route first** (one model call plus a small router cost) and **cascade** (try cheap, check, escalate; escalations pay twice). "Many teams combine them."
@@ -203,7 +203,7 @@ Handoff → Luca: "Enough drawing. Luca, show them the run."
 
 **What it shows:** the dev run, request by request: the router's predicted type and confidence (misroutes flagged), the model that answered, both judges' verdicts with their reasons when they disagree, cost and latency, then a summary against always-Opus. It is a **replay of recorded dev answers and verdicts: $0, offline, deterministic**. No held-out file is opened.
 
-**Setup:** `demo/cli.py` (rich, 120 columns), commands in `demo/DEMO.md`. Router predictions are the Decider's cached dev predictions; answers and Sol/Opus verdicts are cached from the dev matrix.
+**Setup:** `../demo/cli.py` (rich, 120 columns), commands in `../demo/DEMO.md`. Router predictions are the Decider's cached dev predictions; answers and Sol/Opus verdicts are cached from the dev matrix.
 
 ```bash
 cd demo
@@ -230,7 +230,7 @@ uv run python cli.py run --config no-nova --rule opus --speed 1.5   # config a),
 | Problem | Do | Say |
 |---|---|---|
 | Terminal / rich rendering broken | `--no-color` | — |
-| Laptop down | Show the recorded artifact `demo/artifacts/demo_no_nova.png` (or play `demo_no_nova.cast`) | "Here's the same replay, recorded." |
+| Laptop down | Show the recorded artifact `../demo/artifacts/demo_no_nova.png` (or play `demo_no_nova.cast`) | "Here's the same replay, recorded." |
 
 ### Demo checklist
 - Luca's M4 Pro, `uv sync` and `uv run python -m pytest -q tests/test_cli.py` the day before. Terminal font ≥ 24 pt, light theme, Do Not Disturb, no secrets on screen.
@@ -241,7 +241,7 @@ uv run python cli.py run --config no-nova --rule opus --speed 1.5   # config a),
 
 ## Part 8 — AWS reference architecture (0:47–0:50, Olivier)
 
-✏️ Olivier adds AWS labels under Drawing 6 and the offline loop (`archive/board/d6-runtime.png`, `archive/board/d8-aws-offline.png`, unchanged).
+✏️ Olivier adds AWS labels under Drawing 6 and the offline loop (`board/d6-runtime.png`, `board/d8-aws-offline.png`, unchanged).
 
 🎤 As in v6: router = a classifier or the Decider self-hosted on SageMaker, ECS or EKS (open weights, not a managed Bedrock model as of Oct 2026, **[VERIFY before re:Invent]**); policy = versioned AWS AppConfig config, changes are reviewed deployments; models on Amazon Bedrock (mind data residency with cross-Region profiles); Guardrails on every path; caching, batch and distillation stack on top and are measured the same way; Bedrock Intelligent Prompt Routing when it fits, this when you need your KPI, cross-family candidates, pinned slices and an audit trail. "Measure the router's own cost and latency."
 
@@ -251,13 +251,13 @@ uv run python cli.py run --config no-nova --rule opus --speed 1.5   # config a),
 
 ## Part 9 — Day 90 + who judges the judge? (0:50–0:55, Luca; Olivier draws d7b)
 
-**Drawing 7 — the loop** (`archive/board/d7-day90.png`, unchanged)
+**Drawing 7 — the loop** (`board/d7-day90.png`, unchanged)
 
 🎤 Luca: observe (pass rate per type, fallback rate, coverage, p95, $ per acceptable answer in CloudWatch), drift triggers (mix change, new request kind, model version or deprecation, judge or rubric change), shadow, gradual rollout with automatic rollback, versions (data · rubric · judge · model+prompt · policy).
 
 ### Discussion: Who judges the judge? What does judging cost? (≈ 3 min, Olivier draws d7b, Luca asks)
 
-**Drawing 7b** (**d7b**, redrawn in PR `board/findings-v2`: `board/d7b-judge.png`): Decider → Sonnet 5.5 medium $$ (FAQ, reasoning, out-of-scope; extraction when the Decider's confidence ≥ 0.90) / Opus 5.5 medium $$$ (extraction below 0.90) → answer → GPT-5.6 Sol and Opus 5.5 judge every answer → agreement; red box "judge cost counts in total cost".
+**Drawing 7b** (**d7b**, redrawn in PR `board/findings-v2`: `../board/d7b-judge.png`): Decider → Sonnet 5.5 medium $$ (FAQ, reasoning, out-of-scope; extraction when the Decider's confidence ≥ 0.90) / Opus 5.5 medium $$$ (extraction below 0.90) → answer → GPT-5.6 Sol and Opus 5.5 judge every answer → agreement; red box "judge cost counts in total cost".
 
 🎤 Luca: "Olivier, you just showed us two judges disagreeing. Who judges the judge? And who pays for all this judging?"
 

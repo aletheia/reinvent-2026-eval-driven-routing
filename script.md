@@ -2,7 +2,7 @@
 
 AWS re:Invent 2026 · chalk talk · 60 min · **Luca** and **Olivier**
 
-Follows `outline-v7.md` (2 Nov: plan, timings, drawings, prepared answers). **Every number is from the dev set (360 requests)** in `RESULTS.md`, `REPORT.md`, `DECISIONS.md`, `DISCUSSION.md` and `demo/data/generic/report.md`, and is said as "dev". **[HELD-OUT TBD]** marks the final number from the one fresh held-out run, not done yet. Dev numbers are never final, nothing is "guaranteed", and simulated figures are never results. Board drawings d4, d5 and d7b are redrawn in PR `board/findings-v2`. Demo commands: `demo/DEMO.md`.
+Follows `archive/outline-v7.md` (2 Nov: plan, timings, drawings, prepared answers). **Every number is from the dev set (360 requests)** in `RESULTS.md`, `REPORT.md`, `DECISIONS.md`, `DISCUSSION.md` and `demo/data/generic/report.md`, and is said as "dev". **[HELD-OUT TBD]** marks the final number from the one fresh held-out run, not done yet. Dev numbers are never final, nothing is "guaranteed", and simulated figures are never results. Board drawings d4, d5 and d7b are redrawn in PR `board/findings-v2`. Demo commands: `demo/DEMO.md`.
 
 ## How to read this script
 
@@ -450,7 +450,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ❓ **ROOM**: take 2–3 answers. Then: "If you don't know, you have the same problem we had."
 
-> 🎬 **ACTION**: dev numbers only, always said as "dev". Never quote simulated numbers or write them on the board. The reference is a target we measure against, never "guaranteed". Prepared answers in `outline-v7.md` cover the follow-ups.
+> 🎬 **ACTION**: dev numbers only, always said as "dev". Never quote simulated numbers or write them on the board. The reference is a target we measure against, never "guaranteed". Prepared answers in `archive/outline-v7.md` cover the follow-ups.
 
 > 🎬 **ACTION**: Luca takes the blue marker and goes to column 2 (Drawing 4).
 
@@ -476,7 +476,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 **LUCA:** Let's go back to the parking lot first.
 
-> 🎬 **ACTION**: answer parking-lot questions, then open questions until time. Prepared answers are in `outline-v7.md` ("Prepared answers to hard questions"). Photograph the final board.
+> 🎬 **ACTION**: answer parking-lot questions, then open questions until time. Prepared answers are in `archive/outline-v7.md` ("Prepared answers to hard questions"). Photograph the final board.
 
 ---
 

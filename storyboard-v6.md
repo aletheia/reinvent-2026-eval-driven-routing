@@ -1,9 +1,9 @@
-# Storyboard, 6 Nov slide list and open items — follows `outline-v7.md`
+# Storyboard, 6 Nov slide list and open items — follows `archive/outline-v7.md`
 
 COM322 · *Eval-Driven LLM Routing: Cut Costs Without Losing Accuracy* · Chalk talk · 60 min · **Level 300** (catalog: "300 - Advanced")
 Wed 2 Dec 2026, 16:30–17:30 PT (= Thu 3 Dec, 01:30–02:30 Rome) · Caesars Forum, Level 1, Alliance 305 · 88 seats · not recorded, not replayable (catalog `replayable: false`)
 
-**What this is:** the beat-by-beat companion to **`outline-v7.md`** (2 Nov; it replaces `archive/outline-v6.md`, commit `a38b4ae`, which is kept unchanged for reference). The outline is the talk plan: talk track, drawings, demo, prepared answers. This file adds:
+**What this is:** the beat-by-beat companion to **`archive/outline-v7.md`** (2 Nov; it replaces `archive/outline-v6.md`, commit `a38b4ae`, which is kept unchanged for reference). The outline is the talk plan: talk track, drawings, demo, prepared answers. This file adds:
 
 1. the **[speaker mapping](#speaker-mapping)**,
 2. a beat-by-beat **[Storyboard](#storyboard)** (34 rows + 32b) tied to the outline's Parts 1–10 and timings,
@@ -28,7 +28,7 @@ Every number in this file is measured on the **dev set (360 requests)** and come
 
 ## Storyboard
 
-One row per beat. The parts and times follow the **Timeline in `outline-v7.md`** (Parts 1–10). **SCREEN** = slide id (see the [slide list](#slide-list-for-the-6-nov-deck)), `LAPTOP` (Luca's terminal) or `blank` (projector muted / black slide, so all eyes go to the board). **BOARD** = what gets added in that beat (dN.k = drawing N, stroke k as numbered in `archive/board/dN-*.png`). L = Luca, O = Olivier.
+One row per beat. The parts and times follow the **Timeline in `archive/outline-v7.md`** (Parts 1–10). **SCREEN** = slide id (see the [slide list](#slide-list-for-the-6-nov-deck)), `LAPTOP` (Luca's terminal) or `blank` (projector muted / black slide, so all eyes go to the board). **BOARD** = what gets added in that beat (dN.k = drawing N, stroke k as numbered in `archive/board/dN-*.png`). L = Luca, O = Olivier.
 
 | # | Time | Part | Speaker | SCREEN | BOARD (added) | What's said (one line) | Room | Transition cue |
 |---|---|---|---|---|---|---|---|---|
@@ -109,7 +109,7 @@ Legend: ✅ **resolved** (the repo already decides it) · 🟡 **[DECIDE]** for 
 
 ### A. v6 contradictions: status in v7
 
-The v6 contradictions C-1…C-9 were about the 15 Oct 50-request synthetic demo (`demo.py act1/act2`) and the illustrative board numbers. `outline-v7.md` removes that demo and those numbers, so most are superseded rather than fixed.
+The v6 contradictions C-1…C-9 were about the 15 Oct 50-request synthetic demo (`demo.py act1/act2`) and the illustrative board numbers. `archive/outline-v7.md` removes that demo and those numbers, so most are superseded rather than fixed.
 
 | id | v6 issue | Status in v7 |
 |---|---|---|
@@ -136,7 +136,7 @@ Kept from v6 and still true: the IBAN story (request #38 failed under rubric v1 
 | O-3 | Public datasets vs "harvest a production eval dataset" in the abstract | 🟡 | Say it in Part 3: the method starts from production logs; on stage four public datasets stand in for four request types. |
 | O-4 | Agenda title locked | ✅ | S01 subtitle: "Cut costs within a measured quality budget". |
 | O-5 | Level | ✅ | 300. |
-| O-6 | Held-out | 🟡 Luca | The 31 Oct run already used the held-out set. The final number comes from a fresh held-out sample, run once (see "Open for held-out" in `outline-v7.md`). |
+| O-6 | Held-out | 🟡 Luca | The 31 Oct run already used the held-out set. The final number comes from a fresh held-out sample, run once (see "Open for held-out" in `archive/outline-v7.md`). |
 | O-7 | Headline latency | ✅ | p50 2965.8 ms vs 4209.75 ms (−29.5%), p95 6167.2 ms vs 9288.4 ms (−33.6%), dev, clean latency pass (80 items per cell). Said as "3.0 vs 4.2 s, 6.2 vs 9.3 s (dev)". |
 | O-8 | Reference repo link + QR | 🟡 Luca | Placeholder on S10. The repo must be public and clean before the QR goes on a slide. [VERIFY] whether the deck can be updated after 6 Nov. |
 | O-9 | Speaker names/titles on S01/S02 | 🟡 | Luca: "Chief Technology and Innovation Officer, Associazione comPVter APS" (catalog). Olivier: "Senior Developer Advocate, AWS" [VERIFY exact title + headshot with Olivier]. [DECIDE] Hero badge, social handles. |

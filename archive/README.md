@@ -6,6 +6,8 @@ The v8 boards stay in `board/`: b1–b6, d7b-judge, b8–b10, and the board plan
 
 `make_drawings.py` still generates the earlier d1–d8 drawings (except d7b) into `archive/board/` on a full run. The v8 board-plan drawing still says those backups live in `board/`. That sentence is part of the drawing and was left for the board PR.
 
+`script.md` and `storyboard-v6.md` stay at the repo root. On `origin/talk/v3-alignment` (PR #17, `be3e899`), `video/build.py` and `video/tts.py` do not read `video/storyboard-v7.md`.
+
 | Archived path | Came from | Why |
 |---|---|---|
 | `archive/board/d1-problem.png` | `board/d1-problem.png` | Superseded board draft. Not on board-plan v8. |
@@ -24,12 +26,14 @@ The v8 boards stay in `board/`: b1–b6, d7b-judge, b8–b10, and the board plan
 | `archive/board/d7-day90.svg` | `board/d7-day90.svg` | Superseded board draft. Not on board-plan v8. d7b-judge stayed in `board/`. |
 | `archive/board/d8-aws-offline.png` | `board/d8-aws-offline.png` | Superseded board draft. Not on board-plan v8. |
 | `archive/board/d8-aws-offline.svg` | `board/d8-aws-offline.svg` | Superseded board draft. Not on board-plan v8. |
-| `archive/outline-v1.md` | `outline-v1.md` | Talk draft replaced by `outline-v7.md`. |
-| `archive/outline-v2.md` | `outline-v2.md` | Talk draft replaced by `outline-v7.md`. |
-| `archive/outline-v3.md` | `outline-v3.md` | Talk draft replaced by `outline-v7.md`. |
-| `archive/outline-v4.md` | `outline-v4.md` | Talk draft replaced by `outline-v7.md`. |
-| `archive/outline-v5.md` | `outline-v5.md` | Talk draft replaced by `outline-v7.md`. |
-| `archive/outline-v6.md` | `outline-v6.md` | Talk draft replaced by `outline-v7.md`. Kept unchanged apart from links that the move broke. |
+| `archive/outline-v1.md` | `outline-v1.md` | Earlier talk outline. Superseded before the v8 board sequence. |
+| `archive/outline-v2.md` | `outline-v2.md` | Earlier talk outline. Superseded before the v8 board sequence. |
+| `archive/outline-v3.md` | `outline-v3.md` | Earlier talk outline. Superseded before the v8 board sequence. |
+| `archive/outline-v4.md` | `outline-v4.md` | Earlier talk outline. Superseded before the v8 board sequence. |
+| `archive/outline-v5.md` | `outline-v5.md` | Earlier talk outline. Superseded before the v8 board sequence. |
+| `archive/outline-v6.md` | `outline-v6.md` | Earlier talk outline. Superseded by outline v7. Links updated only where the move broke them. |
+| `archive/outline-v7.md` | `outline-v7.md` | Talk plan from 2 Nov 2026. `script.md` and `storyboard-v6.md` still follow it from the repo root. |
+| `archive/Talk.md` | `Talk.md` | Empty stub. Nothing referenced it. |
 | `archive/RESUME.md` | `RESUME.md` | Status note from 15 Oct 2026. Later outlines and `WALKTHROUGH.md` replaced it. |
 | `archive/STATUS-more-datasets.md` | `STATUS-more-datasets.md` | Mid-run status from 16 Nov 2026. `RESULTS-more-datasets.md` replaced it. |
 | `archive/demo/data/aborted/prompt_fix_v2_partial.benchmark.json` | `demo/data/aborted/prompt_fix_v2_partial.benchmark.json` | Partial output of the rejected prompt-fix v2 pass. Not used by analysis. |
