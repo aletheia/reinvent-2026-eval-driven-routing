@@ -127,7 +127,7 @@ This writes `board/*.svg` and `board/*.png`. Every text and line is checked for 
 ### 3.1 Guards: budget, ledger, step caps
 
 - **Ledger:** every paid call appends its real cost, taken from the response's token usage, to `demo/data/spend_ledger.jsonl`. It stood at **$228.36** after the ARC run. `models.spend_by()` sums it by step.
-- **Global budget cap:** `config.json` `budget_usd` = **$500**, or the `DEMO_BUDGET_USD` env var. `models.check_budget()` refuses any call that would push the ledger past the cap. Change the cap only with Luca's OK.
+- **Global budget cap:** `config.json` `budget_usd` = **$700** (Luca, 2026-11-29 09:19 PT: "move the 300 cap and set it to 700"; there is no $300 cap, so this is the cumulative ledger cap), or the `DEMO_BUDGET_USD` env var. `models.check_budget()` refuses any call that would push the ledger past the cap. Change the cap only with Luca's OK. The router v2/v3 job used `DEMO_BUDGET_USD=535.13` on top of the then-current $500 cap; that job ceiling is unchanged.
 - **Per-step cap:** every `collect` needs `--cap-usd N` and stops when that arm's spend passes N. Plan D also refuses if the arm's *high estimate* is above `--cap-usd`. A pre-flight also refuses if ledger + high estimate + $3 margin would pass the global cap.
 - **ARC cap:** `arc_run.py` `ARC_SPEND_CAP = $10`, measured from `ARC_START_LEDGER = $226.03` (ARC has spent $2.33, so $7.67 is left on the committed ledger).
 - **Separate ledger:** `DEMO_SPEND_LEDGER=/path/to/ledger.jsonl` points the ledger somewhere else. On a fresh, empty ledger the ARC $10 guard has nothing to subtract from, so rely on `--cap-usd` and `DEMO_BUDGET_USD`.

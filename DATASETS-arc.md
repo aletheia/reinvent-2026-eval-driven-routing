@@ -68,7 +68,7 @@ included. Routed expected assumes the frozen `always_small` path (all Sonnet); h
 sensitivity that mixes in the plan D overall Opus share (driven by extraction, not yet measured on
 ARC). Worst case (every output at the frozen 6000-token cap) is reported separately.
 
-The $500 cumulative cap and the current ledger are printed next to the projection. If expected
+The $700 cumulative cap and the current ledger are printed next to the projection. If expected
 exceeds $50 the estimate sets `flag_expected_exceeds_50`.
 
 ## 5. How to run (after hero-main is logged in; not run in this change)
@@ -96,7 +96,7 @@ uv run python arc_run.py collect --set heldout_arc --arm routed --confirm-paid -
 uv run python arc_run.py analyse --set heldout_arc
 ```
 
-`models.check_budget()` still stops every call at the $500 ledger cap. `--cap-usd` is an additional
+`models.check_budget()` still stops every call at the $700 ledger cap. `--cap-usd` is an additional
 per-arm stop. Do not run the other three shortlisted datasets until Luca has seen the ARC result.
 
 ## 6. Amendment, 16 Nov 2026: Decider criteria v2 for ARC (derived from dev only)
