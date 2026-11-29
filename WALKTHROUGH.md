@@ -118,7 +118,7 @@ uv run --no-project --with fonttools python make_drawings.py          # all boar
 uv run --no-project --with fonttools python make_drawings.py b4 b9    # just some
 ```
 
-This writes the talk boards (b1–b6, d7b, b8–b10, and `board-plan`) to `board/*.svg` and `board/*.png`, and the earlier d1–d8 drawings, except d7b, to `archive/board/`. Every text and line is checked for overlap and clipping before saving, and the script raises an error if any check fails. The talk order v8 is b1–b6, d7b (judge) and b8–b10, plus `board-plan`. Drawing 6 is the three held-out task sets (SQuAD 2.0, IFEval, BigCodeBench) at the router v3 gold points.
+This writes the talk boards to `board/*.svg` and `board/*.png`, and the earlier d1–d8 drawings, except d7b, to `archive/board/`. Every text and line is checked for overlap and clipping before saving, and the script raises an error if any check fails. Talk order: b1–b6, d7b (judge), then bm-models, bv1-router, bv2-router, bv3-router, then b8–b10, plus `board-plan`. Drawing 6 is the three held-out task sets (SQuAD 2.0, IFEval, BigCodeBench) at the router v3 gold points.
 
 ### 2.6 Router v3, the nine datasets, and the benchmark page ($0)
 
