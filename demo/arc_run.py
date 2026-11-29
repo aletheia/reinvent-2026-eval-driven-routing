@@ -55,8 +55,16 @@ LUNA = dc.CHEAP_V2  # gpt-6-luna:none, ARC v2 cheap tier (Luca 2026-11-16: "Eval
 ARC_ARMS = ARMS + ("luna",)
 ARM_CELL = {"opus": STRONG, "sonnet": CHEAP, "luna": LUNA}
 ANALYSE_ARMS_V2 = ("routed", "luna", "opus", "sonnet")  # sonnet = extra baseline
-ARC_START_LEDGER = 226.0299  # ledger before the first ARC paid call (16 Nov 2026)
+ARC_START_LEDGER = 226.0299  # historical: ledger total before the first ARC paid call (16 Nov 2026). Not the cap baseline.
 ARC_SPEND_CAP = 10.0         # TalksBot/Luca: stop and report if cumulative ARC spend would pass $10
+
+
+def arc_spent_usd() -> float:
+    """USD already charged to ARC: ledger lines whose step name starts with 'arc.'.
+
+    Later non-ARC calls share the same ledger. Subtracting a fixed start total from the
+    whole ledger counts those calls as ARC spend and trips the $10 cap."""
+    return sum(usd for what, usd in models.spend_by("what").items() if str(what).startswith("arc."))
 EST_LUNA_JSON = evalsets.DATA_DIR / "estimate.arc_luna.json"
 DIR = evalsets.DATA_DIR / "arc"
 EST_JSON = evalsets.DATA_DIR / "estimate.arc.json"
@@ -662,7 +670,7 @@ def estimate_luna(write: bool = True) -> dict:
     out = {"_label": "ESTIMATE ($0): always-Luna (gpt-6-luna:none) on ARC dev + held-out; NOT RUN.",
            "model_id": m["id"], "price_in_out_per_1M": [m["in"], m["out"]], "calls": n, "mean_in": tin,
            "out_tokens": tout, "total": tot, "ledger_spent_usd": models.spent_usd(),
-           "arc_spent_usd": models.spent_usd() - ARC_START_LEDGER}
+           "arc_spent_usd": arc_spent_usd()}
     if write:
         EST_LUNA_JSON.write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
@@ -670,7 +678,7 @@ def estimate_luna(write: bool = True) -> dict:
 
 
 def guard_arc_cap(step_high: float) -> None:
-    arc = models.spent_usd() - ARC_START_LEDGER
+    arc = arc_spent_usd()
     if arc + step_high > ARC_SPEND_CAP:
         raise SystemExit(f"refused: ARC spend ${arc:.2f} + step high ${step_high:.2f} > ARC cap ${ARC_SPEND_CAP:.2f}; "
                          "stop and report")
@@ -739,7 +747,7 @@ def collect(set_name: str, arm: str, confirm_paid: bool, heldout_ok: bool, confi
                     _save(p, rec)
                     print(f"{set_name}.{arm}: {len(rec)}/{len(plan_)} answers, "
                           f"arm spend ${models.spent_usd() - start:.2f}", flush=True)
-                if models.spent_usd() - ARC_START_LEDGER > ARC_SPEND_CAP:
+                if arc_spent_usd() > ARC_SPEND_CAP:
                     for x in futs:
                         x.cancel()
                     _save(p, rec)

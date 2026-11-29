@@ -78,7 +78,7 @@ answer exists**. Building the sets, the scorer checks and the cost estimate cost
   routed vs each always-arm and Luna vs Opus (Δ pass pp, Δ cost %, Δ p50/p95 %); answer cost; p50/p95 latency;
   truncations; routing split (Decider label and cell); per-stratum results; spend and ledger.
 - **Limits.** Projected cost above $10 for a dataset: do not run, report. `--cap-usd 20` per step;
-  `models.check_budget()` stops every call at the $500 ledger cap. AWS profile `hero-main`, `us-east-1`.
+  `models.check_budget()` stops every call at the $700 ledger cap. AWS profile `hero-main`, `us-east-1`.
 
 ## 5. How to run
 
