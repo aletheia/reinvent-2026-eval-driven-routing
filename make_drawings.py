@@ -773,26 +773,55 @@ def b6():
     return s.save("b6-pending")
 
 
+def pooled_strip(s, rows, extra=()):
+    """Same place on every version board. rows are (name, acc, cost, pp, saved, p50)."""
+    x, y, w = 50, 608, 1500
+    h = 34 + 28 * (1 + len(rows) + len(extra)) + 26
+    s.box(x, y, w, h, "", K, sw=2.5)
+    inside = (x, y, w, h)
+    yy = y + 26
+    for hx, lab in ((70, "held-out pool"), (300, "acc"), (430, "$"),
+                    (580, "pp vs Opus"), (820, "cost saved"), (1060, "p50 saved")):
+        s.text(hx, yy, lab, 16, GREY, "start", inside=inside)
+    for name, acc, cost, pp, saved, p50 in rows:
+        yy += 28
+        for vx, val, wt in ((70, name, 700), (300, acc, 400), (430, cost, 400),
+                            (580, pp, 400), (820, saved, 400), (1060, p50, 400)):
+            s.text(vx, yy, val, 18, K, "start", weight=wt, inside=inside)
+    for line in extra:
+        yy += 26
+        s.text(70, yy, line, 16, B, "start", inside=inside)
+    yy += 24
+    s.text(70, yy, "BENCHMARK.md · router_v2.md · router_v3.md · +pp = below always-Opus · pooled CI: not measured",
+           14, GREY, "start", inside=inside)
+    return y + h
+
+
 def bm_models():
     # BENCHMARK.md model cells. RESULTS.md (2 Nov 2026) is the 26-cell dev matrix.
-    # No metric strip on this pass: the version check is not in yet.
+    # Pooled always-arms: version-improvement check, BENCHMARK.md lines 48–50.
     s = Svg("Model versions · who the rule is allowed to call",
             "Talk step 8 · evolution 1 of 4 · after the judge")
-    s.text(70, 125, "where we are: the method is fixed, and the models are still unnamed on the earlier boards", 24, B, "start", weight=700)
-    s.text(70, 165, "BENCHMARK.md, model cells · RESULTS.md, 2 Nov 2026, the 26-cell dev matrix", 18, GREY, "start")
-    s.box(60, 200, 1480, 430, "", K, sw=3.5)
-    s.step(80, 220, 1)
-    s.text(120, 245, "nine-dataset held-out arms", 28, K, "start", weight=700)
-    s.text(120, 310, "Luna  =  GPT-6 Luna, effort none", 32, K, "start")
-    s.text(120, 365, "Sonnet  =  Sonnet 5.5 medium", 32, K, "start")
-    s.text(120, 420, "Opus  =  Opus 5.5 medium", 32, K, "start")
-    s.text(120, 480, "Bedrock us-east-1", 24, GREY, "start")
-    s.text(120, 540, "v1 and v2 may call Luna or Opus only, never Sonnet", 26, K, "start")
-    s.text(120, 585, "v3 may call Luna, Sonnet, or Opus", 26, K, "start")
-    s.text(70, 670, "what changed versus “the biggest model”: three named cells", 24, K, "start")
-    s.text(70, 710, "other efforts were measured on 360 dev items (RESULTS.md)", 22, GREY, "start")
-    s.text(70, 745, "they have no nine-dataset held-out arm on these boards: not measured", 22, GREY, "start")
-    s.text(70, 820, "which led to router v1: freeze a Luna-or-Opus rule from 40 dev items", 26, B, "start", weight=700)
+    s.text(70, 118, "where we are: the method is fixed, and the models are still unnamed on the earlier boards", 22, B, "start", weight=700)
+    s.text(70, 150, "BENCHMARK.md, model cells · RESULTS.md, 2 Nov 2026, the 26-cell dev matrix", 16, GREY, "start")
+    s.box(60, 175, 1480, 400, "", K, sw=3.5)
+    s.step(80, 190, 1)
+    for y, line, size, col in (
+        (220, "nine-dataset held-out arms", 26, K),
+        (268, "Luna  =  GPT-6 Luna, effort none", 28, K),
+        (312, "Sonnet  =  Sonnet 5.5 medium", 28, K),
+        (356, "Opus  =  Opus 5.5 medium", 28, K),
+        (400, "Bedrock us-east-1 · v1 and v2 call Luna or Opus only · v3 may also call Sonnet", 22, K),
+        (445, "other efforts on the 360-dev matrix have no nine-dataset held-out arm: not measured", 20, GREY),
+        (485, "routing split of an always-arm: not measured", 20, GREY),
+    ):
+        s.text(120, y, line, size, col, "start", weight=700 if size >= 26 else 400)
+    pooled_strip(s, [
+        ("always Luna", "73.9%", "$0.19", "+19.2", "+99.3%", "+76.9%"),
+        ("always Sonnet", "86.3%", "$8.81", "+6.8", "+66.8%", "+43.1%"),
+        ("always Opus", "93.1%", "$26.50", "0", "0", "0"),
+    ])
+    s.text(70, 860, "which led to router v1: freeze a Luna-or-Opus rule from 40 dev items", 22, B, "start", weight=700)
     return s.save("bm-models")
 
 
@@ -804,20 +833,22 @@ def bv1():
     s.text(70, 125, "where we are: a hand-picked cell, or an in-sample mix, can fool you", 26, B, "start", weight=700)
     s.text(70, 168, "16 Nov 2026 · freeze bfa56b9 and b7d1b9b · held-out 140c1b7", 18, GREY, "start")
     s.text(70, 198, "RESULTS-more-datasets.md · BENCHMARK.md (router v1, below the v2 section)", 18, GREY, "start")
-    s.box(60, 230, 1480, 430, "", K, sw=3.5)
-    s.step(80, 250, 1)
+    s.box(60, 220, 1480, 360, "", K, sw=3.5)
+    s.step(80, 235, 1)
     lines = [
-        (280, "what this version tried: a frozen rule, not a hand-picked cell"),
-        (330, "40 dev items per dataset, frozen before any held-out routed answer"),
-        (380, "models: GPT-6 Luna none, or Opus 5.5 medium"),
-        (430, "never Sonnet"),
-        (480, "Opus only if it passed more than one more dev item than Luna"),
-        (530, "held-out ran once, nine datasets"),
-        (580, "what changed versus the model list: the choice is now a rule"),
+        (270, "what this version tried: a frozen rule, not a hand-picked cell"),
+        (315, "40 dev items per dataset, frozen before any held-out routed answer"),
+        (360, "models: GPT-6 Luna none, or Opus 5.5 medium · never Sonnet"),
+        (405, "Opus only if it passed more than one more dev item than Luna"),
+        (450, "held-out ran once, nine datasets · the choice is now a rule"),
+        (500, "BigCodeBench 88.9%, +4.0 pp, ~13% cheaper is this v1 row, not v2"),
     ]
     for y, line in lines:
-        s.text(120, y, line, 28, K, "start")
-    s.text(70, 820, "which led to router v2: the same question, with more dev evidence", 26, B, "start", weight=700)
+        s.text(120, y, line, 24, K, "start")
+    pooled_strip(s, [
+        ("router v1", "86.3%", "$13.20", "+6.8", "+50.2%", "+42.8%"),
+    ])
+    s.text(70, 860, "which led to router v2: the same question, with more dev evidence", 22, B, "start", weight=700)
     return s.save("bv1-router")
 
 
@@ -828,20 +859,22 @@ def bv2():
     s.text(70, 125, "where we are: v1 left accuracy on the table, and never called Sonnet", 26, B, "start", weight=700)
     s.text(70, 168, "16 Nov 2026 · freeze a9d5b8e, before held-out · held-out 87c66e6", 18, GREY, "start")
     s.text(70, 198, "BENCHMARK.md, router v2 section", 18, GREY, "start")
-    s.box(60, 230, 1480, 450, "", K, sw=3.5)
-    s.step(80, 250, 1)
+    s.box(60, 220, 1480, 360, "", K, sw=3.5)
+    s.step(80, 235, 1)
     lines = [
-        (290, "what changed versus v1: 150 dev items, the 40 plus 110 new"),
-        (340, "zero overlap with held-out"),
-        (390, "criteria v3: Sonnet 5.5 derives categories from prompts and dev outcomes"),
-        (440, "Opus if it beats Luna by more than max(1, 5% of the category)"),
-        (490, "still GPT-6 Luna or Opus 5.5 medium, never Sonnet"),
-        (540, "held-out answers are the cached always-Luna or always-Opus answers"),
-        (590, "v1 answers were fresh draws, so part of any gap is noise"),
+        (270, "what changed versus v1: 150 dev items, the 40 plus 110 new"),
+        (315, "criteria v3, from prompts and dev outcomes · still never Sonnet"),
+        (360, "Opus if it beats Luna by more than max(1, 5% of the category)"),
+        (405, "held-out answers are the cached always-Luna or always-Opus answers"),
+        (450, "BigCodeBench v2 is always-Opus: 92.9%, 0 pp, 0% saved"),
+        (500, "the 88.9% / ~13% cheaper BigCodeBench row is v1, not this board"),
     ]
     for y, line in lines:
-        s.text(120, y, line, 26, K, "start")
-    s.text(70, 830, "which led to router v3: v2 sent far more to Opus, and the saving shrank", 24, B, "start", weight=700)
+        s.text(120, y, line, 24, K, "start")
+    pooled_strip(s, [
+        ("router v2", "91.4%", "$22.84", "+1.7", "+13.8%", "+17.7%"),
+    ])
+    s.text(70, 860, "which led to router v3: v2 sent far more to Opus, and the saving shrank", 22, B, "start", weight=700)
     return s.save("bv2-router")
 
 
@@ -852,20 +885,26 @@ def bv3():
     s.text(70, 125, "where we are: v2 used Opus more, and still could not pick Sonnet", 26, B, "start", weight=700)
     s.text(70, 168, "16 Nov 2026 · pre-register 05c6181 · freeze 42b2f8f · held-out ffe39d7", 18, GREY, "start")
     s.text(70, 198, "BENCHMARK.md, router v3 section", 18, GREY, "start")
-    s.box(60, 230, 1480, 450, "", K, sw=3.5)
-    s.step(80, 250, 1)
+    s.box(60, 220, 1480, 360, "", K, sw=3.5)
+    s.step(80, 235, 1)
     lines = [
-        (290, "what changed versus v2: the pool adds Sonnet 5.5 medium"),
-        (340, "categories stay the v2 labels; they are not derived again"),
-        (390, "lambda keeps the cheapest model, unless a pricier one buys points"),
-        (440, "lambda is frozen on dev only, gold source, nine datasets pooled"),
-        (490, "held-out is one read of the cached Luna, Sonnet, and Opus answers"),
-        (540, "L50 to L86 name dev cost targets, not a held-out score"),
-        (590, "on gold, L86 is the same policy as L80"),
+        (270, "what changed versus v2: the pool adds Sonnet 5.5 medium"),
+        (315, "categories stay the v2 labels · lambda keeps the cheapest model"),
+        (360, "unless a pricier one buys points at no more than lambda"),
+        (405, "held-out is one read of the cached answers · L86 is the same gold policy as L80"),
+        (450, "gold L50 is cheaper and less accurate than v2, not a better v2"),
+        (500, "gold L80 beats v2 by about 1.1 pp at nearly the same cost"),
     ]
     for y, line in lines:
-        s.text(120, y, line, 26, K, "start")
-    s.text(70, 830, "which led to the open question on the next board: which lambda do you freeze?", 24, B, "start", weight=700)
+        s.text(120, y, line, 24, K, "start")
+    pooled_strip(s, [
+        ("gold L50", "90.3%", "$14.93", "+2.8", "+43.7%", "+38.5%"),
+        ("gold L80=L86", "92.5%", "$22.91", "+0.6", "+13.5%", "+16.4%"),
+    ], extra=(
+        "L50 is not better than v2. L80 is the point that beats v2, $22.84 to $22.91.",
+        "CV 1.329–2.316 pp is gold dev in-sample minus CV, not a held-out discount.",
+    ))
+    s.text(70, 860, "which led to the open question on the next board: which lambda do you freeze?", 22, B, "start", weight=700)
     return s.save("bv3-router")
 
 
@@ -902,7 +941,7 @@ def b8():
     s.text(800, 478, "what hurt", 26, R, "start", weight=700)
     s.text(800, 508, "✗ 31 Oct 2026 · 90% floor: none reached it (DECISIONS 22)", 16, K, "start")
     s.text(800, 532, "✗ 2 Nov 2026 · earlier mixed-task: lost 1.9–2.9 pts (RESULTS.md)", 16, K, "start")
-    s.text(800, 556, "✗ v3 CV 1.329–2.316 pp below in-sample (BENCHMARK.md)", 16, K, "start")
+    s.text(800, 556, "✗ gold dev CV 1.329–2.316 pp, not held-out (BENCHMARK.md)", 16, K, "start")
     s.text(800, 580, "✗ 2 Nov 2026 · the judge changes the pick (RESULTS.md)", 16, K, "start")
     s.text(800, 604, "✗ ARC v2 concepts: dev 16/16, held-out 8 misses", 16, K, "start")
     s.box(50, 690, 1500, 110, "", K, sw=3.5)

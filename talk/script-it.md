@@ -3,7 +3,7 @@
 Chalk talk, 60 minuti, livello 300. Da leggere ad alta voce.
 Luca Bianchi, AWS AI Hero.
 I numeri vengono da BENCHMARK.md, da RESULTS.md, RESULTS-arc.md e RESULTS-more-datasets.md, dalle lavagne già disegnate, e dal manifest di PR #19. Dove un numero non è sulla lavagna né in quelle fonti, c'è scritto [DA VERIFICARE].
-La striscia metrica sulle lavagne di versione non è ancora disegnata: il controllo version-improvement-check non è arrivato. I confronti v1, v2 e v3 che citi ad alta voce sono quelli già scritti sulla lavagna del passo 12, presi da BENCHMARK.md.
+La striscia metrica è in basso sulle lavagne 8, 9, 10 e 11, stesso posto. I confronti v1, v2 e v3 sono anche sulla lavagna del passo 12, presi da BENCHMARK.md.
 
 Ordine delle lavagne: 1 misconception, 2 la curva, 3 il metodo, 4 ARC router v2, 5 plan D, 6 tre dataset router v3, 7 il giudice, 8 versioni dei modelli, 9 router v1, 10 router v2, 11 router v3, 12 la domanda aperta, 13 il bonus, 14 la chiusura.
 
@@ -228,7 +228,7 @@ Mai Sonnet.
 Opus solo se sul dev ha passato più di un item in più rispetto a Luna.
 Held-out una volta, nove dataset.
 
-I numeri del confronto, media sui nove dataset, non stanno ancora su questa lavagna. Stanno sul passo 12, e in BENCHMARK.md. Li leggiamo lì, tutti insieme, così il salto si vede.
+I numeri del confronto, media sui nove dataset, stanno sulla striscia in basso, e anche al passo 12. Li leggiamo lì, tutti insieme, così il salto si vede.
 
 Questo ha portato al v2. La stessa domanda, con più evidenza sul dev.
 
@@ -249,7 +249,7 @@ Ancora solo GPT-6 Luna o Opus 5.5 medium. Mai Sonnet.
 Le risposte held-out routed sono quelle già in cache di sempre Luna o sempre Opus.
 Le risposte routed del v1 erano estrazioni nuove, quindi una parte di ogni scarto è rumore.
 
-v2 ha mandato molto di più a Opus. Il risparmio si è ristretto. I punti precisi, di nuovo, sul passo 12.
+v2 ha mandato molto di più a Opus. Il risparmio si è ristretto. I punti precisi stanno sulla striscia in basso, e al passo 12.
 
 Questo ha portato al v3. Serviva Sonnet, e una manopola di costo per punto.
 
@@ -279,7 +279,7 @@ Questo ha portato alla domanda aperta. Quanto dev vi fidate, e quale lambda cong
 
 [LAVAGNA: passo 12, Drawing 8, b8-tuning]
 
-I quattro numeri qui sotto sono la stessa held-out. Media non pesata sui nove dataset. Costo delle risposte sommato. Mix Luna, Sonnet, Opus. Sono già su questa lavagna. La striscia uguale sulle lavagne 8, 9, 10 e 11 non è ancora disegnata.
+I quattro numeri qui sotto sono la stessa held-out. Media non pesata sui nove dataset. Costo delle risposte sommato. Mix Luna, Sonnet, Opus. Sono già su questa lavagna. La stessa striscia, senza il mix, è in basso sulle lavagne 8, 9, 10 e 11.
 
 v1, 40 di dev. 86,3 per cento. 13,20 dollari. Cede 6,8 punti a Opus, e risparmia il 50,2 per cento del costo. Mix 53,5 / 0 / 46,5.
 
@@ -291,7 +291,7 @@ v3 L80, lambda 5,01 dollari. 92,5 per cento. 22,91 dollari. Cede 0,6 punti, e ri
 
 In tre frasi. v1 ha chiesto se Opus era meglio sul dev, con 40 item, e ha risparmiato molto. v2 ha rifatto la domanda con più evidenza, ha mandato la maggior parte a Opus, e il risparmio si è ridotto. v3 aggiunge Sonnet e sostituisce il margine con lambda. Il più economico, a meno che un modello più caro compri punti a non più di lambda. La persona sceglie lambda sul dev. Poi si congela. Poi l'held-out, una volta.
 
-La latenza mediana risparmiata contro Opus, in BENCHMARK.md, non è su questa lavagna. v1 più 42,8 per cento. v2 più 17,7 per cento. Oro L50 più 38,5 per cento. Oro L80 uguale L86 più 16,4 per cento. Non è un p50 in secondi del pool. Quel p50 in secondi, sul pool, non è in tabella: [DA VERIFICARE] se vi serve in secondi.
+La latenza mediana risparmiata contro Opus, in percentuale, è sulla striscia delle lavagne di versione. v1 più 42,8 per cento. v2 più 17,7 per cento. Oro L50 più 38,5 per cento. Oro L80 uguale L86 più 16,4 per cento. Non è un p50 in secondi del pool. Quel p50 in secondi, sul pool, non è in tabella: [DA VERIFICARE] se vi serve in secondi.
 
 Cosa ha funzionato, con la data sulla lavagna. Il 2 novembre 2026, scegliere fuori dal fold. Il 31 ottobre 2026, freeze più hash. Lo stesso giorno, un solo prompt generico.
 
@@ -381,4 +381,4 @@ Se chiedono di ARC più vicino a Opus, non è la lavagna 4. È il v3, sul grafic
 
 Se chiedono la spesa, non inventate un totale a voce. Il ledger non si aggiorna in questo talk.
 
-Se chiedono i numeri affiancati di v1, v2 e v3 su una striscia unica per lavagna, dite che la striscia non è ancora sulla lavagna di versione. I numeri del pool sono al passo 12, e in BENCHMARK.md.
+Se chiedono i numeri affiancati di v1, v2 e v3, la striscia è in basso sulle lavagne 8, 9, 10 e 11, e i numeri del pool sono anche al passo 12, e in BENCHMARK.md.
