@@ -2,7 +2,7 @@
 
 AWS re:Invent 2026 · chalk talk · 60 min · **Luca** and **Olivier**
 
-Follows `outline-v7.md` (2 Nov: plan, timings, drawings, prepared answers). **Every number is from the dev set (360 requests)** in `RESULTS.md`, `REPORT.md`, `DECISIONS.md`, `DISCUSSION.md` and `demo/data/generic/report.md`, and is said as "dev". **[HELD-OUT TBD]** marks the final number from the one fresh held-out run, not done yet. Dev numbers are never final, nothing is "guaranteed", and simulated figures are never results. Board drawings d4, d5 and d7b are redrawn in PR `board/findings-v2`. Demo commands: `demo/DEMO.md`.
+Follows `outline-v7.md` (2 Nov: plan, timings, drawings, prepared answers). **Every number is from the dev set (360 requests)** in `../RESULTS.md`, `../REPORT.md`, `../DECISIONS.md`, `../DISCUSSION.md` and `../demo/data/generic/report.md`, and is said as "dev". **[HELD-OUT TBD]** marks the final number from the one fresh held-out run, not done yet. Dev numbers are never final, nothing is "guaranteed", and simulated figures are never results. Board drawings d4, d5 and d7b are redrawn in PR `board/findings-v2`. Demo commands: `../demo/DEMO.md`.
 
 ## How to read this script
 
@@ -30,7 +30,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > 🎬 **ACTION** (both): pre-draw the session title, the five column dividers, and the EMPTY d5 frame (column heads "Sol judge | Opus judge | cost", row labels only). Write "PARKING LOT" on the flip chart. Test every marker.
 >
-> ![Board plan](board/board-plan.png)
+> ![Board plan](../board/board-plan.png)
 >
 > 🖥️ **SHOW** (Luca): open a terminal in `demo/` on the M4 Pro and check the replay runs (`uv run python cli.py run --config always-opus --limit 4 --speed 0`). Replay mode needs no network and no AWS credentials. Terminal font ≥ 24 pt, light theme, Do Not Disturb on. Keep `demo/artifacts/demo_no_nova.png` and `demo_no_nova.cast` ready as backups.
 >
@@ -422,7 +422,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 >
 > ✏️ **DRAW** (Olivier), Drawing 7b (**d7b**, redrawn in PR `board/findings-v2`): Decider → Sonnet 5.5 medium $$ (FAQ, reasoning, out-of-scope; extraction when confidence ≥ 0.90) / Opus 5.5 medium $$$ (extraction below 0.90) → answer → two judges, GPT-5.6 Sol and Opus 5.5, on every answer → "agree 86.3% (κ 0.69) · out-of-scope 63.4% (κ 0.27)". Red box last: "judge cost counts in total cost".
 >
-> ![Drawing 7b](board/d7b-judge.png)
+> ![Drawing 7b](../board/d7b-judge.png)
 
 **LUCA:** Olivier, you just showed us two judges disagreeing on the same answers. Who judges the judge? And who pays for all that judging?
 
