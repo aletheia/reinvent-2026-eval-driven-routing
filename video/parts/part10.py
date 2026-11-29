@@ -27,8 +27,10 @@ def board(static: bool = False) -> Board:
     for y, text, color in lines:
         s.text(40, y, text, 22, color, "start", weight="bold")
     s.begin("monday", static=True)
-    s.text(40, 560, "Monday: log invocations, sample one type, label it, validate one judge", 20, K, "start")
-    s.text(40, 630, "Eval-Driven LLM Routing: Cut Costs Without Losing Accuracy", 18, K, "start")
+    s.text(40, 540, "mixed: tied on quality within +1.26 pp [−0.15, +2.59]", 18, K, "start")
+    s.text(40, 575, "51% of answer cost saved", 18, R, "start")
+    s.text(40, 615, "router v2 ARC: gives up 2.33 points [0.67, 4.33]", 18, K, "start")
+    s.text(40, 660, "Monday: log invocations, sample one type, label it, validate one judge", 18, K, "start")
     return s
 
 

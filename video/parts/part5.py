@@ -25,9 +25,10 @@ def board(static: bool = False) -> Board:
         s.text(900, y, cost, 24, R)
         s.text(1040, y, lat, 24, R)
     s.begin("diff", static=True)
-    s.text(40, 340, "routed − Opus:  +1.3 pp  [−0.15, +2.59]", 26, K, "start", weight="bold")
-    s.text(40, 400, "−51% answer cost    −36% p50", 26, R, "start", weight="bold")
-    s.text(40, 460, "routed − Sonnet:  +1.4 pp  [0.00, +2.89]  at +36% answer cost", 22, K, "start")
+    s.text(40, 340, "routed − Opus: +1.26 pp [−0.15, +2.59]", 24, K, "start", weight="bold")
+    s.text(40, 390, "51% of answer cost saved    −36% p50", 24, R, "start", weight="bold")
+    s.text(40, 440, "the interval is a tie: not a win, and not a ruled-out small loss", 20, K, "start")
+    s.text(40, 490, "routed − Sonnet: +1.41 pp [0.00, +2.89], from extraction", 20, K, "start")
     s.text(40, 520, "extraction: +9.0 pp", 22, K, "start")
     s.text(40, 600, "judging adds ≈ $10.7 per arm · 254 of 1,350 went to Opus", 20, GREY, "start")
     return s

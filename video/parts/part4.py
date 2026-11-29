@@ -7,7 +7,7 @@ from __future__ import annotations
 from board import Board, K, R, G, B, GREY
 import tts
 
-META = {"id": "part4", "number": 4, "title": "ARC: router v2", "time": "0:14 – 0:20"}
+META = {"id": "part4", "number": 4, "title": "ARC, router v2", "time": "0:14 – 0:20"}
 
 
 def board(static: bool = False) -> Board:
@@ -28,7 +28,7 @@ def board(static: bool = False) -> Board:
         s.text(720, y, cost, 24, R)
         s.text(960, y, lat, 24, R)
     s.begin("gap", static=True)
-    s.text(40, 360, "routed − Opus:  −2.33 pp  [−4.33, −0.67]", 28, K, "start", weight="bold")
+    s.text(40, 360, "router v2 gives up 2.33 points [0.67, 4.33]", 26, K, "start", weight="bold")
     s.text(40, 420, "~135× cost    ~4× latency", 28, R, "start", weight="bold")
     s.begin("box", static=True)
     s.box(40, 470, 700, 120, "the router does not decide for you:\nit puts the tradeoff on the table", B, 22)
