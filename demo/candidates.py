@@ -345,7 +345,7 @@ def run(spec: str, role: str, confirm: bool, set_name: str = "dev", limit: int |
         else:
             cross = None
             if m["family"] == FINAL_FAMILY:
-                os.environ["DEMO_STEP"] = f"candidates.cross.deepseek.dev"
+                os.environ["DEMO_STEP"] = "candidates.cross.deepseek.dev"
                 cross = json.loads(CROSS_CACHE.read_text()) if CROSS_CACHE.exists() else {}
 
                 def xone(k):

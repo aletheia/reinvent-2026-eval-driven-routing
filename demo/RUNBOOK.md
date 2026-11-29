@@ -2,7 +2,7 @@
 
 Status 2026-10-15 16:05: everything built and tested end to end on an M1 Pro — Act 1, Act 2 with Strands Decider routing, offline replay, backup screenshot.
 
-All commands run from `/Users/oleplus/.kiro/crew/workspace/reinvent-chalk-talk/demo`.
+All commands run from the `demo/` directory of this repo.
 
 ## What the demo shows
 

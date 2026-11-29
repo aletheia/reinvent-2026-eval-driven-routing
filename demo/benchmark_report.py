@@ -415,7 +415,7 @@ def plot_routing_split(rows: list[dict], path: Path) -> None:
 
 def md_diff_table(rows: list[dict], baseline: str, baseline_label: str) -> list[str]:
     lines = [
-        f"| dataset | n | Acc. \u0394pp | 95% CI | Cost \u0394% | 95% CI | USD saved / 1,000 answers | p50 \u0394% | 95% CI | p95 \u0394% | % cost saved per pp given up |",
+        "| dataset | n | Acc. \u0394pp | 95% CI | Cost \u0394% | 95% CI | USD saved / 1,000 answers | p50 \u0394% | 95% CI | p95 \u0394% | % cost saved per pp given up |",
         "|---|---:|---:|---|---:|---|---:|---:|---|---:|---|",
     ]
     for r in rows:
@@ -728,19 +728,6 @@ def main() -> None:
     print(f"wrote {OUT_MD.relative_to(ROOT)}")
     for name in images.values():
         print(f"wrote {name}")
-    dump = Path("/tmp/benchmark_numbers.json")
-    dump.write_text(json.dumps({
-        "rows": [{
-            "short": r["short"], "label": r["label"], "n": r["n"],
-            "sha": r["router_config_sha256"], "to_opus": r["to_opus"],
-            "arms": {a: {"pr": r["arms"][a]["pass_rate"], "usd": r["arms"][a]["answers_usd"],
-                         "p50_ms": r["arms"][a]["p50_ms"], "p95_ms": r["arms"][a]["p95_ms"]}
-                     for a in ARMS},
-            "vs": r["vs"],
-        } for r in rows],
-        "aggregates": agg,
-    }, indent=1) + "\n")
-    print(f"wrote {dump}")
 
 
 if __name__ == "__main__":

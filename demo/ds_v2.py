@@ -20,7 +20,6 @@ import math
 import os
 import shutil
 import statistics as st
-import tarfile
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed

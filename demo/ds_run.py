@@ -24,7 +24,6 @@ import json
 import math
 import os
 import statistics as st
-import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
