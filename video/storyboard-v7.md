@@ -9,7 +9,7 @@ Format follows `script.md`: **LUCA** / **OLIVIER** are spoken; grey boxes are ne
 
 **Markers.** Black = structure. Green = quality. Red = cost. Blue = a human decision.
 
-**Numbers.** Only measured held-out figures, with a source path. Never present estimates or simulations as results. Never say “guaranteed”.
+**Numbers.** Only measured held-out figures, with a source path. Never present estimates or simulations as results. Never say “guaranteed”. Do not quote the live catalog abstract’s “approximately 80% cost reduction at maintained accuracy” or “non-negotiable accuracy floor” (see the talk brief, 29 Sep); those are not the measured results.
 
 **Video mapping (old → new).**
 
@@ -307,7 +307,7 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 **OLIVIER:** And on Monday: turn on invocation logging, sample one request type, label it, and validate one judge.
 
-**LUCA:** We did not change the title of this session. “Cut costs without losing accuracy” means within a tolerance you choose and measure. On the mixed run, we cut answer cost in half and did not lose accuracy. On ARC, we gave up 2.3 points, and we told you. You pick the point.
+**LUCA:** We did not change the title of this session. “Cut costs without losing accuracy” means within a tolerance you choose and measure. On the mixed run, we tied Opus on quality, within the interval, at about half the answer cost. On ARC, we gave up 2.3 points, and we told you. You pick the point.
 
 **LUCA:** Everything we drew today is behind this QR code. Let's go back to the parking lot first.
 

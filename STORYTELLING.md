@@ -255,6 +255,8 @@ The title is a promise with two halves. The talk has to be honest about both.
 - Beat 8 is the punchline under the title: eval-driven routing is how you *choose* that point (v1→v2→v3), not a promise that every point will hold accuracy.
 - Never say the title is guaranteed. If a questioner presses, repeat the mixed-run interval and the ARC interval, and let them pick the operating point.
 
+**Catalog abstract (do not repeat on stage).** The live event-catalog abstract, copied in the 29 Sep talk brief (`operations/personal-branding/talks/20261202 - AWS-reInvent/talk-brief.md`, and `com322.json`), still says a “non-negotiable accuracy floor” and “approximately 80% cost reduction at maintained accuracy,” plus an immediate reference architecture. That is not the measured story in this document. The official title in the catalog is correct and must not change. On stage, use the mixed-run tie at −51% answer cost, the open ARC gap, and the v3 “it depends on the task” curves — not the 80% / floor language.
+
 ---
 
 ## Board implications (for the redraw before 2 December)
