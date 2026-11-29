@@ -9,7 +9,7 @@ Format follows `script.md`: **LUCA** / **OLIVIER** are spoken; grey boxes are ne
 
 **Markers.** Black = structure. Green = quality. Red = cost. Blue = a human decision.
 
-**Numbers.** Only measured held-out figures, with a source path. Never present estimates or simulations as results. Never say “guaranteed”. Do not quote the live catalog abstract’s “approximately 80% cost reduction at maintained accuracy” or “non-negotiable accuracy floor” (see the talk brief, 29 Sep); those are not the measured results.
+**Numbers.** Only measured held-out figures, with a source path. Never present estimates or simulations as results. Never say “guaranteed”. The catalog abstract’s “80%” is read as a quality floor: the router keeps at least 80% of the score of the best model we tested (Opus 5.5). Say quality as a share of Opus (93% to 100% on every held-out benchmark). Never claim a flat ~80% cost cut: the saving depends on the task (about 1% on SQuAD up to 95% on ARC with router v3, 51% on the mixed run). Don’t say “non-negotiable accuracy floor”.
 
 **Video mapping (old → new).**
 
@@ -106,9 +106,9 @@ Do not use `board/d1-problem` through `d8-aws-offline` (except live `d7b-judge` 
 
 ---
 
-## Part 4 — ARC: the tradeoff on the table (0:14–0:20)
+## Part 4 — ARC, router v2: the tradeoff on the table (0:14–0:20)
 
-**Video file:** `video/parts/part4.py` · **Title:** ARC: the router puts the tradeoff in front of you · **Board:** `board/b4-arc.png` (column 2 bottom)
+**Video file:** `video/parts/part4.py` · **Title:** ARC, router v2: the router puts the tradeoff in front of you · **Board:** `board/b4-arc.png` (column 2 bottom). This scene is **router v2** only. Do not put router v3 ARC figures on this board.
 
 **On-screen numbers** (router v2, exact match, no judge, 40 dev items then frozen, 300 held-out items, run once). Sources: `WALKTHROUGH.md` §4; `RESULTS-arc.md`; `demo/data/arc/heldout_arc/result.arc_v2.json`. Board rounding in parentheses.
 
@@ -307,7 +307,7 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 **OLIVIER:** And on Monday: turn on invocation logging, sample one request type, label it, and validate one judge.
 
-**LUCA:** We did not change the title of this session. “Cut costs without losing accuracy” means within a tolerance you choose and measure. On the mixed run, we tied Opus on quality, within the interval, at about half the answer cost. On ARC, we gave up 2.3 points, and we told you. You pick the point.
+**LUCA:** We did not change the title of this session. “Cut costs without losing accuracy” means within a tolerance you choose and measure. On the mixed run, we tied Opus on quality, within the interval, at about half the answer cost. On ARC, with router v2, we give up 2.33 points, interval 0.67 to 4.33, versus the best model we tested, Opus 5.5, and we told you. You pick the point.
 
 **LUCA:** Everything we drew today is behind this QR code. Let's go back to the parking lot first.
 

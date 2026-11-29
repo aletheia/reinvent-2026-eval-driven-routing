@@ -63,8 +63,8 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 ### Beat 4 — ARC: put the tradeoff on the table (6 min)
 
 - **Purpose:** Give the room a real, slightly uncomfortable point on the beat-2 curve, and refuse to spin it.
-- **Key message:** On ARC the frozen rule sent all 300 held-out items to Luna: 97.33% vs Opus 99.67%, a significant gap, at about 135× lower answer cost and about 4× lower latency — the router does not decide for you; it puts that tradeoff on the table.
-- **Board:** `board/b4-arc.png` (column 2 bottom). Keep the label **routed = Luna**.
+- **Key message:** On ARC, **router v2** sent all 300 held-out items to Luna: 97.33% vs 99.67% for the best model we tested (Opus 5.5). It gives up 2.33 points [0.67, 4.33] — the interval excludes zero — at about 135× lower answer cost and about 4× lower latency. The router does not decide for you; it puts that tradeoff on the table.
+- **Board:** `board/b4-arc.png` (column 2 bottom), **router v2**. Keep the label **routed = Luna**.
 - **Measured evidence** (router v2, exact-match, no judge; 40 dev items then frozen; 300 held-out items, run once):
 
   | Arm | Accuracy | USD / answer | p50 |
@@ -73,14 +73,14 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
   | always-Opus 5.5 | 99.67% (299/300) | $0.004176 | 2.2 s |
   | always-Sonnet 5.5 | 100% (300/300) | $0.001746 | 1.5 s |
 
-  Routed − Opus: **−2.33 pp [−4.33, −0.67]**, −99.25% answer cost, −74.6% p50 latency. Sources: `WALKTHROUGH.md` §4; `RESULTS-arc.md`; `demo/data/arc/heldout_arc/result.arc_v2.json`. Board rounding is 97.3% / 99.7% / +2.3 pp.
+  Router v2 gives up **2.33 points [0.67, 4.33]** versus the best model we tested (Opus 5.5), with 99.25% of answer cost saved and 74.6% lower p50 latency. Sources: `WALKTHROUGH.md` §4; `RESULTS-arc.md`; `demo/data/arc/heldout_arc/result.arc_v2.json`. Board rounding is 97.3% / 99.7% / “Opus over Luna +2.3 pp”; speak in points given up, not a bare signed gap.
 
   Caveat, already on the board: ARC is at the ceiling for the strong models. This is a cost/accuracy tradeoff, not a routing win.
 
-  Do not mix these figures with router v3 on ARC (v3 gold, all frozen λ: 97.7%, 2.0 pp below Opus, 95.3% cost saved — `BENCHMARK.md`, Against Opus). This beat is the v2 “everything to Luna” result.
+  Do not quote router v3 ARC figures in this beat — drawing 4 is router v2. The v3 ARC number belongs in Q&A only.
 
-- **Audience interaction:** Return to the beat-2 answers: “You said X. Here the gap is about 2.3 points, and it is not noise. Is this acceptable on a multiple-choice exam?” Let the room split. Do not resolve it for them.
-- **Transition:** “ARC is one task at the ceiling. What happens on a mixed bag of real request types?”
+- **Audience interaction:** Return to the beat-2 answers: “You said X. Router v2 gives up 2.33 points [0.67, 4.33] versus the best model we tested (Opus 5.5); the interval excludes zero. Is this acceptable on a multiple-choice exam?” Let the room split. Do not resolve it for them.
+- **Transition:** “That was ARC under router v2, a task at the ceiling. What happens on a mixed bag of real request types?”
 - **Timing:** 6 min.
 
 ### Beat 5 — Mixed held-out: a tie at about half the answer cost (6 min)
@@ -100,7 +100,7 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
   Say clearly: this is a different router and a different task mix than ARC (no Luna in the routed mix here). Same method, not the same rule.
 
-- **Audience interaction:** “On this mix, would you take the routed arm?” Then: “Notice the CI still allows a small loss. We are not claiming a win — we are claiming we did not lose, within the interval.”
+- **Audience interaction:** “On this mix, would you take the routed arm?” Then: “The interval is a tie; we're not claiming a win or ruling out a small loss.” (routed−Opus +1.26 pp [−0.15, +2.59], 51% of answer cost saved; `WALKTHROUGH.md` line 202).
 - **Transition:** “Two tasks, two shapes. Does routing pay on other datasets — and can we turn the tradeoff with a dial?”
 - **Timing:** 6 min.
 
@@ -119,20 +119,20 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
   | IFEval | 300 | 85.0% | 87.7% | 94.0% |
   | BigCodeBench (instruct, v0.1.4) | 297 | 49.2% | 66.7% | 92.9% |
 
-  Router v3, gold λ points (pass rate; points given up vs Opus [95% CI]; cost saved vs Opus):
+  Router v3, gold λ points (pass rate; points given up vs the best model we tested, Opus 5.5 [95% CI]; cost saved vs Opus):
 
   | Dataset | Point | Routed | vs Opus | Cost saved vs Opus |
   |---|---|---:|---|---|
-  | SQuAD 2.0 | L50 through L80=L86 (same policy) | 87.7% (83.5–90.9) | +0.3 pp (0.0, +1.0) | +0.8% |
-  | IFEval | L50 | 90.0% (86.1–92.9) | +4.0 pp (+1.0, +7.3) | +61.4% |
-  | IFEval | L80=L86 | 93.7% (90.3–95.9) | +0.3 pp (0.0, +1.0) | +3.2% |
-  | BigCodeBench | L50 | 86.9% (82.6–90.2) | +6.1 pp (+3.4, +9.1) | +18.2% |
-  | BigCodeBench | L60 through L80=L86 | 92.9% (89.4–95.3) | 0.0 pp | 0.0% (always Opus) |
+  | SQuAD 2.0 | L50 through L80=L86 (same policy; 295/300 to Opus, 5 to Sonnet) | 87.7% (83.5–90.9) | 0.3 pp given up (0.0, 1.0) | 0.8% cost saved |
+  | IFEval | L50 | 90.0% (86.1–92.9) | 4.0 pp given up (1.0, 7.3) | 61.4% cost saved |
+  | IFEval | L80=L86 | 93.7% (90.3–95.9) | 0.3 pp given up (0.0, 1.0) | 3.2% cost saved |
+  | BigCodeBench | L50 | 86.9% (82.6–90.2) | 6.1 pp given up (3.4, 9.1) | 18.2% cost saved |
+  | BigCodeBench | L60 through L80=L86 | 92.9% (89.4–95.3) | 0.0 pp given up | 0.0% cost saved (always Opus) |
 
   How to say it, one sentence each:
-  - **SQuAD:** the rule stays with Opus; you keep 87.7% vs 88.0% and save almost nothing (0.8%).
-  - **IFEval:** λ is visible — L50 saves 61% for a significant 4.0 pp gap; tighten to L80 and you almost tie Opus (93.7% vs 94.0%) with only a 3.2% saving.
-  - **BigCodeBench:** L50 gives up a real 6.1 pp to save 18%; from L60 the rule sends everything to Opus (92.9%, no saving). Coding only gets cheaper if you accept the gap.
+  - **SQuAD:** 295 of 300 items go to Opus, 5 to Sonnet (`demo/data/squad/heldout_squad.result.v3.json`, gold L50–L86). Routed 87.7% vs 88.0% for the best model we tested (Opus 5.5); cost is 0.8% lower (BENCHMARK.md, Against Opus: 0.8% cost saved, interval 0.2%–1.7%). Routing barely pays.
+  - **IFEval:** λ is visible — L50 gives up 4.0 points [1.0, 7.3] and saves 61.4% of cost; tighten to L80 and you almost tie Opus (93.7% vs 94.0%) with only 3.2% cost saved.
+  - **BigCodeBench:** L50 gives up 6.1 points [3.4, 9.1] to save 18.2% of cost; from L60 the rule sends everything to Opus (92.9%, no cost saved). Coding only gets cheaper if you accept the gap.
 
   Headline these three on gold, not on the Decider-as-judge variant: the judge audit flags SQuAD, IFEval and BigCodeBench as POOR (`BENCHMARK.md`, Judge versus ground truth).
 
@@ -145,7 +145,7 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
   Do not use the older v2 routed figures in `RESULTS-more-datasets.md` (SQuAD 80.7%, IFEval 88.0%, BigCodeBench 88.9%) as if they were v3.
 
 - **Audience interaction:** “On code, would you take L50’s 18% saving for 6 points? On IFEval, which λ would you freeze?” Reuse the beat-2 habit: a human picks the point.
-- **Transition:** “Two of these curves, and the mixed run, depend on a judge. So who judges the judge — and what does judging cost?”
+- **Transition:** “These three use reference answers. We didn't headline the judge-only router, because the judge's agreement with the reference answers is rated POOR on SQuAD, IFEval and BigCodeBench. The mixed run is the one that was judged by Opus — so who judges the judge, and what does judging cost?”
 - **Timing:** 7 min.
 
 ### Beat 7 — Who judges the judge? (5 min)
@@ -162,15 +162,15 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** This is the real problem the talk is about, and the place to show the router’s evolution: v1 and v2 are steps toward v3, not discarded sideshows.
 - **Key message:** The hard part is tuning the rule automatically from dev data, freezing it, and only then testing; v1 saved a lot and missed quality, v2 recovered quality and spent the saving, v3 adds a middle model and a cost-per-point dial a human sets in advance.
-- **Board:** `board/b8-tuning.png` (column 4 bottom) as drawn today still describes a “0.98 × Opus” quality target and a 90% floor that hurt — true lessons, but not yet the v1→v2→v3 story. Redraw or add a compact evolution strip (proposed below). Keep “what hurt” (in-sample picks, judge changes the pick, dev can miss a failure mode: ARC concept questions dev 16/16, held-out 8 misses).
+- **Board:** `board/b8-tuning.png` (column 4 bottom) as drawn today still describes a “0.98 × Opus” quality target and a 90% floor that hurt — true lessons, but not yet the v1→v2→v3 story. Redraw or add a compact evolution strip (proposed below). Keep “what hurt,” but attribute it correctly: the 1.9–2.9 pp figure is from earlier mixed-task work (`RESULTS.md`, “The best mixes picked in-sample lose 1.9 to 2.9 points out of fold”), not v3. For v3, on the gold source, cross-validation sits 1.3 to 2.3 points below in-sample dev accuracy (1.329–2.316 pp; `BENCHMARK.md`, Dev cross-validation). Also: the judge changes the pick; dev can miss a failure mode (router v2 ARC concept questions: dev 16/16, held-out 8 misses).
 - **Measured evidence** — same 2,697 held-out items, unweighted mean accuracy and summed answer cost; `BENCHMARK.md` (Held-out, nine datasets) and `docs/benchmark/index.html` (“How we got to v3”). Method sources: `ROUTER-V2.md`, `ROUTER-V3.md`.
 
   | Router | Dev | Pool and rule | Mean accuracy | Answer cost | vs Opus | Mix L / S / O |
   |---|---|---|---:|---:|---|---|
-  | v1 | 40 items | Luna or Opus; a category goes to Opus if Opus beats Luna by more than 1 dev item | 86.3% | $13.20 | 6.8 pp below, 50.2% cheaper | 53.5 / 0 / 46.5% |
-  | v2 | 150 items | Luna or Opus; margin max(1, 5% of the category) | 91.4% | $22.84 | 1.7 pp below, 13.8% cheaper | 24.0 / 0 / 76.0% |
-  | v3 gold L50 | 150 items | Luna, Sonnet or Opus; λ = $1 per point per 1,000 answers | 90.3% | $14.93 | 2.8 pp below, 43.7% cheaper | 24.5 / 34.0 / 41.5% |
-  | v3 gold L80=L86 | 150 items | same pool; λ ≈ $5.01 (and ∞ is the same gold policy) | 92.5% | $22.91 | 0.6 pp below, 13.5% cheaper | 11.3 / 20.2 / 68.5% |
+  | v1 | 40 items | Luna or Opus; a category goes to Opus if Opus beats Luna by more than 1 dev item | 86.3% | $13.20 | gives up 6.8 pp, 50.2% cost saved | 53.5 / 0 / 46.5% |
+  | v2 | 150 items | Luna or Opus; margin max(1, 5% of the category) | 91.4% | $22.84 | gives up 1.7 pp, 13.8% cost saved | 24.0 / 0 / 76.0% |
+  | v3 gold L50 | 150 items | Luna, Sonnet or Opus; λ = $1 per point per 1,000 answers | 90.3% | $14.93 | gives up 2.8 pp, 43.7% cost saved | 24.5 / 34.0 / 41.5% |
+  | v3 gold L80=L86 | 150 items | same pool; λ ≈ $5.01 (and ∞ is the same gold policy) | 92.5% | $22.91 | gives up 0.6 pp, 13.5% cost saved | 11.3 / 20.2 / 68.5% |
 
   The story in three lines:
   1. **v1** asked “is Opus better on dev?” With 40 items it missed real advantages (and saved 50%).
@@ -198,14 +198,14 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 - **Purpose:** Land the thesis in five lines the room can photograph, and send them away with one concrete next step.
 - **Key message:** A router is an if-statement; knowing which branch is good enough is an eval problem — so measure, freeze, and let a human pick the point.
 - **Board:** `board/b10-close.png` (column 5 bottom).
-- **Measured evidence:** none new; the five lines recap beats 1–9. Optional spoken callback (not new claims): mixed run −51% answer cost at a quality tie (`WALKTHROUGH.md` §4); ARC’s 2.33 pp gap reported openly (`RESULTS-arc.md`); v3 as the dial (`BENCHMARK.md`).
+- **Measured evidence:** none new; the five lines recap beats 1–9. Optional spoken callback (not new claims): mixed run, 51% of answer cost saved at a quality tie (`WALKTHROUGH.md` §4); router v2 on ARC gives up 2.33 points [0.67, 4.33] (`RESULTS-arc.md`); v3 as the dial (`BENCHMARK.md`). Do not quote router v3 ARC here — drawing 4 is still in view only if you walk back; the v3 ARC figure is for Q&A.
 - **Audience interaction:** Photograph the close board. Monday line already at the bottom: turn on invocation logging, sample one request type, label it, validate one judge.
 - **Transition:** “Questions.”
 - **Timing:** 3 min.
 
 ### Q&A (7 min)
 
-Park off-board questions on the flip-chart parking lot. If asked about spend, defer to the ledger Genio is reconciling (walkthrough text still cites $228.36 after ARC; the post-merge working total is about $299.16). If asked for a guarantee that routing will not lose accuracy, go to the Title check: it depends on the tolerance you set and on the task.
+Park off-board questions on the flip-chart parking lot. If asked about spend, defer to the ledger Genio is reconciling (walkthrough text still cites $228.36 after ARC; the post-merge working total is about $299.16). If asked for a guarantee that routing will not lose accuracy, go to the Title check: it depends on the tolerance you set and on the task. If asked whether ARC can get closer to the best model we tested (Opus 5.5): that is **router v3** on ARC, not the drawing-4 (router v2) board — about 98% of Opus at 95% less cost (`BENCHMARK.md`, Against Opus, gold, all frozen λ: 97.7%, 95.3% cost saved). Do not put that figure on drawing 4.
 
 ---
 
@@ -238,24 +238,24 @@ The title is a promise with two halves. The talk has to be honest about both.
 
 **Where the evidence supports it**
 
-- **Mixed held-out (Plan D, 1,350 items).** Routed 74.1% vs Opus 72.9% vs Sonnet 72.7%, with routed − Opus +1.26 pp [−0.15, +2.59] and **−51% answer cost** (`WALKTHROUGH.md` §4; `demo/data/generic/heldout_v2.headline.result.json`). On the point estimate there is no accuracy loss, and the interval is consistent with a tie. This is the cleanest on-title result in the deck.
-- **Router v3, tighter λ, nine datasets.** Gold L80=L86 sits 0.6 pp below always-Opus on the unweighted mean, at 13.5% lower answer cost (`BENCHMARK.md`, Held-out, nine datasets). On some tasks the title holds almost tightly: SQuAD 87.7% vs 88.0% (0.3 pp, CI touches 0); BigCodeBench from L60 ties Opus at 92.9% (but then there is no cost saving); IFEval at L80 is 93.7% vs 94.0%.
+- **Mixed held-out (Plan D, 1,350 items).** Routed 74.1% vs 72.9% for the best model we tested (Opus 5.5) vs Sonnet 72.7%, with routed−Opus +1.26 pp [−0.15, +2.59] and **51% of answer cost saved** (`WALKTHROUGH.md` line 202; `demo/data/generic/heldout_v2.headline.result.json`). The interval is a tie; we are not claiming a win or ruling out a small loss. This is the cleanest on-title result in the deck.
+- **Router v3, tighter λ, nine datasets.** Gold L80=L86 gives up 0.6 pp versus the best model we tested (Opus 5.5) on the unweighted mean, with 13.5% of answer cost saved (`BENCHMARK.md`, Held-out, nine datasets). On some tasks the title holds almost tightly: SQuAD 87.7% vs 88.0% (0.3 pp given up, CI touches 0); BigCodeBench from L60 ties Opus at 92.9% (but then there is no cost saved); IFEval at L80 is 93.7% vs 94.0%, with 3.2% cost saved.
 - **The “eval-driven” half is supported throughout:** tune on dev, freeze with a hash, test once on held-out, same generic prompts (`board/b3-method.png`, `ROUTER-V3.md`, `WALKTHROUGH.md`).
 
 **Where the evidence does not support a blanket reading**
 
-- **ARC (router v2, 300 items).** Routed = Luna at 97.33% vs Opus 99.67%: **−2.33 pp [−4.33, −0.67]**, a significant loss, in exchange for about 135× lower answer cost and about 4× lower latency (`RESULTS-arc.md`, `WALKTHROUGH.md` §4). If “without losing accuracy” means “no significant gap vs the largest model,” ARC does not support the title.
-- **Router v3 at a cheap λ is the same kind of trade, not a free lunch.** Gold L50 is 2.8 pp below Opus on the nine-dataset mean, with 43.7% cost saved. IFEval L50 gives up 4.0 pp [1.0, 7.3] to save 61%. BigCodeBench L50 gives up 6.1 pp [3.4, 9.1] to save 18% (`BENCHMARK.md`, Against Opus). These are measured losses at a chosen operating point, not title-shaped wins.
+- **ARC (router v2, 300 items).** Routed = Luna at 97.33% vs 99.67% for the best model we tested (Opus 5.5): router v2 **gives up 2.33 points [0.67, 4.33]** — the interval excludes zero — in exchange for about 135× lower answer cost and about 4× lower latency (`RESULTS-arc.md`, `WALKTHROUGH.md` §4). If “without losing accuracy” means “no gap vs the best model we tested (Opus 5.5),” this ARC result does not support the title. (A closer ARC point, about 98% of Opus at 95% less cost, is **router v3** and is a Q&A answer only — not drawing 4.)
+- **Router v3 at a cheap λ is the same kind of trade, not a free lunch.** Gold L50 gives up 2.8 pp versus the best model we tested (Opus 5.5) on the nine-dataset mean, with 43.7% cost saved. IFEval L50 gives up 4.0 points [1.0, 7.3] to save 61.4% of cost. BigCodeBench L50 gives up 6.1 points [3.4, 9.1] to save 18.2% (`BENCHMARK.md`, Against Opus). These are measured gaps at a chosen operating point, and on IFEval L50 and BigCodeBench L50 the interval excludes zero.
 
 **How the story frames that, without changing the title**
 
-- “Without losing accuracy” does not mean “always matches the largest model on every task.” It means **within a tolerance you choose and measure** — a quality target or a λ — then freeze, and report the held-out gap in the open.
-- Beats 2 and 4 exist so the room, not the speaker, decides whether ARC’s 2.3 pp gap is acceptable. The board line to protect: “the router does not decide for you; it puts the tradeoff on the table.”
+- “Without losing accuracy” does not mean “always matches the best model we tested (Opus 5.5) on every task.” It means **within a tolerance you choose and measure** — a quality target or a λ — then freeze, and report the held-out gap in the open.
+- Beats 2 and 4 exist so the room, not the speaker, decides whether router v2 on ARC, which gives up 2.33 points [0.67, 4.33], is acceptable. The board line to protect: “the router does not decide for you; it puts the tradeoff on the table.”
 - Beats 5 and 6 show both sides of the title on measured data: a mixed-task tie at half the answer cost, and other datasets where you either stay with the expensive model or you knowingly give up points.
 - Beat 8 is the punchline under the title: eval-driven routing is how you *choose* that point (v1→v2→v3), not a promise that every point will hold accuracy.
 - Never say the title is guaranteed. If a questioner presses, repeat the mixed-run interval and the ARC interval, and let them pick the operating point.
 
-**Catalog abstract (do not repeat on stage).** The live event-catalog abstract, copied in the 29 Sep talk brief (`operations/personal-branding/talks/20261202 - AWS-reInvent/talk-brief.md`, and `com322.json`), still says a “non-negotiable accuracy floor” and “approximately 80% cost reduction at maintained accuracy,” plus an immediate reference architecture. That is not the measured story in this document. The official title in the catalog is correct and must not change. On stage, use the mixed-run tie at −51% answer cost, the open ARC gap, and the v3 “it depends on the task” curves — not the 80% / floor language.
+**Catalog abstract and the 80%.** The live catalog abstract (29 Sep talk brief, `operations/personal-branding/talks/20261202 - AWS-reInvent/talk-brief.md`) says “approximately 80% cost reduction at maintained accuracy”. Luca’s reading (29 Nov): the 80% is a quality floor, the router keeps at least 80% of the score of the best model we tested (Opus 5.5). Measured that way it holds with room to spare: 93% to 100% of Opus on every held-out benchmark (BigCodeBench lowest at about 93%, worst interval end about 90%). Never claim a flat 80% cost cut; the saving depends on the task: about 1% on SQuAD, 18% BigCodeBench, 43% MMLU-Pro, 51% mixed run, 61% IFEval, 95% ARC (router v3). Abstract-shaped line: “never more than 10% below the best model we tested, at a cost cut that depends on the task: about half on mixed traffic, up to 95% on easy reasoning.” Drop “non-negotiable accuracy floor”; v3 uses the cost-accuracy dial. The title stays unchanged. Drawing 5’s “tie” is our reading of +1.26 points [−0.15, +2.59].
 
 ---
 
