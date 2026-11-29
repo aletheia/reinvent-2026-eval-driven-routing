@@ -2,7 +2,7 @@
 
 AWS re:Invent 2026 · chalk talk · 60 min · **Luca** and **Olivier**
 
-Follows `archive/outline-v7.md` (2 Nov: plan, timings, drawings, prepared answers). **Every number is from the dev set (360 requests)** in `RESULTS.md`, `REPORT.md`, `DECISIONS.md`, `DISCUSSION.md` and `demo/data/generic/report.md`, and is said as "dev". **[HELD-OUT TBD]** marks the final number from the one fresh held-out run, not done yet. Dev numbers are never final, nothing is "guaranteed", and simulated figures are never results. Board drawings d4, d5 and d7b are redrawn in PR `board/findings-v2`. Demo commands: `demo/DEMO.md`.
+Follows `outline-v7.md` (2 Nov: plan, timings, drawings, prepared answers). **Every number is from the dev set (360 requests)** in `../RESULTS.md`, `../REPORT.md`, `../DECISIONS.md`, `../DISCUSSION.md` and `../demo/data/generic/report.md`, and is said as "dev". **[HELD-OUT TBD]** marks the final number from the one fresh held-out run, not done yet. Dev numbers are never final, nothing is "guaranteed", and simulated figures are never results. Board drawings d4, d5 and d7b are redrawn in PR `board/findings-v2`. Demo commands: `../demo/DEMO.md`.
 
 ## How to read this script
 
@@ -30,7 +30,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > 🎬 **ACTION** (both): pre-draw the session title, the five column dividers, and the EMPTY d5 frame (column heads "Sol judge | Opus judge | cost", row labels only). Write "PARKING LOT" on the flip chart. Test every marker.
 >
-> ![Board plan](board/board-plan.png)
+> ![Board plan](../board/board-plan.png)
 >
 > 🖥️ **SHOW** (Luca): open a terminal in `demo/` on the M4 Pro and check the replay runs (`uv run python cli.py run --config always-opus --limit 4 --speed 0`). Replay mode needs no network and no AWS credentials. Terminal font ≥ 24 pt, light theme, Do Not Disturb on. Keep `demo/artifacts/demo_no_nova.png` and `demo_no_nova.cast` ready as backups.
 >
@@ -74,7 +74,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ✏️ **DRAW** (Olivier, red): one tall bar on the left of column 1. Label it "100% → Frontier". Write "to be safe?" next to it.
 >
-> ![Drawing 1](archive/board/d1-problem.png)
+> ![Drawing 1](board/d1-problem.png)
 
 **LUCA:** This is how most teams start. Everything goes to the biggest model, because it feels safe. But think about what "safe" means here. Nobody measured whether the big model was needed. So it's not safe. It's *unknown*. And you're paying frontier prices to answer "what are your opening hours?".
 
@@ -102,7 +102,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ✏️ **DRAW** (Olivier, black): one box "router", three arrows out to "small", "medium", "large". Add red $ signs: one on small, two on medium, three on large. A big "?" under the router.
 >
-> ![Drawing 2](archive/board/d2-idea.png)
+> ![Drawing 2](board/d2-idea.png)
 
 **OLIVIER:** This is a router. It's an if-statement. Anyone in this room can write it in ten minutes. The hard part is this question mark: knowing which branch is *safe* for which request.
 
@@ -118,7 +118,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ✏️ **DRAW** (Olivier, black), step 1: box "prod logs → sample".
 >
-> ![Drawing 3](archive/board/d3-evidence.png)
+> ![Drawing 3](board/d3-evidence.png)
 
 **OLIVIER:** Step one: real production traffic. Not synthetic prompts that someone wrote on a Friday afternoon. You sample your logs and remove duplicates. On AWS, that's Bedrock model invocation logging, which sends prompts and responses to S3. One thing people miss: it's off by default, per account and per Region. If you turn it on today, you'll have a dataset in a week.
 
@@ -168,7 +168,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ✏️ **DRAW** (Luca, **blue**): a stick figure labelled "owner", an arrow to a box "FLOOR ≥ __%". Leave the number empty.
 >
-> ![Drawing 4](archive/board/d4-floor.png) *(d4, redrawn with dev numbers in PR `board/findings-v2`)*
+> ![Drawing 4](board/d4-floor.png) *(d4, redrawn with dev numbers in PR `board/findings-v2`)*
 
 **LUCA:** Look at the board. Everything Olivier drew is automation. This box is different: it's a person. This is the only blue thing you'll see today, and blue means a human decision.
 
@@ -216,7 +216,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ✏️ **DRAW** (Olivier): header of d5, "vs always-Opus medium: 72.5% Sol · 72.2% Opus · $3.81". Columns "Sol judge | Opus judge | cost". Quality in **green**, cost in **red**.
 >
-> ![Drawing 5](archive/board/d5-table.png) *(d5, redrawn with dev numbers in PR `board/findings-v2`)*
+> ![Drawing 5](board/d5-table.png) *(d5, redrawn with dev numbers in PR `board/findings-v2`)*
 
 **OLIVIER:** Every row on this board is a configuration: either one model for everything, or one model per request type, chosen by the router's *predicted* type. Every model gets the same generic system prompt. We tried per-model prompt fixes and threw them out: the result would have been about the prompts, not the routing. Each row is scored against always-Opus on quality, cost and latency, under two judges from two families: GPT-5.6 Sol and Opus 5.5.
 
@@ -284,7 +284,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ✏️ **DRAW** (Olivier, black), top line first: "request → router → policy → S / M / L".
 >
-> ![Drawing 6](archive/board/d6-runtime.png)
+> ![Drawing 6](board/d6-runtime.png)
 
 **OLIVIER:** Pattern one: **route first**. A router decides the slice, the policy maps the slice to a model. One model call, plus a small cost for the router. Best when slices are clear and latency is tight.
 
@@ -372,7 +372,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ✏️ **DRAW** (Olivier, small): AWS names under each box of Drawing 6, then one line for the offline loop.
 >
-> ![Offline loop](archive/board/d8-aws-offline.png)
+> ![Offline loop](board/d8-aws-offline.png)
 
 **OLIVIER:** The router: a classifier, or Decider self-hosted on SageMaker, ECS or EKS. Decider is open weights. As of October it's not a managed Bedrock model. *[re-check right before re:Invent]*
 
@@ -402,7 +402,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ✏️ **DRAW** (Luca, black): the loop in column 5, top half: observe → drift? → re-benchmark → shadow → roll out / roll back. Then the "versions" line underneath.
 >
-> ![Drawing 7](archive/board/d7-day90.png)
+> ![Drawing 7](board/d7-day90.png)
 
 **LUCA:** Observe. Sample live traffic on every route, judge it, and publish metrics to CloudWatch: pass rate per slice, fallback rate, coverage, p95, dollars per acceptable answer. And alarm *before* a slice gets close to its floor, not after. This is something you build: Bedrock Evaluations doesn't alarm on production for you.
 
@@ -422,7 +422,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 >
 > ✏️ **DRAW** (Olivier), Drawing 7b (**d7b**, redrawn in PR `board/findings-v2`): Decider → Sonnet 5.5 medium $$ (FAQ, reasoning, out-of-scope; extraction when confidence ≥ 0.90) / Opus 5.5 medium $$$ (extraction below 0.90) → answer → two judges, GPT-5.6 Sol and Opus 5.5, on every answer → "agree 86.3% (κ 0.69) · out-of-scope 63.4% (κ 0.27)". Red box last: "judge cost counts in total cost".
 >
-> ![Drawing 7b](board/d7b-judge.png)
+> ![Drawing 7b](../board/d7b-judge.png)
 
 **LUCA:** Olivier, you just showed us two judges disagreeing on the same answers. Who judges the judge? And who pays for all that judging?
 
@@ -450,7 +450,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 > ❓ **ROOM**: take 2–3 answers. Then: "If you don't know, you have the same problem we had."
 
-> 🎬 **ACTION**: dev numbers only, always said as "dev". Never quote simulated numbers or write them on the board. The reference is a target we measure against, never "guaranteed". Prepared answers in `archive/outline-v7.md` cover the follow-ups.
+> 🎬 **ACTION**: dev numbers only, always said as "dev". Never quote simulated numbers or write them on the board. The reference is a target we measure against, never "guaranteed". Prepared answers in `outline-v7.md` cover the follow-ups.
 
 > 🎬 **ACTION**: Luca takes the blue marker and goes to column 2 (Drawing 4).
 
@@ -476,7 +476,7 @@ Everything in a grey box is an indication, never read aloud. Everything outside 
 
 **LUCA:** Let's go back to the parking lot first.
 
-> 🎬 **ACTION**: answer parking-lot questions, then open questions until time. Prepared answers are in `archive/outline-v7.md` ("Prepared answers to hard questions"). Photograph the final board.
+> 🎬 **ACTION**: answer parking-lot questions, then open questions until time. Prepared answers are in `outline-v7.md` ("Prepared answers to hard questions"). Photograph the final board.
 
 ---
 

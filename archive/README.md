@@ -6,7 +6,7 @@ The v8 boards stay in `board/`: b1–b6, d7b-judge, b8–b10, and the board plan
 
 `make_drawings.py` still generates the earlier d1–d8 drawings (except d7b) into `archive/board/` on a full run. The v8 board-plan drawing still says those backups live in `board/`. That sentence is part of the drawing and was left for the board PR.
 
-`script.md` and `storyboard-v6.md` stay at the repo root. On `origin/talk/v3-alignment` (PR #17, `be3e899`), `video/build.py` and `video/tts.py` do not read `video/storyboard-v7.md`.
+`video/build.py` and `video/tts.py` on `origin/talk/v3-alignment` (`76cfd82`) read `video/storyboard-v7.md`. `script.md` and `storyboard-v6.md` are archived. `RESUME.md` was already here from `1f55f9a`.
 
 | Archived path | Came from | Why |
 |---|---|---|
@@ -32,7 +32,9 @@ The v8 boards stay in `board/`: b1–b6, d7b-judge, b8–b10, and the board plan
 | `archive/outline-v4.md` | `outline-v4.md` | Earlier talk outline. Superseded before the v8 board sequence. |
 | `archive/outline-v5.md` | `outline-v5.md` | Earlier talk outline. Superseded before the v8 board sequence. |
 | `archive/outline-v6.md` | `outline-v6.md` | Earlier talk outline. Superseded by outline v7. Links updated only where the move broke them. |
-| `archive/outline-v7.md` | `outline-v7.md` | Talk plan from 2 Nov 2026. `script.md` and `storyboard-v6.md` still follow it from the repo root. |
+| `archive/outline-v7.md` | `outline-v7.md` | Talk plan from 2 Nov 2026. `script.md` and `storyboard-v6.md` follow it. |
+| `archive/script.md` | `script.md` | Speaker script that follows outline v7. The video build reads `video/storyboard-v7.md` (`76cfd82`). |
+| `archive/storyboard-v6.md` | `storyboard-v6.md` | Storyboard for outline v7. The video build reads `video/storyboard-v7.md` (`76cfd82`). |
 | `archive/Talk.md` | `Talk.md` | Empty stub. Nothing referenced it. |
 | `archive/RESUME.md` | `RESUME.md` | Status note from 15 Oct 2026. Later outlines and `WALKTHROUGH.md` replaced it. |
 | `archive/STATUS-more-datasets.md` | `STATUS-more-datasets.md` | Mid-run status from 16 Nov 2026. `RESULTS-more-datasets.md` replaced it. |

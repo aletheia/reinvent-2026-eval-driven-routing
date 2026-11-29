@@ -2,7 +2,7 @@
 
 AWS re:Invent 2026 · COM322 · Chalk talk · 60 min · Level 300 · Wed 2 Dec 2026 · Luca Bianchi (leads content, drives the demo on his M4 Pro) and Olivier Leplus (AWS)
 
-**v7** (2026-11-02): the talk now runs on the measured **dev** results (360 requests) instead of the illustrative board example and the 15 Oct 50-request demo. Headline: **"Opus quality at half the cost" under the strict Opus judge.** The −79% per-type config is shown only as the cautionary contrast: it holds under the lenient judge, in-sample. `outline-v6.md` is kept unchanged for reference. `../storyboard-v6.md` and `../script.md` follow this file.
+**v7** (2026-11-02): the talk now runs on the measured **dev** results (360 requests) instead of the illustrative board example and the 15 Oct 50-request demo. Headline: **"Opus quality at half the cost" under the strict Opus judge.** The −79% per-type config is shown only as the cautionary contrast: it holds under the lenient judge, in-sample. `outline-v6.md` is kept unchanged for reference. `storyboard-v6.md` and `script.md` follow this file.
 
 Sources of truth for every number: `../RESULTS.md`, `../REPORT.md`, `../DECISIONS.md`, `../DISCUSSION.md`, `../demo/data/generic/report.md`. Latency of the headline route: `../demo/data/generic/frontier.dev.opus_only.json`. Board drawings **d4, d5 and d7b** are redrawn with these figures in a separate PR (`board/findings-v2`). This file only references them.
 

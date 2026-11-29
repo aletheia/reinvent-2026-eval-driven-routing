@@ -1,9 +1,9 @@
 # Resume notes — re:Invent chalk talk (state at 2026-10-15 ~15:30 CEST)
 
-Paths below are from the repo root, where this note lived. `storyboard-v6.md` is `../storyboard-v6.md`. The outlines named here are in this directory.
+Paths below are from the repo root, where this note lived. `storyboard-v6.md` is in this directory. The outlines named here are in this directory.
 
 ## 2026-10-29 update
-- Luca's `outline-v6.md` (a38b4ae) is the current plan. `../storyboard-v6.md` adds the storyboard (34 beats), the 6 Nov slide list (S01–S11 + X1/X2), open items O-1..O-18 and contradictions C-1..C-9 (main ones: "held-out" — the demo reuses `final_test_50.jsonl` for benchmark, calibration and the run; Level 300 not 300–400; router median 291 ms, not ~270; the "clustered bootstrap" and "sizing calculator" aren't in the repo).
+- Luca's `outline-v6.md` (a38b4ae) is the current plan. `storyboard-v6.md` adds the storyboard (34 beats), the 6 Nov slide list (S01–S11 + X1/X2), open items O-1..O-18 and contradictions C-1..C-9 (main ones: "held-out" — the demo reuses `final_test_50.jsonl` for benchmark, calibration and the run; Level 300 not 300–400; router median 291 ms, not ~270; the "clustered bootstrap" and "sizing calculator" aren't in the repo).
 - Next: DR1 Mon 2 Nov, DR2 full run before the 6 Nov deck deadline.
 
 ## Done
