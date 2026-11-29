@@ -798,7 +798,7 @@ def b8():
     s.text(800, 532, "✗ 2 Nov 2026 · earlier mixed-task: lost 1.9–2.9 pts (RESULTS.md)", 16, K, "start")
     s.text(800, 556, "✗ v3 CV 1.329–2.316 pp below in-sample (BENCHMARK.md)", 16, K, "start")
     s.text(800, 580, "✗ 2 Nov 2026 · the judge changes the pick (RESULTS.md)", 16, K, "start")
-    s.text(800, 604, "✗ 16 Nov 2026 · ARC v2 concepts: dev 16/16, held-out 8 misses", 16, K, "start")
+    s.text(800, 604, "✗ ARC v2 concepts: dev 16/16, held-out 8 misses", 16, K, "start")
     s.box(50, 690, 1500, 110, "", K, sw=3.5)
     s.step(50, 690, 5)
     open_box = (50, 690, 1500, 110)
