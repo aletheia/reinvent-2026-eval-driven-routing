@@ -137,6 +137,8 @@ Gold L50 on the benchmark page (`BENCHMARK.md`): SQuAD 87.7%, vs Opus +0.3 pp (0
 
 ```bash
 cd demo
+uv run python cli.py run             # demo default: router v3, gold L50 and L80, from cached answers; $0
+uv run python cli.py run --router v2 # same replay on the frozen v2 tier map
 uv run python router_v3_report.py    # rewrites BENCHMARK.md's v3 section from the result files; $0
 uv run python benchmark_html.py      # writes docs/benchmark/index.html; $0
 ```

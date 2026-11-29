@@ -1,8 +1,24 @@
 # COM322 stage demo (CLI)
 
-A projector-friendly terminal demo of eval-driven routing. Built with `rich`, it is 120 columns wide and uses no tiny Unicode art.
+A projector-friendly terminal demo of eval-driven routing.
 
-**Default mode is REPLAY.** It costs $0, works offline and is deterministic (fixed seed). It reads only DEV data:
+## Default: router v3 ($0)
+
+`cli.py run` with no `--config` replays **router v3** (the λ dial in `ds_v3.py` and `data/frozen_router.<ds>.router_v3.json`). The default operating points are gold **L50** and **L80**. It reads cached held-out Luna, Sonnet, and Opus answers and the frozen policies. It does not call Bedrock.
+
+```bash
+cd demo
+uv run python cli.py run                         # router v3, gold L50 and L80
+uv run python cli.py run --router v2             # frozen router v2 tier map, still selectable
+uv run python cli.py run --point L50             # one v3 point
+uv run python cli.py run --source judge --point L80
+```
+
+Each row is checked against `data/<ds>/heldout_<ds>.result.v3.json` (or the v2 result file when `--router v2`). The printout is one row per dataset and operating point: accuracy, always-Opus accuracy, cost saved versus always-Opus, and the routing split (Luna / Sonnet / Opus).
+
+## Earlier per-type configs
+
+Built with `rich`, 120 columns wide. **Replay mode costs $0.** It reads only DEV data:
 - the dev set;
 - the router's cached predictions (`data/router_decisions.dynamic.dev.json`, from the local Decider classifier);
 - the cached dev answers of each model cell;
@@ -23,6 +39,13 @@ uv run python -m pytest -q tests/test_cli.py
 
 ```bash
 cd demo
+# Default: router v3 λ dial, gold L50 and L80, every held-out item, $0
+uv run python cli.py run
+
+# Router v2 on the same cached answers, if you want the previous tier map
+uv run python cli.py run --router v2
+
+# Earlier per-type stage configs (still replay, still $0)
 # 1. The new routing (Nova removed, out-of-scope -> GPT-6 Luna): 12 requests, paced at 1.5 s each
 uv run python cli.py run --config no-nova --speed 1.5
 
@@ -44,7 +67,7 @@ uv run python cli.py run --config no-nova --limit 360 --speed 0
 
 From the repo root, the same commands work as `uv run --project demo python -m demo.cli run --config no-nova`.
 
-## What it shows
+## What `--config` shows
 
 **Per-request feed.** Each request shows:
 - its dataset type;
@@ -74,7 +97,10 @@ From the repo root, the same commands work as `uv run --project demo python -m d
 
 | Flag | Effect |
 |---|---|
-| `--config NAME` | One of: `old-nova`, `no-nova` (default), `luna-ext-sonnet`, `luna-faq-ext-sonnet`, `always-luna`, `always-sonnet`, `best-mix-opus`, `always-opus`, `headline` (routed Sonnet 5.5 medium @0.98) |
+| `--router` | `v3` (default when omitted) or `v2`. Not combined with `--config`. |
+| `--point` | v3 operating points, comma-separated. Default `L50,L80`. Also `L60`, `L70`, `L86`. |
+| `--source` | v3 quality source: `gold` (default) or `judge`. |
+| `--config NAME` | Earlier per-type demo. One of: `old-nova`, `no-nova`, `luna-ext-sonnet`, `luna-faq-ext-sonnet`, `always-luna`, `always-sonnet`, `best-mix-opus`, `always-opus`, `headline` (routed Sonnet 5.5 medium @0.98). Omit it to run router v3. |
 | `--limit N` | Number of requests (default 12, stratified by type; 360 = the whole dev set) |
 | `--seed S` | Seed for the request sample (default 20261101) |
 | `--speed SEC` | Stage pacing per request (0 = as fast as possible) |
