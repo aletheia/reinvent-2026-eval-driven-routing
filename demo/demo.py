@@ -1,12 +1,26 @@
 """Live demo for the chalk talk.
 
-  uv run python demo.py act1                      # the router decides, 3 examples (needs the Decider server)
-  uv run python demo.py act2                      # all-Large vs routed on the 50 live-demo requests (synthetic, NOT held-out), live
-  uv run python demo.py act2 --router labels      # same, but route on the known labels (testing without Decider)
-  uv run python demo.py act2 --offline            # replay the last recorded act2 run (no network needed)
+From a clean checkout, one command at the repo root:
 
-Cost and latency in act2 are LIVE (real Bedrock calls, real token usage, public prices from config.json).
-Pass rates are NOT live: they are read from data/benchmark.json (judged before the talk) and labelled "(cached)".
+  ./demo/launch-offline.sh
+
+That syncs this directory and runs the offline replay below. It reads no
+environment variables, does not call Bedrock, and does not start Decider.
+
+  uv run python demo.py act2 --offline            # replay data/recorded_run.json (no network, $0)
+  uv run python demo.py act1                      # the router decides, 3 examples (needs the Decider server)
+  uv run python demo.py act2                      # PAID: all-Large vs routed on the 50 live-demo requests
+  uv run python demo.py act2 --router labels      # PAID answers; route on the known labels (no Decider)
+
+`--offline` is the replay. The table title contains
+"OFFLINE REPLAY of run recorded 2026-10-27 08:11". Pass rates come from
+data/benchmark.json and are labelled "(cached)". The replay follows the
+recorded timestamps (about 45 seconds).
+
+The live act2 path (no `--offline`) calls Bedrock. It needs AWS credentials
+for the profile in config.json. Override that profile name with
+DEMO_AWS_PROFILE. Do not run it without a budget. Act 1 needs the local
+Decider server (`./decider.sh`); it does not call Bedrock.
 """
 from __future__ import annotations
 
@@ -20,7 +34,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 from rich.console import Console, Group
 from rich.live import Live
-from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
@@ -141,6 +154,7 @@ def act2(router_mode: str, offline: bool, workers: int) -> None:
     bench = json.loads(BENCH.read_text()) if BENCH.exists() else {}
     base, routed = Lane("base"), Lane("routed")
 
+    # Recorded replay: data/recorded_run.json plus cached pass rates. No model call.
     if offline:
         rec = json.loads(RECORD.read_text())
         events = sorted(rec["events"], key=lambda e: e["t_end"])
@@ -210,6 +224,9 @@ def act2(router_mode: str, offline: bool, workers: int) -> None:
     console.print(f"[dim]recorded to {RECORD.name} — replay with: uv run python demo.py act2 --offline[/dim]")
 
 
+# ./launch-offline.sh is the clean-checkout entry: uv sync, then act2 --offline.
+# That path reads no env vars. act2 without --offline is paid and needs AWS
+# credentials (config.json aws_profile, or DEMO_AWS_PROFILE). act1 needs Decider.
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("act", choices=["act1", "act2"])

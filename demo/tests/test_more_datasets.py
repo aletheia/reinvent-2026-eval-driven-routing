@@ -72,6 +72,7 @@ def test_squad_official_metric():
 
 
 def test_ifeval_official_checker():
+    pytest.importorskip("nltk")
     r = next(x for x in C.rows("dev_ifeval"))
     out = sc.score_ifeval(r, "")
     assert out["pass"] is False and len(out["strict_instr"]) == len(r["instruction_id_list"])

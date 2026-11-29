@@ -16,4 +16,4 @@ any answer of that dataset. Results: `demo/data/<ds>/heldout_<ds>.result.json` (
 ## Batch 2: all done (routers frozen in b7d1b9b); see ../RESULTS-more-datasets.md
 
 MMLU-Pro, BBH, DROP, CLINC150, Banking77: dev + held-out always-arms done (each projected ≤ $10 from measured dev
-cost). HotpotQA: dev only, STOPPED (projects $11.81 > $10). GPQA skipped (gated). Bundles: /workspace/<ds>_decider.tgz.
+cost). HotpotQA: dev only, STOPPED (projects $11.81 > $10). GPQA skipped (gated). Bundles: `bundles/<ds>_decider.tgz` under the repo root.
