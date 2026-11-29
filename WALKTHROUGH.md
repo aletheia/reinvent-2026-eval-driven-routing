@@ -118,7 +118,7 @@ uv run --no-project --with fonttools python make_drawings.py          # all boar
 uv run --no-project --with fonttools python make_drawings.py b4 b9    # just some
 ```
 
-This writes `board/*.svg` and `board/*.png`. Every text and line is checked for overlap and clipping before saving, and the script raises an error if any check fails. The talk order v8 is b1–b6, d7b (judge) and b8–b10, plus `board-plan`. The d1–d8 boards are kept as a backup.
+A full run writes the talk boards (b1–b6, d7b, b8–b10, and `board-plan`) to `board/*.svg` and `board/*.png`, and the earlier d1–d8 drawings, except d7b, to `archive/board/`. Every text and line is checked for overlap and clipping before saving, and the script raises an error if any check fails.
 
 ---
 

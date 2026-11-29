@@ -50,7 +50,7 @@ JUDGE_CALLS = 6750
 # Canvas prose. The repo records the pre-v2 ledger (LEDGER_START in ds_v2.py) and says v3
 # added nothing, but it does not store one "v2 added" total. Kept from the benchmark canvas.
 V2_ADDED_USD = 14.01
-# STATUS-more-datasets.md and BENCHMARK.md: HotpotQA dev projection versus the cap.
+# RESULTS-more-datasets.md and BENCHMARK.md: HotpotQA dev projection versus the cap.
 HOTPOT_USD = 11.81
 HOTPOT_CAP = 10
 
