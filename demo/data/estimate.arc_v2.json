@@ -1,27 +1,35 @@
 {
  "_label": "ESTIMATE ($0): ARC routed arm under criteria v2, dev + held-out, priced from the measured always-arm cost of each item; NOT RUN.",
- "split_known": false,
+ "split_known": true,
  "per_set": {
   "dev_arc": {
    "n": 40,
-   "all_sonnet_usd": 0.069364,
-   "all_opus_usd": 0.1591788
+   "all_luna_usd": 0.0012975,
+   "all_opus_usd": 0.1591788,
+   "expected_usd": 0.0012975,
+   "cells": {
+    "gpt-6-luna:none": 40
+   }
   },
   "heldout_arc": {
    "n": 300,
-   "all_sonnet_usd": 0.523878,
-   "all_opus_usd": 1.2526976
+   "all_luna_usd": 0.009354900000000001,
+   "all_opus_usd": 1.2526976,
+   "expected_usd": 0.009354900000000001,
+   "cells": {
+    "gpt-6-luna:none": 300
+   }
   }
  },
- "warmup_usd_per_set": 0.015902,
+ "warmup_usd_per_set": 0.0003324,
  "total": {
-  "low": 0.625046,
-  "expected": null,
-  "high": 1.8767845200000002
+  "low": 0.011317200000000001,
+  "expected": 0.011317200000000001,
+  "high": 1.8363035600000002
  },
- "ledger_spent_usd": 228.34141080999794,
+ "ledger_spent_usd": 228.35430840999834,
  "cap_usd": 500.0,
- "remaining_usd": 271.6585891900021,
+ "remaining_usd": 271.64569159000166,
  "flag_high_exceeds_10": false,
- "v2_router_config_sha256": null
+ "v2_router_config_sha256": "7440637c548cc57adcc03950f20b14dabb82d13188140612def54b18fe977511"
 }
