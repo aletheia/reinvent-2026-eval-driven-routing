@@ -118,19 +118,19 @@ Do not use `board/d1-problem` through `d8-aws-offline` (except live `d7b-judge` 
 | always Opus 5.5 | 99.67% (board 99.7%; 299/300) | $0.004176 | 2.2 s | as above |
 | always Sonnet 5.5 | 100% (300/300) | $0.001746 | 1.5 s | as above |
 
-Spoken comparison: routed − Opus **−2.33 pp [−4.33, −0.67]**, −99.25% answer cost, −74.6% p50; about 135× cost and about 4× latency. Do not mix with router v3 on ARC (97.7%, 2.0 pp below Opus, 95.3% cost saved — `BENCHMARK.md`). Caveat on the board: ARC is at the ceiling (Sonnet 300/300, Opus 299/300).
+Spoken comparison, **router v2**: gives up **2.33 points [0.67, 4.33]** versus the best model we tested (Opus 5.5), with 99.25% of answer cost saved and 74.6% lower p50; about 135× cheaper and about 4× faster. Do not quote router v3 ARC in this scene (that figure is a Q&A answer only). Caveat on the board: ARC is at the ceiling (Sonnet 300/300, Opus 299/300).
 
-> ✏️ **DRAW** (Olivier): the three-row table, label **routed = Luna**, then the +2.3 pp / 135× / 4× line, then the blue box, then the ceiling caveat.
+> ✏️ **DRAW** (Olivier): the three-row table, label **routed = Luna** and **router v2**, then “gives up 2.33 points [0.67, 4.33]” / 135× / 4×, then the blue box, then the ceiling caveat.
 
-**OLIVIER:** First held-out result: AI2 ARC, 300 items, run once. Multiple choice, exact-match scoring, no judge. The rule was tuned on 40 dev items, then frozen. And the frozen rule sent every one of the 300 held-out items to Luna.
+**OLIVIER:** First held-out result, router v2: AI2 ARC, 300 items, run once. Multiple choice, exact-match scoring, no judge. The rule was tuned on 40 dev items, then frozen. And the frozen rule sent every one of the 300 held-out items to Luna.
 
-**OLIVIER:** Routed equals Luna: 97.3 percent, 292 out of 300, at three thousandths of a cent per answer, half a second. Always Opus: 99.7 percent, 299 out of 300, at about four tenths of a cent, 2.2 seconds. Always Sonnet actually hits 100 percent here. Opus over Luna is 2.3 points, for about 135 times the cost, and about 4 times the latency. The gap, minus 2.33 points, interval minus 4.33 to minus 0.67, is real. It is not noise.
+**OLIVIER:** Routed equals Luna: 97.3 percent, 292 out of 300, at three thousandths of a cent per answer, half a second. The best model we tested, Opus 5.5: 99.7 percent, 299 out of 300, at about four tenths of a cent, 2.2 seconds. Always Sonnet actually hits 100 percent here. Router v2 gives up 2.33 points, interval 0.67 to 4.33, versus that best model, and saves about 135 times the cost and about 4 times the latency. The interval excludes zero. It is not noise.
 
 **LUCA:** Look at the blue box. The router does not decide for you. It puts the tradeoff on the table. This is a task at the ceiling for the strong models, so it can show the tradeoff, not a routing win.
 
 > ❓ **ROOM**: return to the Part 2 answers.
 
-**LUCA:** You told me what you would accept. Here the gap is about 2.3 points, and it is significant. Is this acceptable on a multiple-choice exam? I'm not going to answer that for you.
+**LUCA:** You told me what you would accept. Router v2 gives up 2.33 points, interval 0.67 to 4.33, versus the best model we tested, Opus 5.5. The interval excludes zero. Is this acceptable on a multiple-choice exam? I'm not going to answer that for you.
 
 > 🎬 **ACTION**: move to column 3 top.
 
@@ -154,9 +154,9 @@ Spoken comparison: routed − Opus **+1.26 pp [−0.15, +2.59]** (board +1.3 pp)
 
 **OLIVIER:** Different task, different frozen rule, same method. A fresh mixed held-out set, 1,350 items, run once. Every answer judged by Opus 5.5. Here routed means Sonnet, plus Opus when extraction is unsure. 254 of the 1,350 went to Opus. There is no Luna in this mix.
 
-**OLIVIER:** Routed: 74.1 percent, 6 dollars 74 in answer cost, 3.2 seconds. Always Opus: 72.9 percent, 13 dollars 84, 5.1 seconds. Always Sonnet: 72.7 percent, 4 dollars 94, 2.7 seconds. Routed versus Opus is plus 1.3 points, interval minus 0.15 to plus 2.59, at 51 percent lower answer cost and 36 percent lower latency. That interval includes zero, so this is a tie on quality, not a claim that routed is better. Versus Sonnet we have a small edge, plus 1.4 points, and it all comes from extraction.
+**OLIVIER:** Routed: 74.1 percent, 6 dollars 74 in answer cost, 3.2 seconds. The best model we tested, Opus 5.5: 72.9 percent, 13 dollars 84, 5.1 seconds. Always Sonnet: 72.7 percent, 4 dollars 94, 2.7 seconds. Routed versus Opus is 1.26 points on the point estimate, interval minus 0.15 to plus 2.59, at 51 percent of answer cost saved and 36 percent lower latency. The interval is a tie; we're not claiming a win or ruling out a small loss. Versus Sonnet there is a small edge, 1.41 points, interval 0.00 to 2.89, and it all comes from extraction.
 
-**LUCA:** On this mix, the title holds on the point estimate: no accuracy loss, about half the answer cost. Judging, by the way, adds about 10 dollars 70 per arm on top. That is not inside the 51 percent.
+**LUCA:** On this mix, the interval is a tie; we're not claiming a win or ruling out a small loss. Routed versus the best model we tested, Opus 5.5, is plus 1.26 points, interval minus 0.15 to plus 2.59, at 51 percent of answer cost saved. Judging, by the way, adds about 10 dollars 70 per arm on top. That is not inside the 51 percent.
 
 > ❓ **ROOM**: “On this mix, would you take the routed arm?”
 
@@ -182,11 +182,11 @@ Router v3, gold:
 
 | Dataset | Point | Routed | vs Opus (95% CI) | Cost saved vs Opus |
 |---|---|---:|---|---|
-| SQuAD 2.0 | L50 through L80=L86 (same policy) | 87.7% (83.5–90.9) | +0.3 pp (0.0, +1.0) | +0.8% |
-| IFEval | L50 | 90.0% (86.1–92.9) | +4.0 pp (+1.0, +7.3) | +61.4% |
-| IFEval | L80=L86 | 93.7% (90.3–95.9) | +0.3 pp (0.0, +1.0) | +3.2% |
-| BigCodeBench | L50 | 86.9% (82.6–90.2) | +6.1 pp (+3.4, +9.1) | +18.2% |
-| BigCodeBench | L60 through L80=L86 | 92.9% (89.4–95.3) | 0.0 pp | 0.0% (always Opus) |
+| SQuAD 2.0 | L50 through L80=L86 (same policy; 295 Opus / 5 Sonnet) | 87.7% (83.5–90.9) | 0.3 pp given up (0.0, 1.0) | 0.8% cost saved |
+| IFEval | L50 | 90.0% (86.1–92.9) | 4.0 pp given up (1.0, 7.3) | 61.4% cost saved |
+| IFEval | L80=L86 | 93.7% (90.3–95.9) | 0.3 pp given up (0.0, 1.0) | 3.2% cost saved |
+| BigCodeBench | L50 | 86.9% (82.6–90.2) | 6.1 pp given up (3.4, 9.1) | 18.2% cost saved |
+| BigCodeBench | L60 through L80=L86 | 92.9% (89.4–95.3) | 0.0 pp given up | 0.0% cost saved (always Opus) |
 
 Layout: keep the three quality versus cost+latency axes. Mark always-Luna, always-Sonnet, always-Opus, then the v3 gold points (SQuAD: one point; IFEval: L50 and L80; BigCodeBench: L50 and L60=Opus). Footer: “v3 λ rule, gold source, held-out once. Where routing pays depends on the task — and on the λ you set.”
 
@@ -196,11 +196,11 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 **OLIVIER:** Same method, a third frozen rule: router v3. I'll explain the dial in Part 8. For now, three more held-out task sets, gold labels, run once. Look at the shapes, not just the percentages.
 
-**OLIVIER:** SQuAD 2.0. Always-Opus is 88 percent. The v3 rule stays with Opus: 87.7 percent, three tenths of a point, and it saves almost nothing — eight tenths of a percent. On this task, routing barely pays.
+**OLIVIER:** SQuAD 2.0. The best model we tested, Opus 5.5, is 88 percent. The v3 rule sends 295 of 300 items to Opus and 5 to Sonnet: 87.7 percent versus 88.0, and cost is 0.8 percent lower. On this task, routing barely pays.
 
-**OLIVIER:** IFEval. Here the dial is visible. At a cheap setting, L50, routed is 90 percent against Opus at 94, a significant 4-point gap, and you save 61 percent. Tighten the setting to L80, and you almost tie Opus — 93.7 versus 94 — and the saving shrinks to 3 percent.
+**OLIVIER:** IFEval. Here the dial is visible. At a cheap setting, L50, routed is 90 percent against Opus at 94: it gives up 4.0 points, interval 1.0 to 7.3, and you save 61.4 percent of cost. Tighten the setting to L80, and you almost tie Opus — 93.7 versus 94 — and the cost saved shrinks to 3.2 percent.
 
-**OLIVIER:** BigCodeBench, 297 scorable items. Always-Opus is 92.9 percent, and the cheap models are far below. At L50, routed is 86.9 percent: you give up 6.1 points, interval 3.4 to 9.1, to save 18 percent. From L60, the rule sends everything to Opus. You tie at 92.9, and you save nothing. Coding only gets cheaper if you accept the gap.
+**OLIVIER:** BigCodeBench, 297 scorable items. Opus is 92.9 percent, and the cheap models are far below. At L50, routed is 86.9 percent: it gives up 6.1 points, interval 3.4 to 9.1, to save 18.2 percent of cost. From L60, the rule sends everything to Opus. You tie at 92.9, and you save nothing. Coding only gets cheaper if you accept the gap.
 
 **LUCA:** Two tasks, then three more: the curve changes with the task. A human still picks the point.
 
@@ -226,7 +226,7 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 > ✏️ **DRAW** (Olivier): two judge boxes, agreement, OOS disagreement, the red cost box. Do not spend time on the old Decider diagram.
 
-**OLIVIER:** Two of those curves, and the mixed run, depend on a judge. So who judges the judge, and what does judging cost?
+**OLIVIER:** These three use reference answers. We didn't headline the judge-only router, because the judge's agreement with the reference answers is rated POOR on SQuAD, IFEval and BigCodeBench. The mixed run is the one that was judged by Opus. So who judges the judge, and what does judging cost?
 
 **OLIVIER:** We had two judges score the same answers, on a 360-request dev set. Overall they agree 86.3 percent of the time, kappa 0.69. On out-of-scope only, agreement falls to 63.4 percent, kappa 0.27. One judge passed 49.9 percent of those out-of-scope answers; the other passed 13.3. Where they disagree is where the routing errors are.
 
@@ -242,26 +242,26 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 **Video file:** `video/parts/part8.py` · **Title:** The real problem: tuning the router automatically · **Board:** update of `board/b8-tuning.png` (column 4 bottom) with a compact v1 → v2 → v3 strip. This is no longer an AWS architecture part.
 
-**On-screen numbers** (same 2,697 held-out items; unweighted mean accuracy, summed answer cost). Sources: `BENCHMARK.md` (Held-out, nine datasets); `docs/benchmark/index.html` (“How we got to v3”); method in `ROUTER-V2.md`, `ROUTER-V3.md`. Keep “what hurt” from the current board, including ARC concept questions: dev 16/16, held-out 8 misses (`board/b8-tuning.png`).
+**On-screen numbers** (same 2,697 held-out items; routing-mix percentages are benchmark-page totals over those items, not a `BENCHMARK.md` row; unweighted mean accuracy, summed answer cost). Sources: `BENCHMARK.md` (Held-out, nine datasets); `docs/benchmark/index.html` (“How we got to v3”); method in `ROUTER-V2.md`, `ROUTER-V3.md`. Keep “what hurt” from the current board, including ARC concept questions: dev 16/16, held-out 8 misses (`board/b8-tuning.png`).
 
 | Router | Dev | Rule | Mean accuracy | Answer cost | vs Opus | Mix L / S / O |
 |---|---|---|---:|---:|---|---|
-| v1 | 40 items | Luna or Opus; Opus if it beats Luna by more than 1 dev item | 86.3% | $13.20 | 6.8 pp below, 50.2% cheaper | 53.5 / 0 / 46.5% |
-| v2 | 150 items | Luna or Opus; margin max(1, 5% of the category) | 91.4% | $22.84 | 1.7 pp below, 13.8% cheaper | 24.0 / 0 / 76.0% |
-| v3 gold L50 | 150 items | Luna, Sonnet or Opus; λ = $1 per point per 1,000 answers | 90.3% | $14.93 | 2.8 pp below, 43.7% cheaper | 24.5 / 34.0 / 41.5% |
-| v3 gold L80=L86 | 150 items | same pool; λ ≈ $5.01 | 92.5% | $22.91 | 0.6 pp below, 13.5% cheaper | 11.3 / 20.2 / 68.5% |
+| v1 | 40 items | Luna or Opus; Opus if it beats Luna by more than 1 dev item | 86.3% | $13.20 | gives up 6.8 pp, 50.2% cost saved | 53.5 / 0 / 46.5% |
+| v2 | 150 items | Luna or Opus; margin max(1, 5% of the category) | 91.4% | $22.84 | gives up 1.7 pp, 13.8% cost saved | 24.0 / 0 / 76.0% |
+| v3 gold L50 | 150 items | Luna, Sonnet or Opus; λ = $1 per point per 1,000 answers | 90.3% | $14.93 | gives up 2.8 pp, 43.7% cost saved | 24.5 / 34.0 / 41.5% |
+| v3 gold L80=L86 | 150 items | same pool; λ ≈ $5.01 | 92.5% | $22.91 | gives up 0.6 pp, 13.5% cost saved | 11.3 / 20.2 / 68.5% |
 
 > ✏️ **DRAW** (Olivier): the freeze pipeline, then the four-row evolution table, then “what worked / what hurt,” then the open question.
 
 **OLIVIER:** The router is an if-statement. The hard part is choosing its rule from data without fooling yourself. We did that three times.
 
-**OLIVIER:** Version 1, 40 dev items, Luna or Opus, a simple margin: is Opus better by more than one item? On 2,697 held-out items it was 6.8 points below Opus and 50 percent cheaper. It saved a lot, and it missed real advantages.
+**OLIVIER:** Version 1, 40 dev items, Luna or Opus, a simple margin: is Opus better by more than one item? On 2,697 held-out items it gives up 6.8 points versus the best model we tested, Opus 5.5, and saves 50.2 percent of cost. It saved a lot, and it missed real advantages.
 
-**OLIVIER:** Version 2 asked the same question with 150 dev items and a tighter margin. Quality came back: only 1.7 points below Opus. But 76 percent of items went to Opus, and the saving shrank to 13.8 percent. The rule was still asking “is Opus better?”, not “is it worth the price?”
+**OLIVIER:** Version 2 asked the same question with 150 dev items and a tighter margin. Quality came back: it gives up only 1.7 points. But 76 percent of items went to Opus, and the cost saved shrank to 13.8 percent. The rule was still asking “is Opus better?”, not “is it worth the price?”
 
-**OLIVIER:** Version 3 adds Sonnet as a middle option, and it replaces the margin with a cost-per-point dial, lambda, that a human sets in advance. Cheapest model, unless a pricier one buys points at no more than lambda. At L50, mean accuracy 90.3 percent, 2.8 points below Opus, 43.7 percent cheaper. At L80, 92.5 percent, six tenths of a point below, 13.5 percent cheaper. That is the same dial you just saw on IFEval and BigCodeBench.
+**OLIVIER:** Version 3 adds Sonnet as a middle option, and it replaces the margin with a cost-per-point dial, lambda, that a human sets in advance. Cheapest model, unless a pricier one buys points at no more than lambda. At L50, mean accuracy 90.3 percent: it gives up 2.8 points, and saves 43.7 percent of cost. At L80, 92.5 percent: it gives up six tenths of a point, and saves 13.5 percent of cost. That is the same dial you just saw on IFEval and BigCodeBench.
 
-**LUCA:** What hurt along the way is worth saying out loud. A fixed 90 percent floor — no model reached it. Picks made in-sample lost 1.9 to 2.9 points out of fold. The judge changes the pick. And dev can miss a failure mode: on ARC, concept questions were 16 out of 16 on dev, and all 8 held-out misses were in that category. We did not retune on that. How much dev data before you trust a rule is still an open question. Re-tune when a model, a price, or the traffic changes.
+**LUCA:** What hurt along the way is worth saying out loud. A fixed 90 percent floor — no model reached it. On earlier mixed-task work, picks made in-sample lost 1.9 to 2.9 points out of fold. On router v3, cross-validation sits 1.3 to 2.3 points below the in-sample tuning accuracy. The judge changes the pick. And dev can miss a failure mode: on ARC, under router v2, concept questions were 16 out of 16 on dev, and all 8 held-out misses were in that category. We did not retune on that. How much dev data before you trust a rule is still an open question. Re-tune when a model, a price, or the traffic changes.
 
 > ❓ **ROOM**: “If you had to freeze one operating point tonight, L50 or L80?”
 
@@ -297,7 +297,7 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 **Video file:** `video/parts/part10.py` · **Title:** Close: takeaways · **Board:** `board/b10-close.png` (column 5 bottom). Do not go back to the old floor board.
 
-**On-screen numbers:** none new. Spoken callbacks only, already sourced in Parts 4–8: mixed run −51% answer cost at a quality tie (`WALKTHROUGH.md` §4); ARC −2.33 pp [−4.33, −0.67] (`RESULTS-arc.md`); v3 as the dial (`BENCHMARK.md`).
+**On-screen numbers:** none new. Spoken callbacks only, already sourced in Parts 4–8: mixed run, 51% of answer cost saved at a quality tie (`WALKTHROUGH.md` line 202); router v2 on ARC gives up 2.33 points [0.67, 4.33] (`RESULTS-arc.md`); v3 as the dial (`BENCHMARK.md`). Do not put router v3 ARC on this close if it would sit next to drawing 4.
 
 > ✏️ **DRAW** (Luca, or Olivier with Luca speaking): the two-line thesis, then the five takeaways, then the Monday line.
 
@@ -311,7 +311,7 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 **LUCA:** Everything we drew today is behind this QR code. Let's go back to the parking lot first.
 
-> 🖥️ **SHOW**: resources / QR. Then parking-lot questions, then open Q&A until time. If someone asks for a guarantee, repeat the mixed-run interval and the ARC interval, and let them pick the operating point. If someone asks about spend, defer to the ledger (walkthrough text still cites $228.36 after ARC; the post-merge working total is about $299.16).
+> 🖥️ **SHOW**: resources / QR. Then parking-lot questions, then open Q&A until time. If someone asks for a guarantee, repeat the mixed-run interval (a tie; we're not claiming a win or ruling out a small loss) and the router v2 ARC interval (gives up 2.33 points [0.67, 4.33]), and let them pick the operating point. If someone asks whether ARC can get closer to the best model we tested (Opus 5.5): that is **router v3** on ARC — about 98% of Opus at 95% less cost (`BENCHMARK.md`, Against Opus, gold, all frozen λ: 97.7%, 95.3% cost saved). Do not walk back to drawing 4 to write that number; drawing 4 is router v2. If someone asks “the abstract says 80%, where is it?”: “The 80% is a quality floor: the router keeps at least 80% of the score of the best model we tested, Opus 5.5. On held-out data it kept 93% to 100% on every benchmark. The saving depends on the task: with router v3, about 98% of Opus at 95% less cost on ARC and 96% at 61% less on IFEval; the mixed run ties Opus at half the cost; coding and reading comprehension barely save. Never more than 10% below the best model we tested, at a cost cut that depends on the task. You measure it rather than assume it.” (`BENCHMARK.md`, Against Opus, gold.) If someone asks about spend: $299.16 against a $700 cap (`WALKTHROUGH.md` ledger).
 
 ---
 
