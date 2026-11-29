@@ -99,7 +99,7 @@ How live mode protects the budget:
 ## Recorded output
 
 - `artifacts/demo_no_nova.{svg,html,cast,png}`
-- `artifacts/demo_old_nova.{svg,html,cast}`
+- `../archive/demo/artifacts/demo_old_nova.{svg,html,cast}` (the Nova-inclusive recording; `demo_no_nova` replaced it)
 
 These were produced by `--limit 12 --speed 0.6 --export ...` in replay mode at $0. Replay the cast with `asciinema play artifacts/demo_no_nova.cast`.
 

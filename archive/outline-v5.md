@@ -49,7 +49,7 @@ Conventions
 
 ### Board plan (where each drawing goes)
 
-![Board plan](board/board-plan.png)
+![Board plan](../board/board-plan.png)
 
 Pre-draw before the session: the title, the four column dividers, the EMPTY 3×3 grid for D5 (row and column labels only). Everything else is drawn live. Max 5–6 boxes per drawing.
 
@@ -267,7 +267,7 @@ Live split-screen terminal, two columns updating as 50 held-out requests run:
 
 Real rehearsal result (2026-10-15, Strands Decider 2B on an M1 Pro, Bedrock us-east-1, 50 synthetic requests):
 
-![Act 2 final table](demo/data/act2-final.png)
+![Act 2 final table](../demo/data/act2-final.png)
 
 Cost −63% · p50 latency −72% (router time included) · p95 −7% · cached pass rate 90% → 88% · routing Micro 29 / Haiku 12 / Sonnet 9 (3 fallbacks). Full run guide and talk track: `demo/RUNBOOK.md`.
 
@@ -357,7 +357,7 @@ Then clear the parking lot and take open questions until time.
 
 The board at 1:00 = the board plan above with Drawings 1–7 in their zones. Photograph it at rehearsal.
 
-![Board plan](board/board-plan.png)
+![Board plan](../board/board-plan.png)
 
 ---
 

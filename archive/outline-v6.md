@@ -2,7 +2,7 @@
 
 AWS re:Invent 2026 · Chalk talk · 60 min · 2 speakers · Level 300–400
 **v6** (2026-10-29) — v5.1 + the demo is built and rehearsed: Part 7 now uses the measured numbers from `demo/RUNBOOK.md` instead of placeholders; two real stories from our benchmark (Nova Micro prompt, judge rubric) back up Parts 3 and 5; new prepared answers for the questions the demo invites (routed 88% vs a 90 floor; "50 requests prove nothing"); prep checklist shows status.
-**v6, 2026-10-31 addition** — Part 9 gets a discussion segment "Who judges the judge? What does judging cost?" with Drawing 7b (`board/d7b-judge.png`) and prepared answers 15–20, from the evaluation reasoning in `DISCUSSION.md` / `DECISIONS.md` 15–21.
+**v6, 2026-10-31 addition** — Part 9 gets a discussion segment "Who judges the judge? What does judging cost?" with Drawing 7b (`../board/d7b-judge.png`) and prepared answers 15–20, from the evaluation reasoning in `../DISCUSSION.md` / `../DECISIONS.md` 15–21.
 v5.1 — board drawings as images (`board/*.png`, source `make_drawings.py`) · v4 (reviewed 3 rounds by gpt-5.6-sol: READY) + speaker decisions of 2026-10-15: no unsourced "~80%" claim; accurate title on the intro slide.
 
 Conventions
@@ -51,7 +51,7 @@ Conventions
 
 ### Board plan (where each drawing goes)
 
-![Board plan](board/board-plan.png)
+![Board plan](../board/board-plan.png)
 
 Pre-draw before the session: the title, the five column dividers, the EMPTY 3×3 grid for D5 (row and column labels only). Everything else is drawn live. Max 5–6 boxes per drawing. Columns follow the talk: D1 + D2 · D3 + D4 · D5 (whole column) · D6 + D8 underneath · D7 + D7b.
 
@@ -261,7 +261,7 @@ uv run python demo.py act2
 
 Rehearsal result (2026-10-15, Decider 2B on an M1 Pro, Bedrock us-east-1, 50 synthetic requests):
 
-![Act 2 final table](demo/data/act2-final.png)
+![Act 2 final table](../demo/data/act2-final.png)
 
 | | All → Sonnet 4.5 | Routed (Decider) | Δ |
 |---|---|---|---|
@@ -291,7 +291,7 @@ Rehearsal result (2026-10-15, Decider 2B on an M1 Pro, Bedrock us-east-1, 50 syn
 |---|---|---|
 | Wi-Fi / Bedrock down or slow | `demo.py act2 --offline` (replays the recorded run, same timing) | "This is a replay of our rehearsal run." |
 | Decider down | Skip Act 1; `demo.py act2 --router labels` | "Routing on known labels — the table on the board." |
-| Everything down | Show `demo/data/act2-final.png` | "Here's the rehearsal result." |
+| Everything down | Show `../demo/data/act2-final.png` | "Here's the rehearsal result." |
 | Throttling | `--workers 2` | — |
 
 ### Demo safety checklist
@@ -355,7 +355,7 @@ _Grey numbered circles = stroke order. Grey text = notes for you, not drawn._
 
 **Drawing 7b — who judges the judge** (column 5, under Drawing 7)
 
-![Drawing 7b](board/d7b-judge.png)
+![Drawing 7b](../board/d7b-judge.png)
 
 _Grey numbered circles = stroke order. Grey text = notes for you, not drawn. No numbers on this drawing except the ~5% random share, which is a design choice, not a result._
 
