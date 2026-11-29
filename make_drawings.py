@@ -662,7 +662,7 @@ def b4():
 
 def b5():
     # Plan D, heldout_v2 (1,350, Opus 5.5 judge): DISCUSSION.md "Plan D results", DECISIONS.md decision 38.
-    s = Svg("Drawing 5 · Mixed tasks: a tie at about half the answer cost", "Part 5 · fresh held-out, 1,350 items, run once")
+    s = Svg("Drawing 5 · Mixed tasks", "Part 5 · fresh held-out, 1,350 items, run once")
     c1, c2, c3 = 820, 1100, 1370
     s.text(c1, 150, "quality", 36, G, weight=700)
     s.text(c2, 150, "answers $", 36, R, weight=700)
@@ -683,7 +683,7 @@ def b5():
     s.step(70, 520, 2)
     s.text(110, 535, "routed vs Opus:", 40, K, "start", weight=700)
     s.box(95, 480, 1445, 80, "", K, sw=4)
-    s.text(420, 535, "+1.3 pp", 44, G, "start", weight=700)
+    s.text(420, 535, "+1.26 pp", 40, G, "start", weight=700)
     s.text(590, 535, "[−0.15, +2.59]", 30, GREY, "start")
     s.text(810, 535, "−51% answer cost", 44, R, "start", weight=700)
     s.text(1250, 535, "−36% p50", 44, R, "start", weight=700)
@@ -691,7 +691,7 @@ def b5():
     s.text(110, 655, "routed vs Sonnet:", 36, K, "start", weight=700)
     s.text(420, 655, "+1.4 pp [0.00, +2.89] at +36% answer cost", 36, K, "start")
     s.text(110, 705, "small edge, all from extraction (+9.0 pp)", 34, R, "start", weight=700)
-    s.text(110, 790, "router ties Opus at about half the answer cost", 44, K, "start", weight=700)
+    s.text(110, 790, "routed − Opus: +1.26 pp [−0.15, +2.59] at −51% answer cost", 32, K, "start", weight=700)
     s.note("Opus 5.5 judge on every answer · judging adds ≈ $10.7 per arm on top · 254 of 1,350 went to Opus", y=862)
     return s.save("b5-mixed")
 
