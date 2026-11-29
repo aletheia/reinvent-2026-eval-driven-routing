@@ -84,17 +84,17 @@ def test_committed_criteria_v2_reparse_and_sha():
 
 def test_tier_rule():
     crit = _crit()
-    dec = {"d1": {"pred": "a_kind"}, "d2": {"pred": "a_kind"}, "d3": {"pred": "b_kind"}}
-    son = {"d1": {"pass": True}, "d2": {"pass": False}, "d3": {"pass": True}}
-    opu = {"d1": {"pass": True}, "d2": {"pass": True}, "d3": {"pass": True}}
-    pol = dc.tier_mapping(crit, dec, son, opu, 0.9)
-    assert pol["a_kind"]["policy"] == "always_large"          # Opus beat Sonnet
-    assert pol["b_kind"]["policy"] == "static:0.9"            # tie -> cheap above threshold
-    assert pol["c_kind"]["policy"] == "always_large"          # no dev evidence
+    dec = {f"a{k}": {"pred": "a_kind"} for k in range(3)} | {"b0": {"pred": "b_kind"}, "b1": {"pred": "b_kind"}}
+    luna = {"a0": {"pass": False}, "a1": {"pass": False}, "a2": {"pass": True}, "b0": {"pass": False}, "b1": {"pass": True}}
+    opus = {i: {"pass": True} for i in dec}
+    pol = dc.tier_mapping(crit, dec, luna, opus)
+    assert pol["a_kind"]["policy"] == "always_large"          # Opus beat Luna by 2 > 1
+    assert pol["b_kind"]["policy"] == "always_small"          # by 1: not more than one -> Luna
+    assert pol["c_kind"]["policy"] == "always_small"          # no dev evidence, plan D style
+    assert all(p["cheap"] == dc.CHEAP_V2 for p in pol.values())
     fz = {"router": {"policy_by_predicted_type": pol}}
     assert dc.route_v2(fz, "a_kind", 0.99) == hh.STRONG
-    assert dc.route_v2(fz, "b_kind", 0.95) == hh.CHEAP
-    assert dc.route_v2(fz, "b_kind", 0.5) == hh.STRONG       # below threshold falls back UP
+    assert dc.route_v2(fz, "b_kind", 0.10) == dc.CHEAP_V2   # no confidence fallback
     assert dc.route_v2(fz, "unknown", 0.99) == hh.STRONG
 
 
@@ -120,7 +120,9 @@ def test_freeze_v2_end_to_end_leaves_plan_d_untouched(tmp_path, monkeypatch):
     out = dc.freeze_v2()
     r = out["router"]
     assert r["decider"]["criteria"] == dc.load_criteria()["criteria"]
-    assert r["cells"] == json.loads(plan_d_before)["router"]["cells"]
+    assert r["cells"][hh.STRONG] == json.loads(plan_d_before)["router"]["cells"][hh.STRONG]
+    assert r["cells"][dc.CHEAP_V2]["model_id"] == "global.openai.gpt-6-luna"
+    assert set(r["cells"]) == {dc.CHEAP_V2, hh.STRONG}
     assert r["answer_system_prompt_sha256"] == json.loads(plan_d_before)["router"]["answer_system_prompt_sha256"]
     assert r["derived_from"]["heldout_used"] is False
     assert out["router_config_sha256"] != json.loads(plan_d_before)["router_config_sha256"]
@@ -171,10 +173,26 @@ def test_runner_criteria_guards_and_paths():
     assert arc_run.arm_path("heldout_arc", "routed", "v2").name == "routed.arc_v2.json"
     assert arc_run.arm_path("heldout_arc", "routed").name == "routed.json"
     assert arc_run.DECISIONS_V2["heldout_arc"].name == "router_decisions.arc_v2.heldout_arc.json"
-    pol = dc.tier_mapping(_crit(), {}, {}, {}, 0.9)
+    pol = dc.tier_mapping(_crit(), {}, {}, {})
     fz = {"router": {"policy_by_predicted_type": pol}}
     rows = [{"id": "x"}]
-    assert arc_run.assignment(fz, rows, {"x": {"pred": "a_kind", "conf": 1.0}}, "routed", "v2") == {"x": hh.STRONG}
+    assert arc_run.assignment(fz, rows, {"x": {"pred": "a_kind", "conf": 0.1}}, "routed", "v2") == {"x": dc.CHEAP_V2}
+    assert arc_run.assignment(fz, rows, {"x": {"pred": "zzz", "conf": 1.0}}, "routed", "v2") == {"x": hh.STRONG}
+    assert arc_run.assignment(fz, rows, None, "luna") == {"x": "gpt-6-luna:none"}
+    assert arc_run.ARM_CELL["luna"] == "gpt-6-luna:none"
+
+
+def test_luna_cell_from_repo_tables():
+    c = dc.luna_cell()
+    assert c["model_id"] == "global.openai.gpt-6-luna" and c["price_in_out_per_1M"] == [0.1, 0.5]
+    assert c["request_shape"] == [{"maxTokens": 1500}, {"reasoning": {"effort": "none"}}]
+
+
+def test_arc_cap_guard(monkeypatch):
+    monkeypatch.setattr("models.spent_usd", lambda: arc_run.ARC_START_LEDGER + 9.5)
+    with pytest.raises(SystemExit, match="ARC cap"):
+        arc_run.guard_arc_cap(1.0)
+    arc_run.guard_arc_cap(0.4)
 
 
 def test_estimate_v2_bounds(tmp_path, monkeypatch):

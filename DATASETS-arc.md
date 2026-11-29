@@ -148,3 +148,33 @@ uv run python arc_run.py collect --criteria v2 --set dev_arc --arm routed --conf
 uv run python arc_run.py collect --criteria v2 --set heldout_arc --arm routed --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
 uv run python arc_run.py analyse --criteria v2 --set heldout_arc
 ```
+
+### 6b. Amendment, 16 Nov 2026 (afternoon): Luna as the cheap tier, tier rule without confidence cutoff
+
+Recorded before freezing `frozen_router.arc.v2.json` and before any v2 routed answer.
+
+- **Cheap tier.** Luca: "Evaluate Luna instead of sonnet". For ARC v2 the cheap tier is GPT-6 Luna, effort
+  none (`global.openai.gpt-6-luna`, repo cell `gpt-6-luna:none`, smoke-tested request shape
+  `maxTokens 1500, reasoning.effort none`, price $0.10 / $0.50 per 1M from `generic.json`). The strong
+  tier stays plan D Opus 5.5 medium. Same generic answer prompt, no prompt change for Luna. A new arm,
+  always-Luna, runs on dev (40) and held-out (300, once). The always-Sonnet records stay as an extra
+  reported baseline.
+- **Tier rule (replaces item 2 of section 6).** Each v2 category goes to Luna unless Opus passed MORE THAN
+  ONE more dev item of that category than always-Luna (`opus_pass - luna_pass > 1` -> always Opus).
+  A Decider label outside the policy goes to Opus. **No confidence fallback**: the plan D 0.9 cutoff is
+  dropped for ARC v2 because the Decider's confidence on the v2 labels is uncalibrated (39 of 40 dev
+  decisions are below 0.9, and 292 of 300 held-out). With the cutoff, nearly every item would go to Opus
+  regardless of category, so the router would just be always-Opus. Luca did not pick a rule; this is the
+  documented default chosen by the engineer, plan D style (always_small unless the dev evidence says
+  otherwise), with a margin of one item so a single dev miss cannot flip a category.
+- Inputs to the freeze, dev only: `router_decisions.arc_v2.dev_arc.json` (Decider v2 on Luca's Mac:
+  factual_recall 19, concept_application 16, elimination_reasoning 4, calculation_inference 1) and the dev
+  always-Luna / always-Opus records. Held-out decisions are only used to route, never to set the policy.
+- Held-out analysis arms: routed v2 (Luna / Opus), always-Luna, always-Opus, always-Sonnet (extra
+  baseline). Paired bootstrap routed vs Opus and routed vs Luna (and vs Sonnet).
+- **Freeze outcome** (16 Nov 2026, `frozen_router.arc.v2.json`, `router_config_sha256`
+  `7440637c548cc57adcc03950f20b14dabb82d13188140612def54b18fe977511`; plan D file untouched). Dev evidence
+  (Opus vs Luna passes): factual_recall 19 vs 18 of 19, concept_application 16 vs 16, elimination_reasoning
+  4 vs 4, calculation_inference 1 vs 1. No category clears the margin, so **every category routes to Luna**:
+  the v2 routed arm is expected to behave like always-Luna (same model, same prompt; only Bedrock sampling
+  differs). It is still run, dev then held-out once, as pre-registered.

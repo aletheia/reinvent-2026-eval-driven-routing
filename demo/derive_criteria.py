@@ -14,14 +14,18 @@ Two phases (held-out prompts and labels are never read by either):
   (Mac, $0)  run the local Decider with the v2 criteria on dev + held-out (bundle from `bundle`).
   B ($0):   uv run python derive_criteria.py split --decisions <decisions.json from the Mac>
             uv run python derive_criteria.py freeze
-       Tier mapping from DEV evidence only (dev always-Sonnet / always-Opus records x dev v2 Decider labels),
+       Tier mapping from DEV evidence only (dev always-Luna / always-Opus records x dev v2 Decider labels),
        written with the full router config to data/frozen_router.arc.v2.json with its own sha256.
 
-Tier rule (fixed before any v2 decision exists):
-  - category with >= 1 dev item and Opus passes > Sonnet passes on those dev items -> always_large (strong)
-  - category with no dev item (no evidence) -> always_large (strong; same as plan D type_not_in_policy)
-  - otherwise -> static:<plan D threshold>: cheap if Decider conf >= threshold, else UP to strong
-  The threshold is the single static threshold in the plan D frozen policy (0.9), read from that file.
+Cheap tier (Luca 2026-11-16, "Evaluate Luna instead of sonnet"): GPT-6 Luna, effort none (the repo's
+gpt-6-luna:none candidate cell, smoke-tested request shape). Strong tier: plan D Opus 5.5 medium, unchanged.
+
+Tier rule (amendment 2026-11-16b, recorded in DATASETS-arc.md before any v2 routed answer):
+  - each category -> always_small (Luna), unless Opus passed MORE THAN ONE more dev item of that category
+    than always-Luna did (opus_pass - luna_pass > 1) -> always_large (Opus)
+  - no confidence fallback: the plan D 0.9 cutoff is dropped for ARC v2 (Decider confidence on the v2 labels
+    is uncalibrated: 39/40 dev decisions below 0.9)
+  - a Decider label outside the policy -> strong (plan D type_not_in_policy)
 """
 from __future__ import annotations
 
@@ -42,10 +46,12 @@ CRITERIA_FILE = DATA / "criteria.arc.v2.json"
 FROZEN_V2 = DATA / "frozen_router.arc.v2.json"
 SETS = ("dev_arc", "heldout_arc")
 DECISIONS_V2 = {s: DATA / f"router_decisions.arc_v2.{s}.json" for s in SETS}
-DEV_RECORDS = {arm: DATA / "arc" / "dev_arc" / f"{arm}.json" for arm in ("sonnet", "opus")}
-CHEAP, STRONG = hh.CHEAP, hh.STRONG
+DEV_RECORDS = {arm: DATA / "arc" / "dev_arc" / f"{arm}.json" for arm in ("luna", "opus")}
+CHEAP, STRONG = hh.CHEAP, hh.STRONG   # plan D cells (CHEAP = Sonnet: used for the phase A derivation call only)
+CHEAP_V2 = "gpt-6-luna:none"          # ARC v2 cheap tier
+OPUS_MARGIN = 1                       # strong only if opus_pass - luna_pass > OPUS_MARGIN on the category's dev items
 QUESTION_V2 = "Which kind of request is this?"
-CONFIG_V2 = "arc_v2:derived_criteria+dev_tier_map"
+CONFIG_V2 = "arc_v2:derived_criteria+dev_tier_map:luna6none/opus55medium"
 MIN_CATS, MAX_CATS = 3, 5
 DERIVE_MAX_TOKENS = 3000
 DERIVE_CAP_USD = 0.50
@@ -263,30 +269,41 @@ def plan_d_threshold() -> float:
     return float(th.pop())
 
 
-def tier_mapping(criteria: dict[str, str], dev_dec: dict, sonnet: dict, opus: dict, threshold: float) -> dict:
+def tier_mapping(criteria: dict[str, str], dev_dec: dict, luna: dict, opus: dict,
+                 margin: int = OPUS_MARGIN) -> dict:
     """Pure function of dev evidence. Returns {category: policy entry + evidence}."""
     ids = sorted(dev_dec)
     for i in ids:
-        if i not in sonnet or i not in opus:
-            raise SystemExit(f"dev item {i} lacks an always-Sonnet or always-Opus record")
+        if i not in luna or i not in opus:
+            raise SystemExit(f"dev item {i} lacks an always-Luna or always-Opus record")
     pol = {}
     for cat in criteria:
         s = [i for i in ids if dev_dec[i]["pred"] == cat]
-        sp = sum(bool(sonnet[i]["pass"]) for i in s)
+        lp = sum(bool(luna[i]["pass"]) for i in s)
         op = sum(bool(opus[i]["pass"]) for i in s)
-        ev = {"dev_n": len(s), "dev_sonnet_pass": sp, "dev_opus_pass": op, "dev_ids": s}
-        if not s:
-            e = {"policy": "always_large", "reason": "no dev item in this category (no evidence) -> strong"}
-        elif op > sp:
-            e = {"policy": "always_large", "reason": f"Opus beat Sonnet on dev ({op} vs {sp} of {len(s)}) -> strong"}
+        ev = {"dev_n": len(s), "dev_luna_pass": lp, "dev_opus_pass": op, "dev_ids": s}
+        if op - lp > margin:
+            e = {"policy": "always_large",
+                 "reason": f"Opus beat Luna on dev by {op - lp} > {margin} ({op} vs {lp} of {len(s)}) -> strong"}
         else:
-            e = {"policy": f"static:{threshold}", "threshold": threshold,
-                 "reason": f"Opus did not beat Sonnet on dev ({op} vs {sp} of {len(s)}) -> cheap above threshold"}
-        e.update({"cheap": CHEAP, "strong": STRONG, "dev_evidence": ev})
-        e["rule"] = (f"Decider pred == {cat}: strong" if e["policy"] == "always_large" else
-                     f"Decider pred == {cat}: cheap if Decider conf >= {threshold} else strong")
+            e = {"policy": "always_small",
+                 "reason": f"Opus did not beat Luna on dev by more than {margin} ({op} vs {lp} of {len(s)}) -> cheap"}
+        e.update({"cheap": CHEAP_V2, "strong": STRONG, "dev_evidence": ev})
+        e["rule"] = f"Decider pred == {cat}: " + ("strong" if e["policy"] == "always_large" else "cheap")
         pol[cat] = e
     return pol
+
+
+def luna_cell() -> dict:
+    """The gpt-6-luna:none cell as the generic matrix defines it (price table + smoke-tested shape)."""
+    import generic_matrix as gm
+    import heldout_plan as hp
+    m, lv = hp._cellmap()[CHEAP_V2]
+    sm = gm.smoke_ok()[CHEAP_V2]
+    if not sm.get("ok"):
+        raise SystemExit(f"{CHEAP_V2} smoke not ok")
+    return {"model_id": m["id"], "level": lv, "price_in_out_per_1M": [m["in"], m["out"]],
+            "request_shape": sm["shape"], "max_tokens": gm.G["max_tokens_by_level"][lv]}
 
 
 def route_v2(fz: dict, pred: str, conf: float) -> str:
@@ -313,13 +330,18 @@ def router_config_v2() -> dict:
         raise SystemExit("refused: dev v2 decisions do not cover exactly the 40 dev_arc items")
     if any(v.get("criteria_sha256") != c["criteria_sha256"] for v in dev_dec.values()):
         raise SystemExit("refused: dev decisions not made with criteria v2")
-    son, opu = (json.loads(DEV_RECORDS[a].read_text()) for a in ("sonnet", "opus"))
-    th = plan_d_threshold()
+    for a, p in DEV_RECORDS.items():
+        if not p.exists():
+            raise SystemExit(f"refused: {p.name} missing; collect the dev always-{a} arm first")
+    lun, opu = (json.loads(DEV_RECORDS[a].read_text()) for a in ("luna", "opus"))
+    if set(lun) != want or set(opu) != want:
+        raise SystemExit("refused: dev always-Luna / always-Opus records do not cover exactly the 40 dev items")
     cfg = json.loads(json.dumps(pd["router"]))
+    cfg["cells"] = {CHEAP_V2: luna_cell(), STRONG: pd["router"]["cells"][STRONG]}
     cfg["config"] = CONFIG_V2
     cfg["decider"]["question"] = QUESTION_V2
     cfg["decider"]["criteria"] = c["criteria"]
-    cfg["policy_by_predicted_type"] = tier_mapping(c["criteria"], dev_dec, son, opu, th)
+    cfg["policy_by_predicted_type"] = tier_mapping(c["criteria"], dev_dec, lun, opu)
     cfg["type_not_in_policy"] = "strong"
     cfg["derived_from"] = {
         "plan_d_frozen_file": str(hh.FROZEN.relative_to(evalsets.ROOT.parent)),
@@ -329,8 +351,9 @@ def router_config_v2() -> dict:
         "criteria_file_sha256": _sha(CRITERIA_FILE.read_bytes()),
         "dev_decisions_sha256": _sha(DECISIONS_V2["dev_arc"].read_bytes()),
         "dev_records_sha256": {a: _sha(DEV_RECORDS[a].read_bytes()) for a in DEV_RECORDS},
-        "threshold_source": f"plan D frozen policy, single static threshold {th}",
-        "tier_rule": __doc__.split("Tier rule (fixed before any v2 decision exists):")[1].strip(),
+        "confidence_threshold": None,
+        "plan_d_threshold_dropped": plan_d_threshold(),
+        "tier_rule": __doc__.split("Tier rule (amendment 2026-11-16b")[1].split("\n", 1)[1].strip(),
         "heldout_used": False,
     }
     return cfg
