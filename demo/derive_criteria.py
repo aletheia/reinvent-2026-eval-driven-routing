@@ -384,6 +384,17 @@ def load_frozen_v2(strict: bool = True) -> dict:
     return fz
 
 
+def default_bundle_dest(name: str) -> Path:
+    """Directory for a Decider bundle, resolved from this file so cwd does not matter.
+
+    DEMO_BUNDLE_DIR, when set, is the parent (absolute, or relative to the current directory).
+    Otherwise the bundle is <repo>/bundles/<name>.
+    """
+    root = Path(__file__).resolve().parents[1]
+    parent = Path(os.environ["DEMO_BUNDLE_DIR"]) if os.environ.get("DEMO_BUNDLE_DIR") else root / "bundles"
+    return parent / name
+
+
 # ------------------------------------------------------------------ Mac bundle ($0)
 def bundle(dest: Path) -> Path:
     """Folder for Luca's Mac: items.jsonl (340: id, prompt, set), criteria.json, router_box.py, run_decider.py."""
@@ -413,7 +424,8 @@ def main() -> None:
     ap.add_argument("--confirm-paid", action="store_true")
     ap.add_argument("--cap-usd", type=float, default=DERIVE_CAP_USD)
     ap.add_argument("--decisions")
-    ap.add_argument("--dest", default="/workspace/arc_decider_v2")
+    ap.add_argument("--dest", default=None,
+                    help="bundle directory (default: <repo>/bundles/arc_decider_v2, or $DEMO_BUNDLE_DIR/arc_decider_v2)")
     a = ap.parse_args()
     if a.cmd == "derive":
         derive(a.confirm_paid, a.cap_usd)
@@ -430,7 +442,7 @@ def main() -> None:
         fz = load_frozen_v2()
         print(f"OK: v2 frozen router config reproduced, sha256 {fz['router_config_sha256']}")
     else:
-        bundle(Path(a.dest))
+        bundle(Path(a.dest) if a.dest else default_bundle_dest("arc_decider_v2"))
 
 
 if __name__ == "__main__":

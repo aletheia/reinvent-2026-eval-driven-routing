@@ -277,7 +277,7 @@ everything frozen.
 
 No model was called: total spend is still $27.23 (ledger 27.22715). Only free Bedrock control-plane calls were made
 (`list-foundation-models`, `list-inference-profiles`, `get-foundation-model-availability`,
-`list-foundation-model-agreement-offers`; profile hero-main, account 012889498144, us-east-1). Held-out was not opened.
+`list-foundation-model-agreement-offers`; profile hero-main, us-east-1). Held-out was not opened.
 
 **Availability (Luca's request).** "GPT Luna" is `openai.gpt-5.6-luna`: the Luna tier of the GPT-5.6 generation, the
 same generation as the final judge Sol. `openai.gpt-6-luna` also exists.

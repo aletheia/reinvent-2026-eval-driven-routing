@@ -21,14 +21,16 @@ step() { printf "\n\033[1m== %s\033[0m\n" "$*"; }
 fail() { printf "\033[31mPREFLIGHT FAILED: %s\033[0m\n" "$*"; exit 1; }
 cfg()  { python3 -c "import json; print(json.load(open('config.json'))$1)"; }
 PROFILE="${DEMO_AWS_PROFILE:-$(cfg "['aws_profile']")}"
-ACCOUNT="$(cfg "['aws_account_id']")"
+ACCOUNT="${DEMO_AWS_ACCOUNT_ID:-}"
 REGION="$(cfg "['region']")"
 
 step "1/7 AWS credentials (profile: $PROFILE)"
 # --region from config.json: a stray AWS_REGION / AWS_DEFAULT_REGION in the shell must not break the check.
 GOT="$(aws sts get-caller-identity --profile "$PROFILE" --region "$REGION" --query Account --output text)" \
   || fail "AWS credentials don't work. Log in (e.g. 'aws sso login --profile $PROFILE') and re-run"
-[ "$GOT" = "$ACCOUNT" ] || fail "profile $PROFILE is account $GOT, config.json aws_account_id is $ACCOUNT"
+if [ -n "$ACCOUNT" ]; then
+  [ "$GOT" = "$ACCOUNT" ] || fail "profile $PROFILE does not match DEMO_AWS_ACCOUNT_ID"
+fi
 echo "credentials OK"
 
 step "2/7 Prices (updated automatically if AWS changed them)"

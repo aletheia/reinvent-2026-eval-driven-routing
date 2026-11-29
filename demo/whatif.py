@@ -218,7 +218,7 @@ def pct(x):
 
 
 def md(res: dict) -> str:
-    L = [f"# Event-router what-ifs on DEV (offline replay, $0)\n", f"> {CAVEAT}\n",
+    L = ["# Event-router what-ifs on DEV (offline replay, $0)\n", f"> {CAVEAT}\n",
          "## What-if table (dev stream, 360 requests; quality = GPT-5.6 Sol pass rate; cost = candidate + learning judge)\n",
          "| config | quality | run $ | judge $ | cheap share | faq q / $ | extraction q / $ | reasoning q / $ | out_of_scope q / $ |",
          "|---|---|---|---|---|---|---|---|---|"]
@@ -242,7 +242,6 @@ def md(res: dict) -> str:
         L.append(f"| {c['rel']:.2f} | {'on' if c['gated'] else 'off'} | " +
                  " | ".join(f"{c['choice'][k]['policy']} ({pct(c['choice'][k]['quality'])})" for k in TYPES) +
                  f" | {pct(c['quality'])} | {c['cost']:.3f} |")
-    ref = {r["config"]: r for r in res["whatifs"]}
     L.append(f"\nReference: static {pct(res['static']['quality'])} / ${res['static']['cost_running']:.3f}; "
              f"always Opus {pct(res['opus']['quality'])} / ${res['opus']['cost_running']:.3f}.\n")
     L += ["## Decider confusion matrix (dev; rows = true dataset type, columns = predicted)\n",

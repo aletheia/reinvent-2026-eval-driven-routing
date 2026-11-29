@@ -1,7 +1,6 @@
 """Event-driven router tests. No model calls: synthetic recorded data, or the recorded dev files on disk ($0)."""
 import json
 import random
-from dataclasses import replace
 
 import pytest
 
