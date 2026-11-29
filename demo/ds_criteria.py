@@ -7,9 +7,10 @@ dataset. Held-out prompts and labels are never read by the derivation or the tie
        uv run python ds_criteria.py derive --dataset squad|ifeval|bcb --confirm-paid [--cap-usd 0.50]
        One Converse call to the plan D cheap cell (Sonnet 5.5, as for ARC) with the 40 dev prompts (no gold),
        same system prompt + instructions as ARC (derive_criteria.DERIVE_*). Writes data/criteria.<ds>.json.
-  bundle ($0): uv run python ds_criteria.py bundle --dataset <ds> [--dest /workspace/<ds>_decider]
-       Folder + .tgz for Luca's Mac: items.jsonl (dev + held-out id/prompt/set), criteria.json, router_box.py,
-       run_decider.py. Needs phase A (criteria). Then on the Mac: python run_decider.py -> decisions.json.
+  bundle ($0): uv run python ds_criteria.py bundle --dataset <ds> [--dest DIR]
+       Folder + .tgz: items.jsonl (dev + held-out id/prompt/set), criteria.json, router_box.py,
+       run_decider.py. Default DIR is <repo>/bundles/<ds>_decider (DEMO_BUNDLE_DIR overrides the parent).
+       Needs phase A (criteria). Then: python run_decider.py -> decisions.json.
   B ($0):  uv run python ds_criteria.py split  --dataset <ds> --decisions <decisions.json from the Mac>
            (needs the dev always-Luna and always-Opus arms: ds_run.py collect --set dev_<ds> --arm luna|opus)
            uv run python ds_criteria.py freeze --dataset <ds>
@@ -318,7 +319,7 @@ def main() -> None:
                           "prompt_sha256": C.sha(p.encode()), "worst_usd": derive_worst_usd(p, phase_a_cell()),
                           "cap_usd": DERIVE_CAP_USD}, indent=1))
     elif a.cmd == "bundle":
-        bundle(n, Path(a.dest or f"/workspace/{n}_decider"))
+        bundle(n, Path(a.dest) if a.dest else dc.default_bundle_dest(f"{n}_decider"))
     elif a.cmd == "split":
         if not a.decisions:
             raise SystemExit("--decisions <decisions.json from the Mac> required")

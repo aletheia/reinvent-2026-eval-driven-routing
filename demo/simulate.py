@@ -589,7 +589,6 @@ def print_tradeoff(results: list[dict], floor: float, kind: str) -> None:
 
 # ------------------------------------------------------------------ estimate
 def estimate(args) -> None:
-    from models import CONFIG
     p = load_params(True, seed=args.seed)
     from models import require_prices
     require_prices(set(p.cheap_tier.values()) | {p.strong_tier})

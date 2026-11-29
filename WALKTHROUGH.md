@@ -22,7 +22,7 @@ Unless a step says otherwise, run every command from `demo/`.
 | uv | https://docs.astral.sh/uv/ (all commands use `uv run`) |
 | Optional dependency groups (`demo/pyproject.toml`) | `data` = `pyarrow` (dataset builds and the ARC rebuild test), `dev` = `pytest`, `plot` = `matplotlib` |
 | Boards only | Google Chrome plus `fontTools` (see `make_drawings.py`) |
-| Paid runs only | AWS CLI v2, SSO profile **`hero-main`** (account `012889498144`), region **`us-east-1`** (`demo/config.json` `aws_profile` / `region`; override with `DEMO_AWS_PROFILE`) |
+| Paid runs only | AWS CLI v2, SSO profile **`hero-main`**, region **`us-east-1`** (`demo/config.json` `aws_profile` / `region`; override the profile with `DEMO_AWS_PROFILE`, and set `DEMO_AWS_ACCOUNT_ID` if preflight should require one account) |
 
 Install:
 
@@ -47,7 +47,7 @@ Log in before any paid step:
 
 ```bash
 aws sso login --profile hero-main
-aws sts get-caller-identity --profile hero-main --region us-east-1   # must print account 012889498144
+aws sts get-caller-identity --profile hero-main --region us-east-1   # confirm this is the account you expect; preflight requires it only when DEMO_AWS_ACCOUNT_ID is set
 ```
 
 ---
@@ -137,6 +137,8 @@ Gold L50 on the benchmark page (`BENCHMARK.md`): SQuAD 87.7%, vs Opus +0.3 pp (0
 
 ```bash
 cd demo
+uv run python cli.py run             # demo default: router v3, gold L50 and L80, from cached answers; $0
+uv run python cli.py run --router v2 # same replay on the frozen v2 tier map
 uv run python router_v3_report.py    # rewrites BENCHMARK.md's v3 section from the result files; $0
 uv run python benchmark_html.py      # writes docs/benchmark/index.html; $0
 ```
@@ -157,7 +159,7 @@ uv run python benchmark_html.py      # writes docs/benchmark/index.html; $0
 - **Held-out guard:** held-out collection needs `--confirm LUCA-AUTHORISED-HELDOUT-ONCE`, and ARC also needs `--heldout-authorised`. The held-out sets are run **once**. Don't tune anything on them.
 - **Kill switch:** `DEMO_OFFLINE=1` makes `arc_run.py collect` refuse.
 
-**`collect` resumes and never pays twice.** Items already in an arm's record file are skipped. To actually re-collect, work in a fresh clone and move the committed record out of the way first, for example `mv data/arc/heldout_arc/opus.json /tmp/arc_heldout_opus.orig.json`, then compare afterwards. Each arm also makes 10 warm-up calls on dev items, which are discarded but paid.
+**`collect` resumes and never pays twice.** Items already in an arm's record file are skipped. To actually re-collect, work in a fresh clone and move the committed record out of the way first, for example, from `demo/`, `mv data/arc/heldout_arc/opus.json ../arc_heldout_opus.orig.json` (the copy sits next to the clone), then compare afterwards. Each arm also makes 10 warm-up calls on dev items, which are discarded but paid.
 
 ### 3.2 ARC (about $2.5 projected, $2.33 actual)
 

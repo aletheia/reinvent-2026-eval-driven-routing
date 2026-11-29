@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 
-import benchmark
 import evalsets
 import learning_judge
 from models import CONFIG, budget_usd, judge_cost_estimate, model_price, spent_usd

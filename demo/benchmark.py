@@ -96,7 +96,6 @@ def candidate_and_judge_estimate(todo: list[tuple[dict, str]], judged: bool = Tr
     from models import judge_cost_estimate, model_price
     sys_tok = 90
     out_tok = {"faq": 70, "out_of_scope": 70, "extraction": 120, "reasoning": 300, "ambiguous": 60}
-    from models import judge_cost_estimate
     tot = cmax = jt = jmax = 0.0
     for r, t in todo:
         m = CONFIG["models"][t]

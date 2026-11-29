@@ -53,6 +53,7 @@ def test_manifest_overlap_zero_and_hashes():
 
 
 def test_rebuild_is_deterministic():
+    pytest.importorskip("pyarrow")
     a = bard.build_set("dev")
     b = bard.build_set("dev")
     assert [r["id"] for r in a] == [r["id"] for r in b] == [r["id"] for r in DEV]
