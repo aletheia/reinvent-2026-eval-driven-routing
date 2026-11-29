@@ -31,22 +31,17 @@ import json
 import math
 import os
 import statistics as st
-import sys
-import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+import derive_criteria as dc
 import evalsets
 import generic_matrix as gm
 import heldout_headline as hh
 import heldout_plan as hp
 import models
 import scorers_v2 as sc
-
-sys.path.insert(0, str(evalsets.DATA_DIR))
-import build_arc as bard  # noqa: E402
-import derive_criteria as dc  # noqa: E402
 
 SETS = ("dev_arc", "heldout_arc")
 ARMS = hh.ARMS  # routed, opus, sonnet (plan D arms, used by the v1 estimate / dry-run)
@@ -421,7 +416,7 @@ def estimate_v2(write: bool = True) -> dict:
         EST_V2_MD.write_text("\n".join([
             "# ARC routed arm, criteria v2: cost estimate (no Bedrock calls)", "", out["_label"], "",
             f"- low (all Luna): ${t['low']:.4f}",
-            f"- expected (actual v2 split): " + (f"${t['expected']:.4f}" if t["expected"] is not None
+            "- expected (actual v2 split): " + (f"${t['expected']:.4f}" if t["expected"] is not None
                                                  else "pending v2 decisions + freeze"),
             f"- high (all Opus x {HIGH_MULT}): ${t['high']:.4f}",
             f"- ledger ${spent:.2f} / ${cap:.2f}", ""]))

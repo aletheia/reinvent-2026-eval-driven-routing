@@ -9,7 +9,6 @@ and the Router v3 section of BENCHMARK.md.
 from __future__ import annotations
 
 import json
-import math
 import re
 from pathlib import Path
 

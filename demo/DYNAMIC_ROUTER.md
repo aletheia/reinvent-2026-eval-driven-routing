@@ -18,7 +18,7 @@ output is still a simulation: it is stamped "SIMULATED" and gitignored. Tuned pa
 
 **Models (Luca's decision, 2026-10-31 15:21; not a proposal):** cheap tier = **Amazon Nova Micro** for every
 request type; strong tier = **Claude Opus 5.5**; judge = GPT-5.6 sol. Prices and sources: `PRICING.md`.
-AWS profile `hero-main` (account 012889498144, us-east-1). Decisions: `../DECISIONS.md` 15–21; reasoning and real results: `../DISCUSSION.md`.
+AWS profile `hero-main`, us-east-1. Decisions: `../DECISIONS.md` 15–21; reasoning and real results: `../DISCUSSION.md`.
 
 ## Mechanism (`dynamic_router.py`)
 1. Router features per request: the local Strands Decider answers a 4-type question (`router.CRITERIA_DYNAMIC`:

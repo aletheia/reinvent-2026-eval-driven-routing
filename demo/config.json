@@ -3,8 +3,7 @@
   "price_date": "2026-10-31",
   "region": "us-east-1",
   "aws_profile": "hero-main",
-  "aws_account_id": "012889498144",
-  "_aws_note": "Luca's decision 2026-10-31: real runs use profile hero-main (account 012889498144, us-east-1). Override per shell with DEMO_AWS_PROFILE=<profile>; preflight.sh checks the account id.",
+  "_aws_note": "Profile name only. Override per shell with DEMO_AWS_PROFILE. The account id is not stored here: set DEMO_AWS_ACCOUNT_ID and preflight.sh checks the caller against it.",
   "models": {
     "small": {
       "id": "us.amazon.nova-micro-v1:0",
@@ -193,7 +192,7 @@
   "small_candidates": {
     "_status": "PROPOSED, NOT RUN (Luca 2026-10-31: new small candidates). Nothing here is called by any pipeline; only candidates.py run --confirm-paid uses it, on DEV only.",
     "_rule": "Selection on dev only (select_policy.py CV). Held-out once, with model, reasoning level, prompts and per-type policy frozen.",
-    "_availability_source": "aws bedrock list-foundation-models / list-inference-profiles / get-foundation-model-availability / list-foundation-model-agreement-offers, profile hero-main, account 012889498144, us-east-1, 2026-10-31 (control plane, $0).",
+    "_availability_source": "aws bedrock list-foundation-models / list-inference-profiles / get-foundation-model-availability / list-foundation-model-agreement-offers, profile hero-main, us-east-1, 2026-10-31 (control plane, $0).",
     "reasoning_tokens_assumption": {
       "_label": "ASSUMPTION, not measured: extra reasoning (thinking) output tokens per call, billed as output. Replace with measured means after a preflight.",
       "answerer": {

@@ -1,7 +1,7 @@
 # Storyboard v7 — video parts 1–10
 
 COM322 · **Eval-Driven LLM Routing: Cut Costs Without Losing Accuracy** · chalk-talk video
-Follows `/workspace/com322-storytelling/STORYTELLING.md`. Mapped 1:1 onto `video/parts/part1.py`…`part10.py` on main (`2a911fb`). Those files still implement the old `script.md` / d1–d8 story; this file is the source for rewriting them on `talk/v3-alignment`. Do not change the talk title.
+Follows `STORYTELLING.md` in this repo. Mapped 1:1 onto `video/parts/part1.py`…`part10.py` on main (`2a911fb`). Those files still implement the old `script.md` / d1–d8 story; this file is the source for rewriting them on `talk/v3-alignment`. Do not change the talk title.
 
 Format follows `script.md`: **LUCA** / **OLIVIER** are spoken; grey boxes are never read aloud.
 
