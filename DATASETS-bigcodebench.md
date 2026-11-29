@@ -94,7 +94,7 @@ answer exists**. Building the sets, the scorer checks and the cost estimate cost
 cd demo
 uv run python ds_run.py dry-run --dataset bcb           # $0, zero Bedrock calls
 uv run python ds_criteria.py derive --dataset bcb --confirm-paid          # phase A, cents
-uv run python ds_criteria.py bundle --dataset bcb --dest /workspace/bcb_decider   # -> Luca's Mac
+uv run python ds_criteria.py bundle --dataset bcb   # <repo>/bundles/bcb_decider
 uv run python ds_run.py collect --set dev_bcb --arm luna   --confirm-paid --cap-usd 20
 uv run python ds_run.py collect --set dev_bcb --arm opus   --confirm-paid --cap-usd 20
 uv run python ds_run.py collect --set dev_bcb --arm sonnet --confirm-paid --cap-usd 20

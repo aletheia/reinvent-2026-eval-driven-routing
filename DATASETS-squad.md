@@ -86,7 +86,7 @@ answer exists**. Building the sets, the scorer checks and the cost estimate cost
 cd demo
 uv run python ds_run.py dry-run --dataset squad           # $0, zero Bedrock calls
 uv run python ds_criteria.py derive --dataset squad --confirm-paid          # phase A, cents
-uv run python ds_criteria.py bundle --dataset squad --dest /workspace/squad_decider   # -> Luca's Mac
+uv run python ds_criteria.py bundle --dataset squad   # <repo>/bundles/squad_decider
 uv run python ds_run.py collect --set dev_squad --arm luna   --confirm-paid --cap-usd 20
 uv run python ds_run.py collect --set dev_squad --arm opus   --confirm-paid --cap-usd 20
 uv run python ds_run.py collect --set dev_squad --arm sonnet --confirm-paid --cap-usd 20

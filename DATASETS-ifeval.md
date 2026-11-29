@@ -83,7 +83,7 @@ answer exists**. Building the sets, the scorer checks and the cost estimate cost
 cd demo
 uv run python ds_run.py dry-run --dataset ifeval           # $0, zero Bedrock calls
 uv run python ds_criteria.py derive --dataset ifeval --confirm-paid          # phase A, cents
-uv run python ds_criteria.py bundle --dataset ifeval --dest /workspace/ifeval_decider   # -> Luca's Mac
+uv run python ds_criteria.py bundle --dataset ifeval   # <repo>/bundles/ifeval_decider
 uv run python ds_run.py collect --set dev_ifeval --arm luna   --confirm-paid --cap-usd 20
 uv run python ds_run.py collect --set dev_ifeval --arm opus   --confirm-paid --cap-usd 20
 uv run python ds_run.py collect --set dev_ifeval --arm sonnet --confirm-paid --cap-usd 20

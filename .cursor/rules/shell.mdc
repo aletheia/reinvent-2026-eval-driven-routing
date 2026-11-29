@@ -8,7 +8,7 @@ alwaysApply: false
 
 New scripts start with `set -euo pipefail`.
 
-Paths are relative to the script (`cd "$(dirname "$0")"`) or the repo root. Do not add `/Users`, `/home`, or `/workspace` defaults.
+Paths are relative to the script (`cd "$(dirname "$0")"`) or the repo root. Do not add a home-directory or workspace-root default.
 
 `demo/launch-offline.sh` is the offline demo. It must not call `aws`, Bedrock, or the Decider server.
 

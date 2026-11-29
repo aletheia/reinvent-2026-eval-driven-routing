@@ -2,6 +2,34 @@
 
 Working repo for the chalk talk *"Eval-Driven LLM Routing: Cut Costs Without Losing Accuracy"* (60 min, 2 speakers).
 
+The code is MIT. Copyright 2026 Luca Bianchi. See `LICENSE`. Dataset texts keep the licences named in `demo/DATASETS.md` and the `DATASETS-*.md` files.
+
+## Run on your laptop
+
+macOS, zsh. From a fresh clone:
+
+```bash
+git clone https://github.com/aletheia/reinvent-2026-eval-driven-routing.git
+cd reinvent-2026-eval-driven-routing
+./demo/launch-offline.sh
+```
+
+The script changes to its own directory, so this also works from any current directory:
+
+```bash
+"$HOME/reinvent-2026-eval-driven-routing/demo/launch-offline.sh"
+```
+
+If `uv` is missing, the script stops and prints:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Open a new terminal after that so `uv` is on your `PATH`, then run the launch script again. The first run downloads Python 3.12 and the demo dependencies. It replays a recorded run and does not call AWS. No environment variables are required for this path.
+
+A live Bedrock run is separate and paid: `cd demo && uv run python demo.py act2` (no `--offline`). It uses the profile name `hero-main` in `demo/config.json`. Override that name with `DEMO_AWS_PROFILE`. Set `DEMO_AWS_ACCOUNT_ID` only if `./preflight.sh` should require one account. The account id is not in the repo.
+
 ## Launch the demo
 
 The stage demo replays a recorded run. It does not call a model.

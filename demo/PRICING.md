@@ -28,8 +28,9 @@ Notes
 - `models.model_price(tier)` / `models.judge_price()` raise `SystemExit("... refused ...")` when `in`/`out` is `null`.
   They are called by `ask()`, `judge()`, `benchmark.py` (`require_prices` at start-up, so before any call) and every
   estimator. A placeholder price therefore blocks paid runs *and* cost estimates. Tested in `tests/test_dynamic_router.py`.
-- AWS profile: `config.json aws_profile = "hero-main"` (Luca, 2026-10-31; account 012889498144, us-east-1).
-  `DEMO_AWS_PROFILE` overrides it. `preflight.sh` fails if `sts get-caller-identity` is not account 012889498144.
+- AWS profile: `config.json aws_profile = "hero-main"` (Luca, 2026-10-31; us-east-1).
+  `DEMO_AWS_PROFILE` overrides the profile name. The account id is not in the repo.
+  `preflight.sh` checks the caller, and fails the account comparison only when `DEMO_AWS_ACCOUNT_ID` is set.
 
 ## Assumptions behind estimates (not measured; replace after the first paid run)
 - Judge output ≈ 400 tokens per verdict (`judge.est_output_tokens`), cap 1,200 (`judge.max_output_tokens`). The judge

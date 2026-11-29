@@ -2,7 +2,33 @@
 
 Status 2026-10-15 16:05: everything built and tested end to end on an M1 Pro — Act 1, Act 2 with Strands Decider routing, offline replay, backup screenshot.
 
-All commands run from the `demo/` directory of this repo.
+All commands below run from the `demo/` directory of this repo, except the laptop launch, which finds that directory itself.
+
+## Run on your laptop
+
+macOS, zsh, from a fresh clone. This is the offline replay. It does not call AWS.
+
+```bash
+git clone https://github.com/aletheia/reinvent-2026-eval-driven-routing.git
+cd reinvent-2026-eval-driven-routing
+./demo/launch-offline.sh
+```
+
+From any current directory, the same script:
+
+```bash
+"$HOME/reinvent-2026-eval-driven-routing/demo/launch-offline.sh"
+```
+
+If `uv` is not installed, the script prints this and exits:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Open a new terminal, then run the launch script again. The first run downloads Python 3.12 and the dependencies. Expect exit 0 after about 45 seconds and a table titled `OFFLINE REPLAY of run recorded 2026-10-27 08:11`.
+
+Paid rehearsal (`./preflight.sh`, `demo.py act2` without `--offline`) needs AWS credentials for the profile name in `config.json` (`hero-main`, or `DEMO_AWS_PROFILE`). Set `DEMO_AWS_ACCOUNT_ID` to make preflight require that account. The id is not stored in the repo.
 
 ## What the demo shows
 
