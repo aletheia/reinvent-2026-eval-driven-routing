@@ -312,6 +312,6 @@ A projector-friendly CLI (`demo/cli.py`, built with rich) replays the cached dev
 
 It ends with a summary vs always-Opus and a cost/quality chart. Commands are in **`demo/DEMO.md`**, e.g. `uv run python cli.py run --config no-nova --speed 1.5`.
 
-![Stage demo, replay of config no-nova (12 dev requests)](demo/artifacts/demo_no_nova.png)
+![Stage demo, replay of config no-nova (12 dev requests)](../demo/artifacts/demo_no_nova.png)
 
 The 12-request numbers in the screenshot are illustrative and have wide CIs. The full-dev table at the bottom of the screenshot is the same data as §7.3.

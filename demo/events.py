@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 import pathlib
 from collections import defaultdict
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
 
 SCHEMA: dict[str, tuple[str, ...]] = {
     "RequestRouted": ("request_id", "step", "type", "confidence", "policy", "tier", "chosen", "explored", "threshold",

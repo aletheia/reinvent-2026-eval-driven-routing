@@ -14,9 +14,12 @@ dependencies = [
 # only for data/build_heldout.py (reads the pinned parquet files); not needed on stage
 data = ["pyarrow>=17"]
 dev = ["pytest>=8"]
-# only for plot_curves.py (slide figures from simulate.py runs)
+# matplotlib figures: plot_curves.py, benchmark_report.py, router_v2_report.py, router_v3_report.py
 plot = ["matplotlib>=3.9"]
 # only for scorers_ds IFEval scoring (official checker vendored in vendor/instruction_following_eval; it loads
 # the punkt pickle, which nltk>=3.9 refuses, hence the pin)
 ifeval = ["nltk==3.8.1", "langdetect>=1.0.9", "immutabledict>=4", "absl-py>=2"]
 drop = ["numpy>=1.26", "scipy>=1.11"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

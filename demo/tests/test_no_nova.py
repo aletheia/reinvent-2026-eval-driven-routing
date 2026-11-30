@@ -1,3 +1,4 @@
+"""no_nova.py: composition, selection and replay never route to Nova."""
 import pytest
 
 import frontier

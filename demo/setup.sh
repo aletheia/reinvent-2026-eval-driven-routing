@@ -26,10 +26,16 @@ HF_HUB_DISABLE_XET=1 uv run hf download Qwen/Qwen3.5-2B-Base > /dev/null || fail
 HF_HUB_DISABLE_XET=1 uv run hf download StrandsAgents/strands-decider-2B-qwen3.5-v1-2610 > /dev/null || fail "Decider download failed (re-run to resume)"
 echo "models downloaded"
 
-step "4/6 AWS credentials (profile: $(cfg "['aws_profile']"), region: $(cfg "['region']"))"
+# Profile: DEMO_AWS_PROFILE, else config.json aws_profile if it exists locally, else the default credential chain.
+PROFILE="${DEMO_AWS_PROFILE:-$(cfg "['aws_profile']")}"
+if [ "$PROFILE" = "default-chain" ] || { [ -z "${DEMO_AWS_PROFILE:-}" ] && ! aws configure list-profiles 2>/dev/null | grep -qx "$PROFILE"; }; then
+  PROFILE=""
+fi
+REGION="${DEMO_AWS_REGION:-$(cfg "['region']")}"
+step "4/6 AWS credentials (profile: ${PROFILE:-default credential chain}, region: $REGION)"
 # --region from config.json: a stray AWS_REGION / AWS_DEFAULT_REGION in the shell must not break the check.
-aws sts get-caller-identity --profile "$(cfg "['aws_profile']")" --region "$(cfg "['region']")" --query Arn --output text > /dev/null \
-  || fail "AWS credentials don't work. Log in (e.g. 'aws sso login --profile $(cfg "['aws_profile']")') or fix aws_profile in config.json"
+aws sts get-caller-identity ${PROFILE:+--profile "$PROFILE"} --region "$REGION" --query Arn --output text > /dev/null \
+  || fail "AWS credentials don't work. Run 'aws configure list-profiles', then log in (e.g. 'aws sso login --profile <name>') and re-run with DEMO_AWS_PROFILE=<name>, or set AWS_PROFILE or AWS keys and DEMO_AWS_PROFILE=default-chain"
 echo "credentials OK"
 
 step "5/6 Bedrock model access (one Nova Micro answer + its judge verdict)"

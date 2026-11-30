@@ -1,7 +1,7 @@
 # Dynamic router (cost vs quality, minimum-quality floor): design and harness
 
 Status: real run done on 2026-10-31 (Bedrock, hero-main). Results, spend and the per-type agreement are in
-[`../DISCUSSION.md`](../DISCUSSION.md) §8. `--backend replay` replays the cached real answers ($0). `--backend mock`
+[`../DISCUSSION.md`](../docs/notebook/DISCUSSION.md) §8. `--backend replay` replays the cached real answers ($0). `--backend mock`
 output is still a simulation: it is stamped "SIMULATED" and gitignored. Tuned parameters (dev):
 `data/dynamic_params.dev_calib_v1.json`.
 

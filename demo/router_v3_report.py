@@ -51,7 +51,7 @@ OPUS_C = "#000000"
 # Method constants that ROUTER-V3.md states. Not held-out measurements.
 METHOD_NUMBERS = {
     "5", "9", "10", "50", "60", "70", "80", "86", "95", "150",
-    "0.65", "60", "1000", "1,000", "2000", "2,000",
+    "0.65", "1000", "1,000", "2000", "2,000",
 }
 
 
@@ -493,7 +493,7 @@ def section_text(b: dict, audit_md: str) -> str:
         "## Router v3 (λ rule over Luna, Sonnet, and Opus), held out once",
         "",
         "The router v1 and router v2 sections below are unchanged. Router v3 was pre-registered in "
-        "[ROUTER-V3.md](ROUTER-V3.md) and frozen per dataset "
+        "[ROUTER-V3.md](docs/routers/ROUTER-V3.md) and frozen per dataset "
         "(`demo/data/frozen_router.<ds>.router_v3.json`) before any v3 held-out read. Held-out ran once, "
         "from the cached Luna, Sonnet, and Opus answers. The same figures are on one static page, "
         "[docs/benchmark/index.html](docs/benchmark/index.html), written by `demo/benchmark_html.py`.",
@@ -606,7 +606,7 @@ def section_text(b: dict, audit_md: str) -> str:
         "- The held-out items, their v2 labels, and the always-arm held-out results were already seen when v2 was "
         "reported. v3 does not tune on them: the λ grid and the selection rule were fixed before the held-out read, "
         "and each frozen file records `heldout_used` false "
-        "([ROUTER-V3.md](ROUTER-V3.md)).",
+        "([ROUTER-V3.md](docs/routers/ROUTER-V3.md)).",
         "- Judge-only versus gold is not one gap. On the datasets the audit flags POOR, SQuAD 2.0 and BigCodeBench "
         "are lower for the judge-only router at every frozen λ; IFEval and DROP are not. The table above is the "
         "whole comparison.",

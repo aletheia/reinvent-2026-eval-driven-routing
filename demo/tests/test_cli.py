@@ -1,3 +1,4 @@
+"""cli.py: config listing, replay, router flags and the live-mode refusals."""
 import json
 
 import pytest

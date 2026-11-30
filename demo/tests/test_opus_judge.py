@@ -1,3 +1,4 @@
+"""opus_judge.py: kappa and verdict views."""
 import generic_matrix as gm
 import opus_judge
 

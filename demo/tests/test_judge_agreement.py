@@ -1,3 +1,4 @@
+"""Judge-agreement sampling and statistics (judge_agreement.py)."""
 import json
 import random
 

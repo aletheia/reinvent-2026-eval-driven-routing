@@ -6,7 +6,7 @@ This report is about the difference, not about winning or losing. The current ro
 
 ## Router v3 (λ rule over Luna, Sonnet, and Opus), held out once
 
-The router v1 and router v2 sections below are unchanged. Router v3 was pre-registered in [ROUTER-V3.md](ROUTER-V3.md) and frozen per dataset (`demo/data/frozen_router.<ds>.router_v3.json`) before any v3 held-out read. Held-out ran once, from the cached Luna, Sonnet, and Opus answers. The same figures are on one static page, [docs/benchmark/index.html](docs/benchmark/index.html), written by `demo/benchmark_html.py`.
+The router v1 and router v2 sections below are unchanged. Router v3 was pre-registered in [ROUTER-V3.md](docs/routers/ROUTER-V3.md) and frozen per dataset (`demo/data/frozen_router.<ds>.router_v3.json`) before any v3 held-out read. Held-out ran once, from the cached Luna, Sonnet, and Opus answers. The same figures are on one static page, [docs/benchmark/index.html](docs/benchmark/index.html), written by `demo/benchmark_html.py`.
 
 The method is an automated offline framework. Re-tune it when prices or models change.
 
@@ -289,7 +289,7 @@ On the gold source, CV sits below the in-sample dev accuracy by 1.329 pp (L86) t
 
 ### Caveats
 
-- The held-out items, their v2 labels, and the always-arm held-out results were already seen when v2 was reported. v3 does not tune on them: the λ grid and the selection rule were fixed before the held-out read, and each frozen file records `heldout_used` false ([ROUTER-V3.md](ROUTER-V3.md)).
+- The held-out items, their v2 labels, and the always-arm held-out results were already seen when v2 was reported. v3 does not tune on them: the λ grid and the selection rule were fixed before the held-out read, and each frozen file records `heldout_used` false ([ROUTER-V3.md](docs/routers/ROUTER-V3.md)).
 - Judge-only versus gold is not one gap. On the datasets the audit flags POOR, SQuAD 2.0 and BigCodeBench are lower for the judge-only router at every frozen λ; IFEval and DROP are not. The table above is the whole comparison.
 - On the gold source, CV sits below the in-sample dev accuracy by 1.329 pp (L86) to 2.316 pp (L50). That range does not match a 1.4–2.3 pp band. On the judge source, in-sample minus CV runs from −0.861 pp (L70) to +0.267 pp (L80); CV is below in-sample only at judge L80 (+0.267 pp).
 
@@ -298,7 +298,7 @@ Sources: `demo/data/<ds>/heldout_<ds>.result.v3.json`, `demo/data/frozen_router.
 ## Router v2 (150 dev items, criteria v3), next to router v1
 
 Everything below this section is **router v1** (40 dev items) and is unchanged. Router v2 was pre-registered in
-[ROUTER-V2.md](ROUTER-V2.md) and frozen per dataset (`demo/data/frozen_router.<ds>.router_v2.json`, commit a9d5b8e,
+[ROUTER-V2.md](docs/routers/ROUTER-V2.md) and frozen per dataset (`demo/data/frozen_router.<ds>.router_v2.json`, commit a9d5b8e,
 pushed) **before** the Decider labelled any held-out item. Held-out ran once. What changed:
 
 - **Dev set:** 150 items per dataset instead of 40 (the 40 v1 items + 110 new non-held-out items; zero overlap with

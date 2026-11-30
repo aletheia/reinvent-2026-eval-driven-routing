@@ -818,7 +818,7 @@ The free dev replay with cross-validation shows a per-type rule with the same qu
 - On v1 dev, always-Sonnet 5.5 medium vs always-Opus is −1.1 pp [−3.3, +1.1] under the Opus judge at −65% cost. But
   v1 has four short single-turn types, so the claim is only as broad as v1 (Luca 22:28: "Recuperiamo e proviamo altri
   dataset vari e differenti").
-- Six new public types are built and pre-registered in [DATASETS-v2.md](DATASETS-v2.md): MATH Level 5, MBPP code
+- Six new public types are built and pre-registered in [DATASETS-v2.md](../datasets/DATASETS-v2.md): MATH Level 5, MBPP code
   (unit tests), QuALITY long-document QA, MT-Bench-101 multi-turn, BillSum summarization, JRC-Acquis EN→IT. Dev 428,
   held-out 871 (sealed, gitignored, never inspected). $0 so far.
 - Expected before any result: a real Opus margin on `math_hard` and on the hard half of `long_doc_qa`; parity on code,

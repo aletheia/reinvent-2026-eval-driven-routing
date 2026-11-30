@@ -53,7 +53,7 @@ class Params:
     floor_by_type: dict = field(default_factory=dict)  # optional per-type floor (learning-judge units); else floor
 
     @classmethod
-    def from_config(cls, cfg: dict | None = None, **overrides) -> "Params":
+    def from_config(cls, cfg: dict | None = None, **overrides) -> Params:
         if cfg is None:
             from models import CONFIG
             cfg = CONFIG["dynamic_router"]

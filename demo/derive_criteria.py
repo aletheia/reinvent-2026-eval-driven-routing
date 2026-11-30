@@ -211,7 +211,7 @@ def derive(confirm_paid: bool, cap_usd: float = DERIVE_CAP_USD, force: bool = Fa
     except (ValueError, json.JSONDecodeError, KeyError, TypeError) as e:
         out["parse_error"] = str(e)
         CRITERIA_FILE.write_text(json.dumps(out, indent=1) + "\n")
-        raise SystemExit(f"derive: response did not parse ({e}); raw saved to {CRITERIA_FILE.name}, not frozen")
+        raise SystemExit(f"derive: response did not parse ({e}); raw saved to {CRITERIA_FILE.name}, not frozen") from e
     out["criteria"] = crit
     out["criteria_sha256"] = _sha(canon(crit).encode())
     CRITERIA_FILE.write_text(json.dumps(out, indent=1) + "\n")

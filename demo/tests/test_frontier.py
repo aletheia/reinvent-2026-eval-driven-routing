@@ -1,3 +1,4 @@
+"""frontier.py: Pareto fronts, relative metrics and held-out curve."""
 import pytest
 
 import frontier as fr

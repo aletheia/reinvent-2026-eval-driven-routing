@@ -357,7 +357,7 @@ def derive(ds, rnd, confirm_paid):
     except (ValueError, json.JSONDecodeError, KeyError, TypeError) as e:
         out["parse_error"] = str(e)
         save(path, out)
-        raise SystemExit(f"derive: did not parse ({e}); raw saved")
+        raise SystemExit(f"derive: did not parse ({e}); raw saved") from e
     out["criteria"] = crit
     out["criteria_sha256"] = C.sha(dc.canon(crit).encode())
     save(path, out)

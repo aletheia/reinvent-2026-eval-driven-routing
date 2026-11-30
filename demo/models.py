@@ -27,9 +27,26 @@ class Answer:
     cost_usd: float
 
 
-def aws_profile() -> str:
-    """config.json aws_profile (hero-main), overridable per shell with DEMO_AWS_PROFILE."""
-    return os.environ.get("DEMO_AWS_PROFILE") or CONFIG["aws_profile"]
+DEFAULT_CHAIN = "default-chain"  # DEMO_AWS_PROFILE value that means "no named profile: use boto3's default credential chain"
+
+
+def aws_profile() -> str | None:
+    """The named AWS profile to use, or None for boto3's default credential chain.
+
+    Order: DEMO_AWS_PROFILE (the value ``default-chain`` means None), then config.json ``aws_profile`` if that profile
+    exists on this machine, else None. None lets AWS_PROFILE, AWS_ACCESS_KEY_ID/SECRET, SSO defaults and instance or
+    container roles work, so the demo runs on a machine that has no profile named like the author's.
+    """
+    env = os.environ.get("DEMO_AWS_PROFILE")
+    if env:
+        return None if env == DEFAULT_CHAIN else env
+    name = CONFIG["aws_profile"]
+    return name if name in boto3.Session().available_profiles else None
+
+
+def aws_region() -> str:
+    """config.json region, overridable per shell with DEMO_AWS_REGION."""
+    return os.environ.get("DEMO_AWS_REGION") or CONFIG["region"]
 
 
 def model_price(tier: str) -> tuple[float, float]:
@@ -123,7 +140,7 @@ def client():
     session = boto3.Session(profile_name=aws_profile())
     return session.client(
         "bedrock-runtime",
-        region_name=CONFIG["region"],
+        region_name=aws_region(),
         config=Config(retries={"max_attempts": 4, "mode": "adaptive"}, read_timeout=120),
     )
 

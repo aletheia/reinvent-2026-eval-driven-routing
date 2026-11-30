@@ -21,13 +21,17 @@ step() { printf "\n\033[1m== %s\033[0m\n" "$*"; }
 fail() { printf "\033[31mPREFLIGHT FAILED: %s\033[0m\n" "$*"; exit 1; }
 cfg()  { python3 -c "import json; print(json.load(open('config.json'))$1)"; }
 PROFILE="${DEMO_AWS_PROFILE:-$(cfg "['aws_profile']")}"
+# default-chain, or a config.json profile that does not exist on this machine: use boto/AWS CLI default credentials
+if [ "$PROFILE" = "default-chain" ] || { [ -z "${DEMO_AWS_PROFILE:-}" ] && ! aws configure list-profiles 2>/dev/null | grep -qx "$PROFILE"; }; then
+  PROFILE=""
+fi
 ACCOUNT="${DEMO_AWS_ACCOUNT_ID:-}"
 REGION="$(cfg "['region']")"
 
-step "1/7 AWS credentials (profile: $PROFILE)"
+step "1/7 AWS credentials (profile: ${PROFILE:-default credential chain})"
 # --region from config.json: a stray AWS_REGION / AWS_DEFAULT_REGION in the shell must not break the check.
-GOT="$(aws sts get-caller-identity --profile "$PROFILE" --region "$REGION" --query Account --output text)" \
-  || fail "AWS credentials don't work. Log in (e.g. 'aws sso login --profile $PROFILE') and re-run"
+GOT="$(aws sts get-caller-identity ${PROFILE:+--profile "$PROFILE"} --region "$REGION" --query Account --output text)" \
+  || fail "AWS credentials don't work. Run 'aws configure list-profiles', log in (e.g. 'aws sso login --profile <name>') and re-run with DEMO_AWS_PROFILE=<name>"
 if [ -n "$ACCOUNT" ]; then
   [ "$GOT" = "$ACCOUNT" ] || fail "profile $PROFILE does not match DEMO_AWS_ACCOUNT_ID"
 fi

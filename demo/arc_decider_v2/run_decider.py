@@ -1,6 +1,7 @@
-# ARC v2: classify items.jsonl with the DERIVED criteria (criteria.json, same folder) against the local
-# Decider on 127.0.0.1:8765. Resumable (decisions.json cache). $0, no Bedrock. Run on Luca's Mac (MPS).
-#   python run_decider.py          -> decisions.json {id: {pred, conf, probs, latency_ms, set, criteria_sha256}}
+"""ARC v2: classify items.jsonl with the DERIVED criteria (criteria.json, same folder) against the local
+Decider on 127.0.0.1:8765. Resumable (decisions.json cache). $0, no Bedrock. Run on Luca's Mac (MPS).
+  python run_decider.py          -> decisions.json {id: {pred, conf, probs, latency_ms, set, criteria_sha256}}
+"""
 import hashlib, json, pathlib, sys
 import httpx
 here = pathlib.Path(__file__).parent

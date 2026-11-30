@@ -1,3 +1,4 @@
+"""Addendum matrix cells stay separate from the 26 frozen cells."""
 import generic_matrix as gm
 
 

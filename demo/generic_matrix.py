@@ -287,7 +287,7 @@ def run_cell(m: dict, lv: str, workers: int, cap_usd: float | None = None) -> No
                     errors += 1
                     print(f"  {cell_name(m, lv)} error: {type(ex).__name__}: {str(ex)[:200]}", flush=True)
                     if errors > 25:
-                        raise SystemExit(f"stopped {cell_name(m, lv)}: {errors} errors")
+                        raise SystemExit(f"stopped {cell_name(m, lv)}: {errors} errors") from ex
                 if i % 40 == 0:
                     p.write_text(json.dumps(done, indent=1))
                     print(f"  {cell_name(m, lv)} {len(done)}/360 ledger ${models.spent_usd():.2f}", flush=True)
@@ -533,7 +533,7 @@ def sym_pass(confirm: bool, workers: int, cap_usd: float) -> None:
                         errors += 1
                         print(f"  {cell_name(m, lv)} error: {type(ex).__name__}: {str(ex)[:200]}", flush=True)
                         if errors > 25:
-                            raise SystemExit("stopped: too many errors")
+                            raise SystemExit("stopped: too many errors") from ex
         finally:
             p.write_text(json.dumps(have, indent=1))
         print(f"  {cell_name(m, lv)} {len(have)}/{len(d)} DeepSeek pass {sum(v['cross_pass'] for v in have.values()) / max(1, len(have)):.1%} "

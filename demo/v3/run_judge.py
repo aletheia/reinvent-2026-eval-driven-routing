@@ -1,5 +1,6 @@
-# Decider-as-judge over items.jsonl with the frozen rubric.json (same folder). Local Decider on 127.0.0.1:8765, $0.
-# Resumable: results.json {key: {answers, latency_ms, rubric_sha256}}.   python run_judge.py [--limit N]
+"""Decider-as-judge over items.jsonl with the frozen rubric.json (same folder). Local Decider on 127.0.0.1:8765, $0.
+Resumable: results.json {key: {answers, latency_ms, rubric_sha256}}.   python run_judge.py [--limit N]
+"""
 import hashlib, json, pathlib, sys, time
 import httpx
 here = pathlib.Path(__file__).parent

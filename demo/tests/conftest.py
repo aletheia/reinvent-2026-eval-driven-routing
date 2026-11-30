@@ -1,3 +1,4 @@
+"""Pytest bootstrap: put demo/ on sys.path so tests import the modules by name."""
 import pathlib
 import sys
 

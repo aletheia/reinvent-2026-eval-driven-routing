@@ -1,6 +1,6 @@
 # Results at a glance (dev set, 2 Nov 2026)
 
-One-page summary of the datasets, the 26-cell matrix and the routing results, for the talk and the call with Olivier. Every number is copied from [REPORT.md](REPORT.md), [demo/DATASETS.md](demo/DATASETS.md) and [demo/data/generic/report.md](demo/data/generic/report.md); those files are the source of truth.
+One-page summary of the datasets, the 26-cell matrix and the routing results, for the talk. Every number is copied from [REPORT.md](docs/REPORT.md), [demo/DATASETS.md](demo/DATASETS.md) and [demo/data/generic/report.md](demo/data/generic/report.md); those files are the source of truth.
 
 **Status.** Everything here is measured on the **dev** set (360 requests). The held-out set was used once, on 31 Oct, to test the earlier strategies (Nova Micro vs Opus with the old per-task prompts). The final test must carry that caveat or use a fresh sample.
 

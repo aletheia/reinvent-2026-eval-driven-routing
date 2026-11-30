@@ -1,3 +1,4 @@
+"""heldout_plan.py: collection refuses to run without authorisation."""
 import builtins
 
 import pytest

@@ -90,7 +90,7 @@ def cell(name: str) -> tuple[dict, str]:
     return gm.mods()[k], lv
 
 
-def path(set_name: str, name: str) -> "os.PathLike":
+def path(set_name: str, name: str) -> os.PathLike:
     return DIR / set_name / f"{name.replace(':', '.')}.json"
 
 

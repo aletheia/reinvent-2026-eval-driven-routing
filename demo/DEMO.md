@@ -2,6 +2,38 @@
 
 A projector-friendly terminal demo of eval-driven routing.
 
+## Web UI (router v3: recorded $0, or live Bedrock)
+
+A browser version of the same replay, with the reasoning written next to each step. Recorded mode is read-only and calls no model. Live mode calls Amazon Bedrock and costs real money.
+
+```bash
+./demo/launch-web.sh              # opens http://127.0.0.1:8780
+./demo/launch-web.sh --port 9000 --no-open
+```
+
+It needs `uv` or Python 3.10+. The launcher installs `boto3` and `httpx` into a throwaway environment for Live mode; nothing is added to the project. The server binds to `127.0.0.1`. At startup it recomputes every dial position from the per-request records and checks each row against `data/<ds>/heldout_<ds>.result.v3.json`; if one disagrees, it refuses to start.
+
+**Data source switch (top of the page).**
+
+- **Recorded · $0** (default). Every number and answer is read from committed files. No network, no AWS account. Only `GET` requests are served.
+- **Live Bedrock · paid.** Calls Amazon Bedrock with the same model, request shape and system prompt as the recorded runs. Nothing is called until you arm it: you set a session cap in USD (maximum 25), check the AWS login (a free STS call that shows only the last four digits of the account), tick the confirmation box and press Arm. Each call is refused before it is sent if its worst-case cost would push the session past the cap or the repo's budget in `config.json`; real cost comes from the response's token usage and is appended to `data/spend_ledger.jsonl`. Autoplay and "Preview routing" never call a model. Switching back to Recorded disarms.
+- Live results are single fresh samples. The text can differ from the recording, so the page shows recorded and live side by side (correct, cost, latency, tokens). Live answers to held-out items are scored locally but are **not** written to any result file; only the ledger changes.
+- **Route your own request** (section 6): paste text, pick the closest dataset router, let the local Decider classify it (needs `demo/decider.sh` running; otherwise choose the category by hand), preview the routing for free, then run live. Custom requests have no reference answer, so they are not scored.
+
+Live mode runs on any machine with Bedrock access. Type your AWS profile name in the live panel (the page suggests the profiles found in your AWS config); leave it empty to use boto3's default credential chain (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`, SSO default, instance or container role). Without input, the profile is `DEMO_AWS_PROFILE`, then `config.json aws_profile` if it exists locally, else the default chain. `DEMO_AWS_REGION` overrides the region in `config.json` (the three models need access there). `DEMO_AWS_ACCOUNT_ID`, if set, must match the signed-in account. The same rules apply to `setup.sh`, `preflight.sh` and every script that calls Bedrock. The POST endpoints are protected by a per-process token embedded in the page, a Host and Origin check, a JSON content type and a body-size limit, so another website open in your browser cannot trigger a paid call.
+
+The page has seven parts:
+
+1. **The idea.** Plain definitions of held-out, frozen router, category, λ, and gold versus judge.
+2. **The three models.** Always-Luna, always-Sonnet and always-Opus over all 2,697 requests.
+3. **The dial.** Five frozen operating points (L50 to L86), gold or judge-tuned. Shows accuracy and cost against Opus and Sonnet, the routing mix, and an accuracy-versus-cost chart.
+4. **Per dataset.** The same dial for each of the nine datasets, with Wilson 95% intervals. Click a row to replay it.
+5. **Watch it route.** One request at a time: its category, the rule's score for each model, the recorded answer from the chosen model, and what Opus did. Filters jump to the requests where routing saved money, or lost a point. When all requests of a dataset have been shown, the page checks its totals against the table.
+6. **Route your own request.** Free routing preview and, in Live mode, a paid run.
+7. **Read with care.** The limits of the evidence.
+
+Rule scores shown in step 2 are the rule itself: accuracy points gained over Luna on dev, minus extra cost converted at λ. The tests check that the highest score is the model the policy chose for all 440 category and dial combinations.
+
 ## Default: router v3 ($0)
 
 `cli.py run` with no `--config` replays **router v3** (the λ dial in `ds_v3.py` and `data/frozen_router.<ds>.router_v3.json`). The default operating points are gold **L50** and **L80**. It reads cached held-out Luna, Sonnet, and Opus answers and the frozen policies. It does not call Bedrock.

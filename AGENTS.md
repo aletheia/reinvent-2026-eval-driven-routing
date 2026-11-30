@@ -1,6 +1,6 @@
 # Agents
 
-Eval-driven LLM routing for the re:Invent 2026 chalk talk. Measured records live in `demo/data/` and the result markdown at the repo root. Leave those files as they are.
+Eval-driven LLM routing for the re:Invent 2026 chalk talk. Measured records live in `demo/data/` and the result markdown at the repo root (`BENCHMARK.md`, `RESULTS*.md`). Leave those files as they are. Design notes and the working log are under `docs/`; talk material is under `talk/`, `board/` and `video/`.
 
 ## Demo
 
@@ -11,6 +11,8 @@ Offline replay, no model calls, from the repo root:
 ```
 
 That path reads no environment variables. `uv run python demo.py act2` without `--offline` calls Bedrock and needs AWS credentials (`DEMO_AWS_PROFILE` overrides the profile name in `demo/config.json`). `DEMO_AWS_ACCOUNT_ID` is optional and is the only place an account id is read. Do not run the paid path unless the task says to. Act 1 needs the local Decider server (`demo/decider.sh`). Decider bundles default to `bundles/` under the repo root (`DEMO_BUNDLE_DIR` overrides the parent). The code licence is MIT, `LICENSE`.
+
+The web UI for the router v3 replay is `./demo/launch-web.sh` (`127.0.0.1:8780`; Recorded mode is offline and free, Live mode calls Bedrock and is paid, so never arm it or POST to `/api/live/*` unless the task asks). Its tests are `demo/tests/test_web.py`.
 
 A second offline CLI is `cd demo && uv run python cli.py run --config no-nova --speed 0`. See `demo/DEMO.md`.
 

@@ -1,3 +1,4 @@
+"""sizing.py: Wilson bound, interval half-width, design effect and slice table."""
 import sizing
 import evalsets
 
