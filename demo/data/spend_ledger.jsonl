@@ -87919,3 +87919,4 @@
 {"t": "2026-11-29T17:44:35-0800", "model": "global.anthropic.claude-haiku-5-5", "what": "generic.latency.haiku-5.5.high.dev", "in": 168, "out": 287, "usd": 0.0001603}
 {"t": "2026-11-29T17:44:35-0800", "model": "global.anthropic.claude-haiku-5-5", "what": "generic.latency.haiku-5.5.high.dev", "in": 178, "out": 470, "usd": 0.0002528}
 {"t": "2026-11-29T17:44:36-0800", "model": "global.anthropic.claude-haiku-5-5", "what": "generic.latency.haiku-5.5.high.dev", "in": 170, "out": 370, "usd": 0.000202}
+{"t": "2026-11-29T20:21:17-0800", "model": "aws.polly.generative", "what": "video.tts.storyboard-v7.parts01-10", "in": 10112, "out": 0, "usd": 0.30336}
