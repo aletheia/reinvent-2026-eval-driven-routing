@@ -5,6 +5,8 @@ stop automatico al tetto"). Same judge prompt as Sol (models.judge). DEV ONLY; n
     uv run python opus_judge.py smoke --confirm-paid      # 10 calls, stratified over cells and slices
     uv run python opus_judge.py run --confirm-paid        # all 9,360; resumable; hard stop below the ledger cap
     uv run python opus_judge.py analyse                   # $0
+    uv run python opus_judge.py run --addendum --confirm-paid   # addendum cells only (e.g. Haiku 5.5, Luca
+                                                                 # 2026-11-29); hard stop below the addendum cap
 """
 from __future__ import annotations
 
@@ -37,18 +39,18 @@ def load(m, lv) -> dict:
     return json.loads(p.read_text()) if p.exists() else {}
 
 
-def todo_all() -> list:
+def todo_all(cell_list: list | None = None) -> list:
     rows = {r["id"]: r for r in gm.dev_rows()}
     out = []
-    for m, lv in gm.cells():
-        d = gm.load_cell(m, lv)
+    for m, lv in (cell_list or gm.cells()):
+        d = gm.load_cell(m, lv) or {}   # an addendum cell may not be run yet
         have = load(m, lv)
         out += [(m, lv, rid, rows[rid], d[rid]["text"]) for rid in sorted(d) if rid not in have]
     return out
 
 
 def one(m, lv, rid, r, text):
-    os.environ["DEMO_STEP"] = "generic.opus_judge.dev"
+    os.environ["DEMO_STEP"] = os.environ.get("DEMO_STEP_OPUS", "generic.opus_judge.dev")
     t0 = time.perf_counter()
     v = models.judge(r["prompt"], text, r["slice"], r.get("expected"), r.get("rubric"), model=OPUS_JUDGE)
     v["latency_ms"] = round((time.perf_counter() - t0) * 1000, 1)
@@ -59,15 +61,20 @@ def _sigterm(*_):
     raise SystemExit("SIGTERM")
 
 
-def run(items: list, workers: int = 6) -> dict:
+def run(items: list, workers: int = 6, addendum: bool = False) -> dict:
     """Bounded submission: a new call starts only if ledger + (in-flight + 1) x worst-case call + buffer <= cap.
-    Verdicts are written to disk every 20 results and on any exit."""
+    Verdicts are written to disk every 20 results and on any exit. addendum: the cap is the addendum's own hard cap
+    on new spend (generic_matrix ADD_STATE), expressed as a ledger ceiling, with a $0.05 buffer."""
     signal.signal(signal.SIGTERM, _sigterm)
     DIR.mkdir(exist_ok=True)
     store: dict = {}
-    for m, lv in gm.cells():
+    for m, lv in gm.cells() + (gm.addendum_cells() if addendum else []):
         store[(m["key"], lv)] = load(m, lv)
+    buffer = BUFFER
     cap = models.budget_usd()
+    if addendum:
+        st = gm.add_state()
+        cap, buffer = min(cap, st["ledger_start_usd"] + st["cap_usd"]), 0.05
     start = models.spent_usd()
     done = errors = 0
     stopped = None
@@ -84,7 +91,7 @@ def run(items: list, workers: int = 6) -> dict:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             while True:
                 while len(inflight) < workers and stopped is None:
-                    if models.spent_usd() + (len(inflight) + 1) * WORST_CALL + BUFFER > cap:
+                    if models.spent_usd() + (len(inflight) + 1) * WORST_CALL + buffer > cap:
                         stopped = f"cap stop: ledger ${models.spent_usd():.2f} + in-flight worst case would pass ${cap:.2f}"
                         break
                     nxt = next(it, None)
@@ -245,11 +252,15 @@ def main():
     ap.add_argument("cmd", choices=["smoke", "run", "analyse"])
     ap.add_argument("--confirm-paid", action="store_true")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--addendum", action="store_true", help="judge the addendum cells only (run)")
     a = ap.parse_args()
     if a.cmd in ("smoke", "run") and not a.confirm_paid:
         raise SystemExit("refused: PAID; needs --confirm-paid (Luca OK 2026-11-01 01:02)")
     if a.cmd == "smoke":
         smoke()
+    elif a.cmd == "run" and a.addendum:
+        os.environ["DEMO_STEP_OPUS"] = "generic.opus_judge.addendum.dev"
+        run(todo_all(gm.addendum_cells()), a.workers, addendum=True)
     elif a.cmd == "run":
         run(todo_all(), a.workers)
     else:

@@ -10,6 +10,15 @@ for OpenAI-family answerers (Sol, Lunas, Terra: Sol's own family), DeepSeek V3.2
   uv run python generic_matrix.py estimate                  # re-estimate from the smoke tokens ($0)
   uv run python generic_matrix.py run --cells all --confirm-paid [--workers 6]
   uv run python generic_matrix.py report                    # per-cell table, gates, router replay, CV ($0)
+
+Addendum cells (config generic_matrix.addendum_models, e.g. Haiku 5.5 added 2026-11-29) are kept OUT of the 26-cell
+analyses (cells(), report, frontier, router replay). They run through the same answer / Sol / Ministral pipeline:
+
+  uv run python generic_matrix.py smoke --cells haiku-5.5 --confirm-paid       # -> smoke.addendum.json
+  uv run python generic_matrix.py addendum-estimate --cap-usd 5                 # ($0) -> estimate.addendum.json
+  uv run python generic_matrix.py run --cells haiku-5.5:off --cap-usd 5 --confirm-paid
+  uv run python generic_matrix.py latency --cells haiku-5.5:off --cap-usd 0.5 --confirm-paid
+  uv run python generic_matrix.py addendum-report                               # ($0) -> addendum.report.{json,md}
 """
 from __future__ import annotations
 
@@ -28,17 +37,38 @@ G = CONFIG["generic_matrix"]
 DIR = evalsets.DATA_DIR / "generic"
 SMOKE = DIR / "smoke.json"
 EST = DIR / "estimate.calibrated.json"
+SMOKE_ADD = DIR / "smoke.addendum.json"
+EST_ADD = DIR / "estimate.addendum.json"
+ADD_STATE = DIR / "addendum.spend.json"     # ledger total at the start of the addendum work + its hard cap
 DEV_N = {"faq": 120, "extraction": 80, "reasoning": 80, "out_of_scope": 80}
 HARD_MARGIN = 3.0        # stop new items when ledger + this would pass the cap (parallel in-flight calls)
 OPENAI = "OpenAI"
 
 
 def mods() -> dict:
-    return {m["key"]: m for m in G["models"]}
+    return {m["key"]: m for m in G["models"] + G.get("addendum_models", [])}
 
 
 def cells() -> list[tuple[dict, str]]:
+    """The 26 original cells. Addendum cells are NOT included (see addendum_cells)."""
     return [(m, lv) for m in G["models"] for lv in m["reasoning"]["levels"]]
+
+
+def addendum_cells() -> list[tuple[dict, str]]:
+    return [(m, lv) for m in G.get("addendum_models", []) for lv in m["reasoning"]["levels"]]
+
+
+def select(spec: str, pool: list | None = None) -> list[tuple[dict, str]]:
+    """Cells matching a --cells spec ('all' = the 26 original cells; otherwise comma-separated cell names or model
+    keys, addendum cells included)."""
+    if spec == "all":
+        return cells()
+    want = spec.split(",")
+    return [c for c in (pool or cells() + addendum_cells()) if cell_name(*c) in want or c[0]["key"] in want]
+
+
+def is_addendum(m: dict) -> bool:
+    return any(m["key"] == a["key"] for a in G.get("addendum_models", []))
 
 
 def cell_name(m: dict, lv: str) -> str:
@@ -61,6 +91,9 @@ def shapes(m: dict, lv: str) -> list[tuple[dict, dict]]:
         b = int(lv.split("_")[1])
         return [({"maxTokens": cap}, {"thinking": {"type": "enabled", "budget_tokens": b}})]
     if c == "anthropic_effort":
+        if lv == "off":     # adaptive-thinking models that can turn thinking off (e.g. Haiku 5.5)
+            return [({"maxTokens": cap, "temperature": 0}, {"thinking": {"type": "disabled"}}),
+                    ({"maxTokens": cap}, {"thinking": {"type": "disabled"}})]
         return [({"maxTokens": cap}, {"output_config": {"effort": lv}}),
                 ({"maxTokens": cap}, {"thinking": {"type": "adaptive"}, "output_config": {"effort": lv}})]
     raise ValueError(c)
@@ -97,7 +130,10 @@ def smoke_ok() -> dict:
     if _SMOKE is None:
         if not SMOKE.exists():
             raise SystemExit("refused: run `generic_matrix.py smoke --confirm-paid` first")
-        _SMOKE = json.loads(SMOKE.read_text())["cells"]
+        sm = json.loads(SMOKE.read_text())["cells"]
+        if SMOKE_ADD.exists():
+            sm = {**sm, **json.loads(SMOKE_ADD.read_text())["cells"]}
+        _SMOKE = sm     # assign once, merged (worker threads may call this concurrently)
     return _SMOKE
 
 
@@ -110,14 +146,19 @@ def smoke_item() -> dict:
     return sorted((r for r in dev_rows() if r["slice"] == "reasoning"), key=lambda r: r["id"])[0]
 
 
-def smoke(confirm: bool) -> None:
+def smoke(confirm: bool, spec: str = "all") -> None:
     if not confirm:
         raise SystemExit("refused: PAID (cents). Re-run with --confirm-paid.")
     DIR.mkdir(parents=True, exist_ok=True)
-    os.environ["DEMO_STEP"] = "generic.smoke.dev"
+    add = spec != "all"
+    if add and not all(is_addendum(m) for m, _ in select(spec)):
+        raise SystemExit("refused: a partial smoke is only for addendum cells (smoke.json holds the 26 original cells)")
+    os.environ["DEMO_STEP"] = "generic.smoke.addendum.dev" if add else "generic.smoke.dev"
     r = smoke_item()
     res = {"item": r["id"], "at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "cells": {}}
-    for m, lv in cells():
+    if add and SMOKE_ADD.exists():
+        res["cells"] = json.loads(SMOKE_ADD.read_text())["cells"]
+    for m, lv in (select(spec) if add else cells()):
         rec = {"tried": []}
         for sh in shapes(m, lv):
             try:
@@ -136,18 +177,20 @@ def smoke(confirm: bool) -> None:
         print(f"{cell_name(m, lv):26s} {'OK ' if rec['ok'] else 'FAIL'} "
               + (f"in {rec['in']} out {rec['out']} {rec['latency_ms']:.0f} ms stop={rec['stop']} sol={rec['sol_pass']}"
                  if rec["ok"] else rec["tried"][-1]["error"][:160]), flush=True)
-    SMOKE.write_text(json.dumps(res, indent=1) + "\n")
+    (SMOKE_ADD if add else SMOKE).write_text(json.dumps(res, indent=1) + "\n")
     print(f"ledger now ${models.spent_usd():.2f}")
 
 
 # ------------------------------------------------------------------ calibrated estimate ($0)
-def estimate() -> dict:
+def estimate(cell_list: list | None = None, path=None, cap_usd: float | None = None) -> dict:
+    """cell_list/path/cap_usd: the addendum estimate (addendum-estimate). cap_usd = the addendum's own hard cap on
+    NEW spend since ADD_STATE's ledger start; `fits` then means total x 1.25 <= cap - spend so far."""
     import candidates as cd
     tok = cd.measured()
     sm = smoke_ok()
     jc, ljc, xc = CONFIG["judge"], CONFIG["learning_judge"], CONFIG["cross_family_check"]
     rows, tot = [], 0.0
-    for m, lv in cells():
+    for m, lv in (cell_list or cells()):
         s = sm[cell_name(m, lv)]
         if not s["ok"]:
             rows.append({"cell": cell_name(m, lv), "ok": False})
@@ -173,7 +216,11 @@ def estimate() -> dict:
                      "item, recorded visible output for the slice); judges from recorded dev means.",
            "rows": rows, "total": tot, "total_with_margin_25pct": tot * 1.25, "spent": spent, "cap": cap,
            "remaining": cap - spent, "fits": spent + tot * 1.25 + HARD_MARGIN <= cap}
-    EST.write_text(json.dumps(res, indent=1) + "\n")
+    if cap_usd is not None:
+        new = add_spent()
+        res.update(addendum_cap=cap_usd, addendum_spent=new, addendum_remaining=cap_usd - new,
+                   fits=new + tot * 1.25 <= cap_usd)
+    (path or EST).write_text(json.dumps(res, indent=1) + "\n")
     for r in rows:
         print(f"{r['cell']:26s} " + (f"smoke out {r['smoke_out']:5d}  est ${r['est_usd']:.2f}" if r["ok"] else "SMOKE FAILED"))
     print(f"total ${tot:.2f} (x1.25 = ${tot * 1.25:.2f}); spent ${spent:.2f}; cap ${cap:.2f}; fits={res['fits']}")
@@ -185,7 +232,20 @@ def out_path(m: dict, lv: str):
     return DIR / f"{m['key']}.{lv}.dev.json"
 
 
-def run_cell(m: dict, lv: str, workers: int) -> None:
+def add_state() -> dict:
+    if not ADD_STATE.exists():
+        raise SystemExit(f"refused: no {ADD_STATE.name} (ledger start + cap of the addendum work)")
+    return json.loads(ADD_STATE.read_text())
+
+
+def add_spent() -> float:
+    """New ledger spend since the addendum work started."""
+    return models.spent_usd() - add_state()["ledger_start_usd"]
+
+
+def run_cell(m: dict, lv: str, workers: int, cap_usd: float | None = None) -> None:
+    """cap_usd (addendum cells): hard cap on NEW spend since ADD_STATE's ledger start; no new item starts once the
+    spend is within ADD_MARGIN of it (in-flight items finish)."""
     import learning_judge
     import simulate
     os.environ["DEMO_STEP"] = f"generic.{m['key']}.{lv}.dev"
@@ -196,6 +256,9 @@ def run_cell(m: dict, lv: str, workers: int) -> None:
     xc = CONFIG["cross_family_check"]
 
     def one(r):
+        if cap_usd is not None and add_spent() > cap_usd - ADD_MARGIN:
+            raise SystemExit(f"stopped {cell_name(m, lv)}: addendum spend ${add_spent():.2f} within ${ADD_MARGIN} of "
+                             f"the ${cap_usd:.2f} cap")
         ty = dec[r["id"]]["pred"]
         a = answer(m, lv, r["prompt"])
         v = models.judge(r["prompt"], a["text"], r["slice"], r.get("expected"), r.get("rubric"))
@@ -239,15 +302,40 @@ def run_cell(m: dict, lv: str, workers: int) -> None:
           f"{time.time() - t0:.0f}s errors {errors} ledger ${models.spent_usd():.2f}", flush=True)
 
 
-def run(spec: str, confirm: bool, workers: int, set_name: str = "dev") -> None:
+ADD_MARGIN = 0.05   # addendum: stop starting new items this close to the cap (6 in-flight items cost < $0.03)
+
+
+def run(spec: str, confirm: bool, workers: int, set_name: str = "dev", cap_usd: float | None = None) -> None:
     if not confirm:
         raise SystemExit("refused: PAID pass. Re-run with --confirm-paid only after Luca's explicit OK.")
     if set_name != "dev":
         raise SystemExit("refused: the generic matrix runs on DEV only")
     sm = smoke_ok()
+    want = select(spec)
+    if want and all(is_addendum(m) for m, _ in want):
+        if cap_usd is None or cap_usd > add_state()["cap_usd"]:
+            raise SystemExit("refused: addendum cells need --cap-usd <= the cap in " + ADD_STATE.name)
+        if not EST_ADD.exists():
+            raise SystemExit("refused: no addendum estimate (generic_matrix.py addendum-estimate)")
+        est = {r["cell"]: r for r in json.loads(EST_ADD.read_text())["rows"]}
+        for m, lv in want:
+            c = cell_name(m, lv)
+            if not sm.get(c, {}).get("ok"):
+                print(f"skip {c}: smoke failed")
+                continue
+            need = est[c]["est_usd"] * 1.25
+            if out_path(m, lv).exists() and len(json.loads(out_path(m, lv).read_text())) >= sum(DEV_N.values()):
+                print(f"skip {c}: complete")
+                continue
+            if add_spent() + need > cap_usd:
+                raise SystemExit(f"stopped before {c}: addendum spend ${add_spent():.2f} + estimate x1.25 ${need:.2f} "
+                                 f"> cap ${cap_usd:.2f}")
+            run_cell(m, lv, workers, cap_usd)
+        return
+    if any(is_addendum(m) for m, _ in want):
+        raise SystemExit("refused: do not mix addendum cells with the original cells in one run")
     if not EST.exists() or not json.loads(EST.read_text())["fits"]:
         raise SystemExit("refused: no calibrated estimate, or it does not fit the cap (generic_matrix.py estimate)")
-    want = [c for c in cells() if spec == "all" or cell_name(*c) in spec.split(",") or c[0]["key"] in spec.split(",")]
     for m, lv in want:
         if not sm[cell_name(m, lv)]["ok"]:
             print(f"skip {cell_name(m, lv)}: smoke failed")
@@ -278,7 +366,7 @@ def latency_sample(per_slice: int = LAT_PER_SLICE, warmup: int = LAT_WARMUP) -> 
 def latency_estimate(sample: list, warm: list) -> dict:
     """Expected answer cost of the pass from the recorded dev answers of the same items (no call)."""
     out = {}
-    for m, lv in cells():
+    for m, lv in cells() + addendum_cells():
         d = load_cell(m, lv) or {}
         out[cell_name(m, lv)] = sum(d[i]["cost_usd"] for i in sample + warm if i in d)
     return out
@@ -292,12 +380,17 @@ def latency_pass(confirm: bool, workers: int, cap_usd: float, spec: str = "all")
         raise SystemExit("refused: PAID latency pass; needs --confirm-paid")
     sample, warm = latency_sample()
     est = latency_estimate(sample, warm)
-    want = [c for c in cells() if spec == "all" or cell_name(*c) in spec.split(",")]
+    want = select(spec)
     tot = sum(est[cell_name(*c)] for c in want)
     print(f"latency pass: {len(want)} cells x ({len(warm)} warm-up + {len(sample)} measured), expected ${tot:.2f} "
           f"(cap ${cap_usd:.2f})", flush=True)
     if tot * 1.3 > cap_usd:
         raise SystemExit(f"refused: expected ${tot:.2f} x 1.3 exceeds the pass cap ${cap_usd:.2f}")
+    if any(is_addendum(m) for m, _ in want):
+        st = add_state()
+        if add_spent() + cap_usd > st["cap_usd"]:
+            raise SystemExit(f"refused: addendum spend ${add_spent():.2f} + latency cap ${cap_usd:.2f} > "
+                             f"addendum cap ${st['cap_usd']:.2f}")
     LAT_DIR.mkdir(exist_ok=True)
     rows = {r["id"]: r for r in dev_rows()}
     start = models.spent_usd()
@@ -344,8 +437,8 @@ def latency_source() -> str:
 def apply_latency(key: str, lv: str, d: dict) -> tuple[dict, set]:
     """-> ({rid: latency ms}, excluded ids). clean: measured-sample latencies, every other id excluded from latency.
     matrix: the matrix run's latencies, first WARMUP_N per cell excluded."""
-    if latency_source() == "clean":
-        c = clean_latency(key, lv)
+    c = clean_latency(key, lv)
+    if latency_source() == "clean" and c is not None:   # addendum cells without a clean pass fall back below
         return {r: c.get(r, 0.0) for r in d}, {r for r in d if r not in c}
     return {r: e["latency_ms"] for r, e in d.items()}, warmup_ids(d)
 
@@ -532,10 +625,10 @@ def final_verdict(e: dict, family: str) -> bool:
     return bool(e["pass"])
 
 
-def cell_table() -> list[dict]:
+def cell_table(cell_list: list | None = None) -> list[dict]:
     ids = [r["id"] for r in dev_rows()]
     out = []
-    for m, lv in cells():
+    for m, lv in (cell_list or cells()):
         d = load_cell(m, lv)
         if not d:
             continue
@@ -714,10 +807,81 @@ def report_md(res: dict) -> str:
     return "\n".join(L) + "\n"
 
 
+# ------------------------------------------------------------------ addendum cells ($0 analysis)
+def two_judges(m: dict, lv: str) -> dict:
+    """Sol vs Opus 5.5 verdicts on one cell's dev answers (Opus verdicts from opus_judge.py; UNPARSEABLE excluded,
+    as in opus_judge.analyse)."""
+    import opus_judge as oj
+    d = load_cell(m, lv) or {}
+    o = oj.load(m, lv)
+    pairs = [(bool(d[r]["pass"]), bool(v["pass"])) for r, v in o.items()
+             if r in d and not v["reason"].startswith("UNPARSEABLE")]
+    k = oj.kappa(pairs)
+    n = len(pairs)
+    return {"n_two_judges": n, "opus_unparseable": sum(v["reason"].startswith("UNPARSEABLE") for v in o.values()),
+            "sol_score": k.get("sol_pass"), "opus_score": k.get("opus_pass"),
+            "both_score": sum(a and b for a, b in pairs) / n if n else None,
+            "agreement": k.get("agree"), "kappa": k.get("kappa"),
+            "sol_judge_usd_cell": sum(e.get("judge_cost_usd") or 0 for e in d.values()),
+            "opus_judge_usd_cell": sum(v.get("judge_cost_usd") or 0 for v in o.values())}
+
+
+def addendum_report() -> dict:
+    """Section-2-style rows for the addendum cells, same definitions as cell_table(). Latency: the clean pass when the
+    cell has one, else the matrix run with the first WARMUP_N calls excluded (flagged per row)."""
+    st = add_state()
+    rows = cell_table(addendum_cells())
+    for r in rows:
+        m, lv = mods()[r["model"]], r["level"]
+        r["latency_source"] = "clean" if clean_latency(m["key"], lv) else "matrix"
+        d = load_cell(m, lv) or {}
+        r["sol_judge_usd"] = sum(e.get("judge_cost_usd") or 0 for e in d.values())
+        r["ministral_usd"] = sum(e.get("lj_cost_usd") or 0 for e in d.values())
+        r["thinking_answers"] = sum(bool(e.get("has_reasoning_block")) for e in d.values())
+        r.update(two_judges(m, lv))
+    comp = [two_judges(m, lv) | {"cell": cell_name(m, lv)} for m, lv in cells()
+            if m["key"] in ("gpt-5.6-luna", "gpt-6-luna", "haiku-4.5")]
+    res = {"_label": "Addendum cells (dev, generic prompt), NOT part of the 26-cell analyses. Quality = Sol verdict.",
+           "ledger_start_usd": st["ledger_start_usd"], "cap_usd": st["cap_usd"], "new_spend_usd": add_spent(),
+           "cells": rows, "comparison_two_judges": comp}
+    (DIR / "addendum.report.json").write_text(json.dumps(res, indent=1) + "\n")
+    L = [f"# Addendum cells ({st.get('added', '')})", "",
+         "Same generic prompt, same 360 dev items, same Sol judging as the 26-cell matrix; Quality = Sol only for "
+         "Anthropic cells. Cost = answer tokens per 360 requests. Latency p50 from the clean latency-only pass when "
+         "available (else the matrix run, first 10 calls excluded).", "",
+         "| Cell | Quality | Sol only | $ / 360 | p50 s | p95 s | latency source | faq | extr. | reas. | oos | max_tokens stops |"
+         " answers with thinking |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        b = r["by_slice"]
+        f = lambda sl: f"{b[sl]['quality_final']:.0%}" if sl in b else "-" 
+        L.append(f"| {r['cell']} | {r['quality_final']:.1%} | {r['quality_sol']:.1%} | ${r['cost_answers_per_360']:.3f} | "
+                 f"{r['p50_ms'] / 1000:.1f} | {r['p95_ms'] / 1000:.1f} | {r['latency_source']} | {f('faq')} | "
+                 f"{f('extraction')} | {f('reasoning')} | {f('out_of_scope')} | {r['max_tokens_stops']} | "
+                 f"{r['thinking_answers']} |")
+    L += ["", "## Sol and Opus 5.5 as judges", "",
+          "Same judge prompt (models.judge) for both; Opus 5.5 setup of opus_judge.py (us. profile, maxTokens 1200). "
+          "Scores over answers with a parseable Opus verdict. Agreement = share of answers where Sol and Opus give "
+          "the same verdict; kappa = Cohen's kappa. Judge cost = ledger cost of that judge's verdicts for the cell.", "",
+          "| Cell | n | Sol | Opus | Sol AND Opus | agreement | kappa | Sol judge $ | Opus judge $ |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    fmt = lambda v, f: "-" if v is None else format(v, f)
+    for r in rows + [{**c, "comparison": True} for c in comp]:
+        L.append(f"| {r['cell']}{' (existing)' if r.get('comparison') else ''} | {r['n_two_judges']} | "
+                 f"{fmt(r['sol_score'], '.1%')} | {fmt(r['opus_score'], '.1%')} | {fmt(r['both_score'], '.1%')} | "
+                 f"{fmt(r['agreement'], '.1%')} | {fmt(r['kappa'], '.2f')} | ${r['sol_judge_usd_cell']:.3f} | "
+                 f"${r['opus_judge_usd_cell']:.3f} |")
+    L += ["", f"New ledger spend for the addendum: ${add_spent():.2f} of a ${st['cap_usd']:.2f} cap "
+              f"(ledger start ${st['ledger_start_usd']:.2f})."]
+    (DIR / "addendum.report.md").write_text("\n".join(L) + "\n")
+    print("\n".join(L))
+    return res
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["smoke", "estimate", "run", "report", "latency", "sym-estimate", "sym", "opus-judge-estimate"])
-    ap.add_argument("--cap-usd", type=float, default=10.0)
+    ap.add_argument("cmd", choices=["smoke", "estimate", "run", "report", "latency", "sym-estimate", "sym",
+                                    "opus-judge-estimate", "addendum-estimate", "addendum-report"])
+    ap.add_argument("--cap-usd", type=float, default=None, help="step cap (default $10; addendum run: required)")
     ap.add_argument("--cells", default="all")
     ap.add_argument("--set", default="dev")
     ap.add_argument("--workers", type=int, default=6)
@@ -727,12 +891,17 @@ def main() -> None:
     a = ap.parse_args()
     if a.set != "dev":
         raise SystemExit("refused: DEV only")
+    cap = 10.0 if a.cap_usd is None else a.cap_usd
     if a.cmd == "smoke":
-        smoke(a.confirm_paid)
+        smoke(a.confirm_paid, a.cells)
     elif a.cmd == "estimate":
         estimate()
+    elif a.cmd == "addendum-estimate":
+        estimate(addendum_cells(), EST_ADD, a.cap_usd if a.cap_usd is not None else add_state()["cap_usd"])
+    elif a.cmd == "addendum-report":
+        addendum_report()
     elif a.cmd == "run":
-        run(a.cells, a.confirm_paid, a.workers, a.set)
+        run(a.cells, a.confirm_paid, a.workers, a.set, a.cap_usd)
     elif a.cmd == "opus-judge-estimate":
         r = {"all": opus_judge_estimate(), "80_per_cell": opus_judge_estimate(per_cell=80)}
         (DIR / "opus_judge.estimate.json").write_text(json.dumps(r, indent=1) + "\n")
@@ -740,9 +909,9 @@ def main() -> None:
     elif a.cmd == "sym-estimate":
         print(json.dumps(sym_estimate(), indent=1))
     elif a.cmd == "sym":
-        sym_pass(a.confirm_paid, a.workers, a.cap_usd)
+        sym_pass(a.confirm_paid, a.workers, cap)
     elif a.cmd == "latency":
-        latency_pass(a.confirm_paid, a.workers, a.cap_usd, a.cells)
+        latency_pass(a.confirm_paid, a.workers, cap, a.cells)
     else:
         report(a.freeze, a.scope)
 
