@@ -265,10 +265,13 @@ class Svg:
         svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" '
                f'viewBox="0 0 {self.w} {self.h}">' + style + "".join(self.parts) + "</svg>")
         out = dest or OUT
-        out.mkdir(parents=True, exist_ok=True)
-        p = out / f"{name}.svg"
+        # board/ keeps svg/ and png/ apart; archive folders stay flat (their paths are recorded in archive/README.md)
+        svg_dir, png_dir = (out / "svg", out / "png") if dest is None else (out, out)
+        svg_dir.mkdir(parents=True, exist_ok=True)
+        png_dir.mkdir(parents=True, exist_ok=True)
+        p = svg_dir / f"{name}.svg"
         p.write_text(svg)
-        png = out / f"{name}.png"
+        png = png_dir / f"{name}.png"
         if not CHROME:
             raise SystemExit("Chrome/Chromium not found: set CHROME=/path/to/chrome")
         # A private profile: the shared debugging profile on this machine does not exit after a screenshot.

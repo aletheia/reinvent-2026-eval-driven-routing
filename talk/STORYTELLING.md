@@ -145,7 +145,7 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** Name the habit before showing any router, so later tradeoffs have a reason to exist.
 - **Key message:** “Always the best model” is a habit from flat-rate desktop plans, not a decision; once every token is billed, cost, quality and latency trade against each other, and a router starts to make sense.
-- **Board:** `board/b1-misconception.png` (column 1 top).
+- **Board:** `board/png/b1-misconception.png` (column 1 top).
 - **Measured evidence:** none yet — this beat is the frame, not a result. Model names on the board (Opus, Luna) are the pool used later, not a claim about prices in this beat.
 - **Audience interaction:** Ask: “Who here pays per token today? Who would notice if the bill doubled?” Keep a show of hands; it comes back on the ARC board.
 - **Transition:** “If every request has a price, the question is no longer ‘which model is best?’ — it is ‘which point on a curve is acceptable?’”
@@ -155,7 +155,7 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** Turn the habit into a decision the room owns: a curve, not a single number.
 - **Key message:** There is no single right model; a human picks a point — X percent less quality for Y percent less cost and latency — and that point depends on the task and on who pays.
-- **Board:** `board/b2-question.png` (column 1 bottom).
+- **Board:** `board/png/b2-question.png` (column 1 bottom).
 - **Measured evidence:** none yet. The curve is the question; the points are filled from beats 4–6.
 - **Audience interaction:** Ask two or three people for a tolerance (“Would you give up 2 points of accuracy to cut cost by 100×? By half?”). Write a couple of answers in the margin and tell them they will see a real point on ARC.
 - **Transition:** “To put a real point on that curve, we need a method that does not fool us: tune on dev, freeze, and test once on held-out.”
@@ -165,10 +165,10 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** Show the experimental method that stays fixed for every dataset, and tease that the *rule* inside the freeze step evolved.
 - **Key message:** Tune a generic router on a dev set, freeze the config with a hash before testing, and run the held-out set once — same prompts, no per-task tuning, every decision logged.
-- **Board:** `board/b3-method.png` (column 2 top).
+- **Board:** `board/png/b3-method.png` (column 2 top).
 - **Measured evidence (method, not a quality claim):**
-  - The loop itself: labelled task set → candidate tiers → measure quality, cost, latency → tune on dev → freeze config + hash → held-out once. Drawn on `board/b3-method.png`; also `WALKTHROUGH.md` (Plan D and ARC) and `ROUTER-V3.md`.
-  - Tiers actually used in the measured runs: small = GPT-6 Luna, medium = Sonnet 5.5, large = Opus 5.5 (medium effort). Footer of `board/b3-method.png`. (The box that also says “Haiku” is leftover; Haiku was not in these run pools.)
+  - The loop itself: labelled task set → candidate tiers → measure quality, cost, latency → tune on dev → freeze config + hash → held-out once. Drawn on `board/png/b3-method.png`; also `WALKTHROUGH.md` (Plan D and ARC) and `ROUTER-V3.md`.
+  - Tiers actually used in the measured runs: small = GPT-6 Luna, medium = Sonnet 5.5, large = Opus 5.5 (medium effort). Footer of `board/png/b3-method.png`. (The box that also says “Haiku” is leftover; Haiku was not in these run pools.)
   - **Tease, not a table yet:** the rule behind “tune the rule here” changed three times — v1, v2, then v3 — and beat 8 will show why. Do not spend this beat on the comparison; just say the method stayed the same while the rule did not. Sources for the later table: `BENCHMARK.md` (Router v3 held-out summary and the v1/v2 comparison) and `docs/benchmark/index.html` (“How we got to v3”).
 - **Audience interaction:** Confirm the room would not retune on the test set. One sentence: “If we tune on the numbers we report, we are performing, not measuring.”
 - **Transition:** “First held-out result: a task at the ceiling, where the rule sent everything to the cheap model. We will report the gap in the open.”
@@ -178,7 +178,7 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** Give the room a real, slightly uncomfortable point on the beat-2 curve, and refuse to spin it.
 - **Key message:** On ARC, **router v2** sent all 300 held-out items to Luna: 97.33% vs 99.67% for the best model we tested (Opus 5.5). It gives up 2.33 points [0.67, 4.33] — the interval excludes zero — at about 135× lower answer cost and about 4× lower latency. The router does not decide for you; it puts that tradeoff on the table.
-- **Board:** `board/b4-arc.png` (column 2 bottom), **router v2**. Keep the label **routed = Luna**.
+- **Board:** `board/png/b4-arc.png` (column 2 bottom), **router v2**. Keep the label **routed = Luna**.
 - **Measured evidence** (router v2, exact-match, no judge; 40 dev items then frozen; 300 held-out items, run once):
 
   | Arm | Accuracy | USD / answer | p50 |
@@ -201,7 +201,7 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** Show a case where the title’s promise holds on the point estimate: no accuracy loss, about half the answer cost.
 - **Key message:** On a fresh 1,350-item mixed held-out set, the routed arm (Sonnet, plus Opus for unsure extraction) matched Opus on quality and cut answer cost by 51%.
-- **Board:** `board/b5-mixed.png` (column 3 top). Keep the routed mix visible: Sonnet; Opus for unsure extraction (254 of 1,350 went to Opus).
+- **Board:** `board/png/b5-mixed.png` (column 3 top). Keep the routed mix visible: Sonnet; Opus for unsure extraction (254 of 1,350 went to Opus).
 - **Measured evidence** (Plan D, `heldout_v2`, run once, Opus 5.5 judge on every answer):
 
   | Arm | Accuracy | Answers USD | p50 |
@@ -222,7 +222,7 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** Fill the three empty frames and show that the same v3 method produces different curves; the human’s λ (cost per accuracy point) is the dial.
 - **Key message:** Router v3, tuned on dev and frozen, does not always save money and does not always give up points — SQuAD barely moves off Opus, IFEval’s saving depends on λ, and BigCodeBench only saves if you accept a real gap.
-- **Board:** `board/b6-pending.png` today, still labelled “pending runs / no numbers yet”. Redraw before the talk (see layout below). Optional: flash `docs/benchmark/index.html` on the laptop for the other six datasets.
+- **Board:** `board/png/b6-pending.png` today, still labelled “pending runs / no numbers yet”. Redraw before the talk (see layout below). Optional: flash `docs/benchmark/index.html` on the laptop for the other six datasets.
 - **Measured evidence** — always-arm pass rates from the same cached held-out answers (`RESULTS-more-datasets.md`; always-arm columns also in `BENCHMARK.md`). Router v3 gold source, held out once, from `BENCHMARK.md` (Against Opus) and `docs/benchmark/index.html`.
 
   Always-arm quality (not a v3 result by itself):
@@ -266,8 +266,8 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** Make evaluation itself a first-class cost and a source of disagreement, not a footnote.
 - **Key message:** The judge is part of the system: two judges do not always agree, disagreement concentrates where routing is hardest, and judge dollars count in total cost.
-- **Board:** `board/d7b-judge.png` (column 4 top; still titled Drawing 7b). The live board is this one, not old `d7-day90`.
-- **Measured evidence:** figures as drawn on `board/d7b-judge.png` (caption: dev, 360 requests): two judges agree 86.3% (kappa 0.69) overall, but only 63.4% (kappa 0.27) on out-of-scope; OOS pass rates Sol 49.9% vs Opus 13.3%; “judge cost counts, total = $ answers + $ judging.” On the mixed run, judging added about $10.7 per arm (`WALKTHROUGH.md` §4; board `b5` footer). Prefer the judge-agreement and judge-cost lines; the Decider diagram, “Sonnet medium @0.98,” and “Nova Micro dropped” are leftover from an earlier routing story and should be stripped or parked so this beat stays about judging.
+- **Board:** `board/png/d7b-judge.png` (column 4 top; still titled Drawing 7b). The live board is this one, not old `d7-day90`.
+- **Measured evidence:** figures as drawn on `board/png/d7b-judge.png` (caption: dev, 360 requests): two judges agree 86.3% (kappa 0.69) overall, but only 63.4% (kappa 0.27) on out-of-scope; OOS pass rates Sol 49.9% vs Opus 13.3%; “judge cost counts, total = $ answers + $ judging.” On the mixed run, judging added about $10.7 per arm (`WALKTHROUGH.md` §4; board `b5` footer). Prefer the judge-agreement and judge-cost lines; the Decider diagram, “Sonnet medium @0.98,” and “Nova Micro dropped” are leftover from an earlier routing story and should be stripped or parked so this beat stays about judging.
 - **Audience interaction:** “If the two judges disagree on out-of-scope, whose verdict would you ship?” Then: “If judging costs almost as much as answering, what do you log in production?”
 - **Transition:** “The router was the easy if-statement. The hard part is choosing its rule from data without fooling yourself — and that is why the rule went through three versions.”
 - **Timing:** 5 min.
@@ -276,7 +276,7 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** This is the real problem the talk is about, and the place to show the router’s evolution: v1 and v2 are steps toward v3, not discarded sideshows.
 - **Key message:** The hard part is tuning the rule automatically from dev data, freezing it, and only then testing; v1 saved a lot and missed quality, v2 recovered quality and spent the saving, v3 adds a middle model and a cost-per-point dial a human sets in advance.
-- **Board:** `board/b8-tuning.png` (column 4 bottom) as drawn today still describes a “0.98 × Opus” quality target and a 90% floor that hurt — true lessons, but not yet the v1→v2→v3 story. Redraw or add a compact evolution strip (proposed below). Keep “what hurt,” but attribute it correctly: the 1.9–2.9 pp figure is from earlier mixed-task work (`RESULTS.md`, “The best mixes picked in-sample lose 1.9 to 2.9 points out of fold”), not v3. For v3, on the gold source, cross-validation sits 1.3 to 2.3 points below in-sample dev accuracy (1.329–2.316 pp; `BENCHMARK.md`, Dev cross-validation). Also: the judge changes the pick; dev can miss a failure mode (router v2 ARC concept questions: dev 16/16, held-out 8 misses).
+- **Board:** `board/png/b8-tuning.png` (column 4 bottom) as drawn today still describes a “0.98 × Opus” quality target and a 90% floor that hurt — true lessons, but not yet the v1→v2→v3 story. Redraw or add a compact evolution strip (proposed below). Keep “what hurt,” but attribute it correctly: the 1.9–2.9 pp figure is from earlier mixed-task work (`RESULTS.md`, “The best mixes picked in-sample lose 1.9 to 2.9 points out of fold”), not v3. For v3, on the gold source, cross-validation sits 1.3 to 2.3 points below in-sample dev accuracy (1.329–2.316 pp; `BENCHMARK.md`, Dev cross-validation). Also: the judge changes the pick; dev can miss a failure mode (router v2 ARC concept questions: dev 16/16, held-out 8 misses).
 - **Measured evidence** — same 2,697 held-out items, unweighted mean accuracy and summed answer cost; `BENCHMARK.md` (Held-out, nine datasets) and `docs/benchmark/index.html` (“How we got to v3”). Method sources: `ROUTER-V2.md`, `ROUTER-V3.md`.
 
   | Router | Dev | Pool and rule | Mean accuracy | Answer cost | vs Opus | Mix L / S / O |
@@ -301,7 +301,7 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** Widen the pattern without overselling a design that has not been run as an experiment.
 - **Key message:** A router decides once, a cascade keeps deciding and escalates upward only, a gateway fallback stays up — and every switch still has to pass an eval.
-- **Board:** `board/b9-cascade.png` (column 5 top). The board already says “a design + an open question, no results.” Keep it that way. Say “coding-agent cascades,” not a product name.
+- **Board:** `board/png/b9-cascade.png` (column 5 top). The board already says “a design + an open question, no results.” Keep it that way. Say “coding-agent cascades,” not a product name.
 - **Measured evidence:** none — do not present estimates as results. `WALKTHROUGH.md` notes the cascade design has never been run on paid inference. Open question on the board: when does checking cost less than it saves?
 - **Audience interaction:** “Where in your stack do you already cascade or fail over? Has that switch ever been evaluated like a model?”
 - **Transition:** “Five takeaways, and one thing to do on Monday.”
@@ -311,7 +311,7 @@ Timing below sums to 60 minutes, including 7 minutes of Q&A. Interaction is writ
 
 - **Purpose:** Land the thesis in five lines the room can photograph, and send them away with one concrete next step.
 - **Key message:** A router is an if-statement; knowing which branch is good enough is an eval problem — so measure, freeze, and let a human pick the point.
-- **Board:** `board/b10-close.png` (column 5 bottom).
+- **Board:** `board/png/b10-close.png` (column 5 bottom).
 - **Measured evidence:** none new; the five lines recap beats 1–9. Optional spoken callback (not new claims): mixed run, 51% of answer cost saved at a quality tie (`WALKTHROUGH.md` §4); router v2 on ARC gives up 2.33 points [0.67, 4.33] (`RESULTS-arc.md`); v3 as the dial (`BENCHMARK.md`). Do not quote router v3 ARC here — drawing 4 is still in view only if you walk back; the v3 ARC figure is for Q&A.
 - **Audience interaction:** Photograph the close board. Monday line already at the bottom: turn on invocation logging, sample one request type, label it, validate one judge.
 - **Transition:** “Questions.”
@@ -354,7 +354,7 @@ The title is a promise with two halves. The talk has to be honest about both.
 
 - **Mixed held-out (Plan D, 1,350 items).** Routed 74.1% vs 72.9% for the best model we tested (Opus 5.5) vs Sonnet 72.7%, with routed−Opus +1.26 pp [−0.15, +2.59] and **51% of answer cost saved** (`WALKTHROUGH.md` line 202; `demo/data/generic/heldout_v2.headline.result.json`). The interval is a tie; we are not claiming a win or ruling out a small loss. This is the cleanest on-title result in the deck.
 - **Router v3, tighter λ, nine datasets.** Gold L80=L86 gives up 0.6 pp versus the best model we tested (Opus 5.5) on the unweighted mean, with 13.5% of answer cost saved (`BENCHMARK.md`, Held-out, nine datasets). On some tasks the title holds almost tightly: SQuAD 87.7% vs 88.0% (0.3 pp given up, CI touches 0); BigCodeBench from L60 ties Opus at 92.9% (but then there is no cost saved); IFEval at L80 is 93.7% vs 94.0%, with 3.2% cost saved.
-- **The “eval-driven” half is supported throughout:** tune on dev, freeze with a hash, test once on held-out, same generic prompts (`board/b3-method.png`, `ROUTER-V3.md`, `WALKTHROUGH.md`).
+- **The “eval-driven” half is supported throughout:** tune on dev, freeze with a hash, test once on held-out, same generic prompts (`board/png/b3-method.png`, `ROUTER-V3.md`, `WALKTHROUGH.md`).
 
 **Where the evidence does not support a blanket reading**
 
