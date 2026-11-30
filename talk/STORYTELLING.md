@@ -4,9 +4,95 @@
 
 AWS re:Invent 2026 · chalk talk · Level 300 · Wednesday 2 December 2026 · 60 minutes.
 
-This document follows the agreed 10-step board sequence. Numbers are measured held-out figures only, with source paths in the repo (main @ `2a911fb`, merge of PR #15). Nothing here is simulated, estimated, or guaranteed.
+## v9 storyline (30 Nov 2026): problem first, then the router built live
+
+Agreed with Luca on 30 Nov. Deck: `talk/COM322.pptx` (27 slides, built by `talk/build_deck.py`; speaker notes carry the
+source of every number). Live runs: `demo/LIVE-RUNS.md`. The v8 beats below are kept as an appendix for their
+evidence and wording, but the order and framing here supersede them.
+
+### Decisions behind v9
+
+- Open on the problem (frontier-model overuse and the flat tier), not on the method.
+- Bias + flat tier are one slide (slides 6 and 7 of the first draft merged).
+- **Solution #1, "route statically" = one model per dataset, frozen on dev** (Option B): the cheapest of Luna / Sonnet / Opus
+  within 2.0 pp of the best dev150 pass rate. Frozen with a hash in `demo/data/live/static.frozen.json`. Point: sometimes the
+  best router is no router, and only an eval tells you; you still need a router to make the call and a safety net.
+- Plan D (mixed set) follows as "real traffic doesn't come labelled": the first step that needs a classifier.
+- Router versions unfold in order v1 → v2 → v3 (board `bm`, `bv1`, `bv2`, `bv3`, `b8`); ARC (`b4`) moves inside v2.
+- The cascade stays and runs in the demo (`demo/src/routing_demo/routers/live_cascade.py`, design `docs/DESIGN-eval-driven-cascade.md`).
+- The judge beat moves **after** the router versions. Judge protocol: two judges from different providers (Opus and Sol);
+  agree → done; disagree → Astra and Fable, or a human.
+- Per-turn routing with session information is design guidance; documents are out of this demo.
+- Every router version gets a full live held-out run (Bedrock, $150 cap, recorded for offline replay).
+
+### Slides, boards, demo
+
+| # | Slide | Board | Demo |
+|---|---|---|---|
+| 1 | Title | pre-drawn title + columns | |
+| 2 | "Please stop using Claude Opus 5.5 for everything" | | |
+| 3 | Thank you → on click "…maybe, not so fast." (fade-in) | | |
+| 4 | Agenda | | |
+| 5 | We use the biggest model for everything: the flat tier ($20 / $100 / $200, any model, so Opus) | b1 | |
+| 6 | Pay as you go without going bankrupt: agents/APIs in production; regulated workloads (in-region, contract) | | |
+| 7 | What if I want to stay on the flat tier? Token burn rate (illustrative) | | |
+| 8 | Agents firing sub-agents: the bill multiplies (illustrative) | | |
+| 9 | Route each request to the most efficient model that is still effective enough | b2 | |
+| 10 | Nine public datasets, plus a mixed set (sources, held-out sizes) | | |
+| 11 | Board placeholder: request on the left, Luna / Sonnet / Opus on the right, empty middle (say nothing) | new: empty board | |
+| 12 | "The solution is a router. How should we route requests?" | b3 | |
+| 13 | Solution #1: route statically | | |
+| 14 | First run: Opus on every dataset (93.1% mean, $26.50 for 2,697) | | step 1 |
+| 15 | Static: one model per dataset (92.8%, −8.8% cost; ARC → Luna, DROP → Sonnet, rest Opus) | static table drawn in the middle | step 2 |
+| 16 | Real traffic doesn't come labelled: Plan D on the mixed set (74.1% vs 72.9%, −51%) | b5 | step 2B |
+| 17 | Building the router, one version at a time | bm | |
+| 18 | Router v1 (86.3%, $13.20, −6.8 pp, 50.2% saved) | bv1 | step 3 |
+| 19 | Router v2 (91.4%, $22.84, −1.7 pp, 13.8% saved; ARC trade-off) | bv2, b4 | step 4 |
+| 20 | Router v3, the λ dial (L50 90.3% / $14.93; L80 92.5% / $22.91) | bv3, b8 | step 5 |
+| 21 | Same method, different curves: SQuAD, IFEval, BigCodeBench | b6 | |
+| 22 | Keep deciding: the cascade | b9 | step 6 |
+| 23 | Every version on one curve | b2 (points added) | |
+| 24 | Who judges the judge? | d7b | |
+| 25 | "Is X% less quality acceptable…? Where would you stop?" | b2 | |
+| 26 | The router is easy; the eval is the hard part (five takeaways) | b10 | |
+| 27 | Thank you (real) | | |
+
+Numbers on slides 14–23 are the recorded held-out figures (BENCHMARK.md, board files, `demo/data/live/plan.json`). When
+the live run lands (`demo/data/live/heldout-2026-11-30/summary.md`), slides 14, 15, 18–20, 22 and 23 switch to the live
+figures; the cascade has no figures until then.
+
+### Demo plot
+
+| step | what runs | how |
+|---|---|---|
+| 1 | Always-Opus on the nine held-out sets | live run `always_opus` reference / recorded arm |
+| 2 | Static router | `live_run.py` router `static` |
+| 2B | Plan D on the mixed set | `cli.py run --config headline --rule opus` (dev replay); held-out on b5 |
+| 3 | Router v1 | router `v1` |
+| 4 | Router v2 | router `v2` (`cli.py run --router v2` for the recorded replay) |
+| 5 | Router v3, L50 and L80 | routers `v3_L50`, `v3_L80` (`cli.py run` for the recorded replay) |
+| 6 | Cascade | router `cascade` |
+
+Offline/online switch in the demo UI: pending (reads `demo/data/live/<run>/` when recorded, Bedrock when live).
+
+### Timing (60 minutes)
+
+| slides | part | min |
+|---|---|---:|
+| 1–4 | hook, fake ending, agenda | 3 |
+| 5–8 | the problem | 8 |
+| 9–12 | the idea, datasets, board, the question | 6 |
+| 13–16 | static, first run, mixed traffic | 8 |
+| 17–20 | v1 → v2 → v3 | 12 |
+| 21–23 | curves, cascade, scoreboard | 9 |
+| 24 | judge | 4 |
+| 25–27 | close | 3 |
+| | Q&A | 7 |
+| | **total** | **60** |
 
 ---
+
+## Appendix: v8 beats (superseded order, evidence still valid)
 
 ## One-line thesis
 
