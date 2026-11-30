@@ -53,7 +53,9 @@ earlier turns as real Converse turns (`config.json datasets_v2.multi_turn_mode =
 ## 3. Pre-registered expectations (before any result)
 
 One generic system prompt (the approved v1 one), the same for every model; no model-tuned prompts. Judge = Opus 5.5,
-PASS/FAIL, one generic rubric per type (`RUBRICS_V2`, DRAFT pending Luca). **All six types are kept and reported**,
+PASS/FAIL, one generic rubric per type (`RUBRICS_V2`, DRAFT pending Luca). The sealed held-out was not scored,
+so these strings are not the pass rule of any committed result. Local metrics are in `demo/scorers_v2.py`.
+The frozen v3 router does not read them. **All six types are kept and reported**,
 including those where routing or Sonnet does not help; none is dropped after seeing results.
 
 | Type | Why chosen | Expected Opus − Sonnet medium | Expected cheap model (GPT-6 Luna none) |

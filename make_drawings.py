@@ -769,7 +769,7 @@ def b6():
         s.text(x + 70, y_at(gold) - 16, f"{gold:.1f}", 16, G)
         s.text(x + 120, y_at(opus) - 16, f"{opus:.1f}", 16, K)
         s.text(x + 90, 828, name, 18, K, weight=700)
-    s.note("v3 lambda, gold not judge-only. Audit flags SQuAD, IFEval, BigCodeBench POOR. Where it pays depends on the task and on lambda.", y=868)
+    s.note("v3 gold, not judge-only. Audit POOR: SQuAD, IFEval, BigCodeBench, DROP. Depends on the task and on lambda.", y=868)
     return s.save("b6-pending")
 
 
@@ -864,7 +864,7 @@ def bv2():
     lines = [
         (270, "what changed versus v1: 150 dev items, the 40 plus 110 new"),
         (315, "criteria v3, from prompts and dev outcomes · still never Sonnet"),
-        (360, "Opus if it beats Luna by more than max(1, 5% of the category)"),
+        (360, "Opus if it beats Luna by more than max(1, floor(5% of the category))"),
         (405, "held-out answers are the cached always-Luna or always-Opus answers"),
         (450, "BigCodeBench v2 is always-Opus: 92.9%, 0 pp, 0% saved"),
         (500, "the 88.9% / ~13% cheaper BigCodeBench row is v1, not this board"),
