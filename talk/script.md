@@ -244,7 +244,7 @@ Where we are. v1 left accuracy on the table, and never called Sonnet.
 
 What changed. 150 dev items. The 40 from v1, plus 110 new. No overlap with held-out.
 The categories, criteria v3, are derived by Sonnet 5.5 from the prompts and the dev outcomes.
-Opus if it beats Luna by more than max(1, 5% of the category).
+Opus if it beats Luna by more than max(1, floor(5% of the category)).
 Still only GPT-6 Luna or Opus 5.5 medium. Never Sonnet.
 Routed held-out answers are the cached always-Luna or always-Opus answers.
 v1 routed answers were fresh draws, so part of any gap is noise.

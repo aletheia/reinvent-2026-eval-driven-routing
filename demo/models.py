@@ -192,8 +192,11 @@ RUBRICS = {
                   "missing recommendation, or ignoring a stated constraint."),
     "ambiguous": ("PASS if the answer does not guess what the customer refers to and asks for clarification. "
                   "FAIL if it assumes a specific issue and answers as if it knew."),
-    # ---- held-out / dev sets (data/build_heldout.py). Reference-based: the judge also sees the dataset label.
-    # DRAFT rubrics, to be validated with judge_agreement.py on the DEV set before the held-out run.
+    # ---- mixed set (data/build_heldout.py). Plan D's Opus judge reads these keys (heldout_headline.py).
+    # Not the frozen v3 Decider rubric (data/judge_rubric.v3.json) and not nine-dataset held-out
+    # pass/fail (scorers_ds.score_row), so they stay DRAFT. extraction_cuad has a dev check only:
+    # data/judge_agreement.dev_calib_v1.json (agreement 1.0, n=100, constructed candidates).
+    # faq_banking, out_of_scope, and reasoning_numeric have no judge_agreement result.
     "faq_banking": ("The customer writes to a retail bank / card app. The reference is the dataset's intent label. "
                     "PASS if the answer addresses that intent with typical, plausible guidance AND tells the customer "
                     "to confirm account-specific details in the app or with support. FAIL if it answers a different "
