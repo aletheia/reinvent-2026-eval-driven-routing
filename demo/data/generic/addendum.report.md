@@ -7,6 +7,7 @@ Same generic prompt, same 360 dev items, same Sol judging as the 26-cell matrix;
 | haiku-5.5:off | 71.9% | 71.9% | $0.053 | 1.3 | 3.3 | clean | 70% | 69% | 98% | 52% | 0 | 0 |
 | haiku-5.5:low | 73.3% | 73.3% | $0.073 | 1.8 | 4.0 | clean | 71% | 80% | 98% | 46% | 0 | 111 |
 | haiku-5.5:medium | 72.5% | 72.5% | $0.087 | 1.9 | 5.7 | clean | 72% | 78% | 99% | 41% | 0 | 269 |
+| haiku-5.5:high | 71.9% | 71.9% | $0.104 | 2.4 | 5.9 | clean | 72% | 75% | 99% | 42% | 0 | 346 |
 
 ## Sol and Opus 5.5 as judges
 
@@ -17,6 +18,7 @@ Same judge prompt (models.judge) for both; Opus 5.5 setup of opus_judge.py (us. 
 | haiku-5.5:off | 360 | 71.9% | 65.0% | 60.6% | 84.2% | 0.64 | $0.960 | $2.702 |
 | haiku-5.5:low | 360 | 73.3% | 66.9% | 64.4% | 88.6% | 0.73 | $1.006 | $2.732 |
 | haiku-5.5:medium | 360 | 72.5% | 66.4% | 63.9% | 88.9% | 0.74 | $1.007 | $2.748 |
+| haiku-5.5:high | 360 | 71.9% | 66.7% | 62.5% | 86.4% | 0.68 | $1.020 | $2.802 |
 | gpt-5.6-luna:none (existing) | 360 | 73.1% | 64.4% | 61.7% | 85.8% | 0.67 | $0.862 | $2.537 |
 | gpt-5.6-luna:low (existing) | 360 | 73.9% | 64.2% | 61.9% | 85.8% | 0.67 | $0.845 | $2.544 |
 | gpt-5.6-luna:medium (existing) | 360 | 72.5% | 61.7% | 60.0% | 85.8% | 0.68 | $0.910 | $2.555 |
@@ -29,4 +31,4 @@ Same judge prompt (models.judge) for both; Opus 5.5 setup of opus_judge.py (us. 
 | haiku-4.5:budget_1024 (existing) | 360 | 61.7% | 56.9% | 54.4% | 90.3% | 0.80 | $1.036 | $2.722 |
 | haiku-4.5:budget_4096 (existing) | 360 | 59.4% | 56.9% | 52.2% | 88.1% | 0.75 | $1.046 | $2.731 |
 
-New ledger spend for the addendum: $11.52 of a $15.00 cap (ledger start $299.16).
+New ledger spend for the addendum: $15.51 of a $20.00 cap (ledger start $299.16).

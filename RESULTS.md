@@ -37,6 +37,7 @@ Same generic prompt for every cell, 360 dev items per cell. Cost is answer token
 | **Opus 5.5 medium (reference)** | 72.5% | 72.5% | $3.811 | 4.2 | 78% | 82% | 100% | 28% |
 | Haiku 5.5 medium (added 2026-11-29) | 72.5% | 72.5% | $0.087 | 1.9 | 72% | 78% | 99% | 41% |
 | Haiku 5.5 off (added 2026-11-29) | 71.9% | 71.9% | $0.053 | 1.3 | 70% | 69% | 98% | 52% |
+| Haiku 5.5 high (added 2026-11-29) | 71.9% | 71.9% | $0.104 | 2.4 | 72% | 75% | 99% | 42% |
 | GPT-5.6 Luna high | 65.3% | 76.1% | $0.109 | 1.1 | 61% | 55% | 100% | 48% |
 | GPT-6 Luna none | 65.0% | 74.4% | $0.024 | 0.8 | 52% | 59% | 95% | 60% |
 | GPT-5.6 Terra high | 65.0% | 75.8% | $0.837 | 1.2 | 57% | 60% | 100% | 46% |
@@ -60,7 +61,7 @@ Same generic prompt for every cell, 360 dev items per cell. Cost is answer token
 
 Higher reasoning levels did not buy quality (Opus low = medium = 72.5%).
 
-**Haiku 5.5, added 2026-11-29.** Three Haiku 5.5 cells were added after the original 26 (Luca, re:Invent room: "Now redo the tests with Haiku and different levels of thinking"): thinking off, and adaptive thinking at effort low and medium. Same generic prompt, same 360 dev items, same Sol judging, same clean latency pass (80 measured items, 10 warm-up). Haiku 5.5 has effort levels, not the thinking budgets of Haiku 4.5, so its levels are not one-to-one with the Haiku 4.5 rows. Effort high was not run: with both judges it would have crossed the $15 cap for this work. These cells are not part of the 26-cell analyses (frontier, router, sections 3 and 5). Source: [demo/data/generic/addendum.report.md](demo/data/generic/addendum.report.md).
+**Haiku 5.5, added 2026-11-29.** Four Haiku 5.5 cells were added after the original 26 (Luca, re:Invent room: "Now redo the tests with Haiku and different levels of thinking"): thinking off, and adaptive thinking at effort low, medium and high. Same generic prompt, same 360 dev items, same Sol judging, same clean latency pass (80 measured items, 10 warm-up). Haiku 5.5 has effort levels, not the thinking budgets of Haiku 4.5, so its levels are not one-to-one with the Haiku 4.5 rows. These cells are not part of the 26-cell analyses (frontier, router, sections 3 and 5). Source: [demo/data/generic/addendum.report.md](demo/data/generic/addendum.report.md).
 
 ## 3. The router (classifier)
 
@@ -91,6 +92,7 @@ Sol and Opus agree on 86.3% of verdicts (κ 0.69), but not on out-of-scope:
 | Haiku 5.5 off | 71.9% | 65.0% | 84.2% | 0.64 |
 | Haiku 5.5 low | 73.3% | 66.9% | 88.6% | 0.73 |
 | Haiku 5.5 medium | 72.5% | 66.4% | 88.9% | 0.74 |
+| Haiku 5.5 high | 71.9% | 66.7% | 86.4% | 0.68 |
 | GPT-6 Luna none | 74.4% | 61.7% | 82.2% | 0.60 |
 | GPT-5.6 Luna high | 76.1% | 63.9% | 83.9% | 0.62 |
 | Haiku 4.5 off | 62.5% | 56.4% | 87.8% | 0.75 |

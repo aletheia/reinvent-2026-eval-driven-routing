@@ -28,11 +28,11 @@
  ],
  "total": 4.3521992,
  "total_with_margin_25pct": 5.440249000000001,
- "spent": 299.1695208100019,
+ "spent": 310.6863720100039,
  "cap": 700.0,
- "remaining": 400.8304791899981,
- "fits": false,
- "addendum_cap": 5.0,
- "addendum_spent": 0.005716800000016065,
- "addendum_remaining": 4.994283199999984
+ "remaining": 389.3136279899961,
+ "fits": true,
+ "addendum_cap": 20.0,
+ "addendum_spent": 11.522568000001968,
+ "addendum_remaining": 8.477431999998032
 }

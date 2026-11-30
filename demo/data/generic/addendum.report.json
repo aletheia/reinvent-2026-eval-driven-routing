@@ -1,8 +1,8 @@
 {
  "_label": "Addendum cells (dev, generic prompt), NOT part of the 26-cell analyses. Quality = Sol verdict.",
  "ledger_start_usd": 299.1638040100019,
- "cap_usd": 15.0,
- "new_spend_usd": 11.522568000001968,
+ "cap_usd": 20.0,
+ "new_spend_usd": 15.506508700001973,
  "cells": [
   {
    "cell": "haiku-5.5:off",
@@ -171,6 +171,62 @@
    "kappa": 0.739328771586836,
    "sol_judge_usd_cell": 1.006916,
    "opus_judge_usd_cell": 2.7481872000000003
+  },
+  {
+   "cell": "haiku-5.5:high",
+   "model": "haiku-5.5",
+   "class": "small",
+   "level": "high",
+   "n": 360,
+   "quality_final": 0.7194444444444444,
+   "quality_sol": 0.7194444444444444,
+   "cost_answers_per_360": 0.10416139999999999,
+   "out_tokens_median": 410.0,
+   "p50_ms": 2400.7,
+   "p95_ms": 5858.659999999997,
+   "n_latency": 80,
+   "warmup_excluded": 280,
+   "retried": 0,
+   "max_tokens_stops": 0,
+   "by_slice": {
+    "faq": {
+     "quality_final": 0.7166666666666667,
+     "p50_ms": 3453.9,
+     "p95_ms": 4866.090000000001,
+     "n_latency": 20
+    },
+    "extraction": {
+     "quality_final": 0.75,
+     "p50_ms": 2536.75,
+     "p95_ms": 7854.525000000001,
+     "n_latency": 20
+    },
+    "reasoning": {
+     "quality_final": 0.9875,
+     "p50_ms": 1366.8,
+     "p95_ms": 2965.105000000001,
+     "n_latency": 20
+    },
+    "out_of_scope": {
+     "quality_final": 0.425,
+     "p50_ms": 2646.85,
+     "p95_ms": 6825.34,
+     "n_latency": 20
+    }
+   },
+   "latency_source": "clean",
+   "sol_judge_usd": 1.019868,
+   "ministral_usd": 0.0320156,
+   "thinking_answers": 346,
+   "n_two_judges": 360,
+   "opus_unparseable": 0,
+   "sol_score": 0.7194444444444444,
+   "opus_score": 0.6666666666666666,
+   "both_score": 0.625,
+   "agreement": 0.8638888888888889,
+   "kappa": 0.6811279826464209,
+   "sol_judge_usd_cell": 1.019868,
+   "opus_judge_usd_cell": 2.8019816
   }
  ],
  "comparison_two_judges": [
