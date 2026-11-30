@@ -6,7 +6,7 @@ AWS re:Invent 2026 · chalk talk · Level 300 · Wednesday 2 December 2026 · 60
 
 ## v9 storyline (30 Nov 2026): problem first, then the router built live
 
-Agreed with Luca on 30 Nov. Deck: `talk/COM322.pptx` (28 slides, built by `talk/build_deck.py`; speaker notes carry the
+Agreed with Luca on 30 Nov. Deck: `talk/COM322.pptx` (29 slides, built by `talk/build_deck.py`; speaker notes carry the
 source of every number). Live runs: `demo/LIVE-RUNS.md`. The v8 beats below are kept as an appendix for their
 evidence and wording, but the order and framing here supersede them.
 
@@ -14,14 +14,16 @@ evidence and wording, but the order and framing here supersede them.
 
 - Open on the problem (frontier-model overuse and the flat tier), not on the method.
 - Bias + flat tier are one slide (slides 6 and 7 of the first draft merged).
-- **Solution #1, "route statically" = everything to Opus** (decided 30 Nov 14:20): without the traffic in advance, the
-  only static rule you can set is the safe model. It is demo step 1 (93.1%, $26.50 for 2,697 answers). The live run's
-  `static` router is all-Opus (`demo/data/live/static.frozen.json`).
-- **Per-dataset choice = hindsight**, shown with its number and the comment that it is not affordable: frozen on dev
-  (cheapest model within 2 pp of the best), it gives 92.8% at −8.8% cost (ARC → Luna, DROP → Sonnet), but it needs
-  to know every request's type and the traffic in advance. Hollow point on the curve. $0 replay, not a live run.
-- Always-Sonnet is the eval-informed static point (86.3%, $8.81): v1 is worse than it (same accuracy, 50% more cost).
-  The curve slide says it: no version wins everywhere, v3 is a dial (two points), not a winner.
+- **Baseline = everything to Opus** (demo step 1): the habit from the opening, measured (93.1%, $26.50 for 2,697).
+- **Solution #1, "route statically" = one model for everything, chosen by an eval on a representative sample** (demo
+  step 2): Luna 73.9% / $0.19, Sonnet 86.3% / $8.81 (−6.8 pp, 67% cheaper), Opus 93.1% / $26.50. It needs a sample, not
+  every message. Mixed set: Sonnet ties Opus (72.7% vs 72.9%) at −64%. The live run's `static` router takes a
+  dataset → model mapping set by the user (`STATIC_MAP=arc=luna,drop=sonnet` or `all=sonnet`; unmapped datasets use
+  the dev default), frozen with a hash; a second mapping needs a new run id.
+- **Per-dataset choice = hindsight**, shown with its number and the comment that it is not affordable: 92.8% at −8.8%
+  (ARC → Luna, DROP → Sonnet) needs every request's type and the traffic in advance. Hollow point on the curve.
+- v1 is worse than static Sonnet (same accuracy, 50% more cost). The curve slide (cost axis reversed, best = up-right)
+  says it: no version wins everywhere, v3 is a dial (two points), not a winner.
 - Plan D (mixed set) follows as "real traffic doesn't come labelled": the first step that needs a classifier.
 - Router versions unfold in order v1 → v2 → v3 (board `bm`, `bv1`, `bv2`, `bv3`, `b8`); ARC (`b4`) moves inside v2.
 - The cascade stays and runs in the demo (`demo/src/routing_demo/routers/live_cascade.py`, design `docs/DESIGN-eval-driven-cascade.md`).
@@ -47,36 +49,38 @@ evidence and wording, but the order and framing here supersede them.
 | 11 | Board placeholder: request on the left, Luna / Sonnet / Opus on the right, empty middle (say nothing) | new: empty board | |
 | 12 | "The solution is a router. How should we route requests?" | b3 | |
 | 13 | Solution #1: route statically | | |
-| 14 | Route statically: everything to Opus (93.1% mean, $26.50 for 2,697) | all arrows to Opus | step 1 |
-| 15 | Per dataset? Only with hindsight (92.8%, −8.8%; not affordable: questions unknown in advance) | | |
-| 16 | Real traffic doesn't come labelled: Plan D on the mixed set (74.1% vs 72.9%, −51%) | b5 | step 2 |
-| 17 | Building the router, one version at a time | bm | |
-| 18 | How to read the next slides (Luna/Sonnet/Opus, dev/held-out, freeze + hash, gold/judge, Decider, λ, L50/L80, pp, L/S/O) | | |
-| 19 | Router v1: same accuracy as always-Sonnet at 50% more cost | bv1 | step 3 |
-| 20 | Router v2: close to Opus, only 13.8% cheaper; ARC trade-off | bv2, b4 | step 4 |
-| 21 | Router v3: a dial, not a winner (L50 / L80) | bv3, b8 | step 5 |
-| 22 | Same method, different curves: SQuAD, IFEval, BigCodeBench | b6 | |
-| 23 | Keep deciding: the cascade | b9 | step 6 |
-| 24 | No version wins: you pick the point (frontier, v1 dominated, hindsight hollow) | b2 (points added) | |
-| 25 | Who judges the judge? | d7b | |
-| 26 | "Is X% less quality acceptable…? Where would you stop?" | b2 | |
-| 27 | The router is easy; the eval is the hard part (five takeaways) | b10 | |
-| 28 | Thank you (real) | | |
+| 14 | Baseline: everything to Opus (93.1% mean, $26.50 for 2,697) | all arrows to Opus | step 1 |
+| 15 | Route statically: one model for everything (Luna / Sonnet / Opus cards) | one arrow to the chosen model | step 2 |
+| 16 | Per dataset? Only with hindsight (92.8%, −8.8%; not affordable: questions unknown in advance) | | |
+| 17 | Real traffic doesn't come labelled: Plan D on the mixed set (74.1% vs 72.9%, −51%) | b5 | step 3 |
+| 18 | Building the router, one version at a time | bm | |
+| 19 | How to read the next slides (glossary) | | |
+| 20 | Router v1: same accuracy as static Sonnet at 50% more cost | bv1 | step 4 |
+| 21 | Router v2: close to Opus, only 13.8% cheaper; ARC trade-off | bv2, b4 | step 5 |
+| 22 | Router v3: a dial, not a winner (L50 / L80) | bv3, b8 | step 6 |
+| 23 | Same method, different curves: SQuAD, IFEval, BigCodeBench | b6 | |
+| 24 | Keep deciding: the cascade | b9 | step 7 |
+| 25 | No version wins: you pick the point (cost axis reversed, best = up-right) | b2 (points added) | |
+| 26 | Who judges the judge? | d7b | |
+| 27 | "Is X% less quality acceptable…? Where would you stop?" | b2 | |
+| 28 | The router is easy; the eval is the hard part (five takeaways) | b10 | |
+| 29 | Thank you (real) | | |
 
-Numbers on slides 14–24 are the recorded held-out figures (BENCHMARK.md, board files, `demo/data/live/plan.json`). When
-the live run lands (`demo/data/live/heldout-2026-11-30/summary.md`), slides 14, 19–21, 23 and 24 switch to the live
+Numbers on slides 14–25 are the recorded held-out figures (BENCHMARK.md, board files, `demo/data/live/plan.json`). When
+the live run lands (`demo/data/live/heldout-2026-11-30/summary.md`), slides 14, 15, 20–22, 24 and 25 switch to the live
 figures; the cascade has no figures until then.
 
 ### Demo plot
 
 | step | what runs | how |
 |---|---|---|
-| 1 | Static: everything to Opus, nine held-out sets | router `static` (= all Opus) |
-| 2 | Plan D on the mixed set | `cli.py run --config headline --rule opus` (dev replay); held-out on b5 |
-| 3 | Router v1 | router `v1` |
-| 4 | Router v2 | router `v2` (`cli.py run --router v2` for the recorded replay) |
-| 5 | Router v3, L50 and L80 | routers `v3_L50`, `v3_L80` (`cli.py run` for the recorded replay) |
-| 6 | Cascade | router `cascade` |
+| 1 | Baseline: everything to Opus, nine held-out sets | recorded always-Opus arm; live: `ROUTERS=static STATIC_MAP=all=opus` |
+| 2 | Static: one model for everything (the eval-chosen model) | live router `static` with `STATIC_MAP` (e.g. `all=sonnet`) |
+| 3 | Plan D on the mixed set | `cli.py run --config headline --rule opus` (dev replay); held-out on b5 |
+| 4 | Router v1 | router `v1` |
+| 5 | Router v2 | router `v2` (`cli.py run --router v2` for the recorded replay) |
+| 6 | Router v3, L50 and L80 | routers `v3_L50`, `v3_L80` (`cli.py run` for the recorded replay) |
+| 7 | Cascade | router `cascade` |
 
 Offline/online switch in the demo UI: pending (reads `demo/data/live/<run>/` when recorded, Bedrock when live).
 
@@ -87,11 +91,11 @@ Offline/online switch in the demo UI: pending (reads `demo/data/live/<run>/` whe
 | 1–4 | hook, fake ending, agenda | 3 |
 | 5–8 | the problem | 8 |
 | 9–12 | the idea, datasets, board, the question | 6 |
-| 13–16 | static (all Opus), hindsight, mixed traffic | 8 |
-| 17–21 | glossary, v1 → v2 → v3 | 12 |
-| 22–24 | curves, cascade, scoreboard | 9 |
-| 25 | judge | 4 |
-| 26–28 | close | 3 |
+| 13–17 | baseline, static, hindsight, mixed traffic | 9 |
+| 18–22 | glossary, v1 → v2 → v3 | 12 |
+| 23–25 | curves, cascade, scoreboard | 8 |
+| 26 | judge | 4 |
+| 27–29 | close | 3 |
 | | Q&A | 7 |
 | | **total** | **60** |
 

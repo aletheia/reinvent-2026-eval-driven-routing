@@ -300,8 +300,8 @@ s = new("Section Header", "Solution #1: route statically", notes=(
     "Static = decided before any traffic is seen: every request goes to the model you trust, Opus. No routing at all."))
 
 # 14 — first run, Opus on everything
-s = new("Title Only", "Route statically: everything to Opus", notes=(
-    "Static routing = no routing: before you see the traffic, the only safe static rule is the largest model. Held-out, recorded always-Opus arm (Opus 5.5 medium), 2,697 items. Source: BENCHMARK.md, 'Pass rates, all four "
+s = new("Title Only", "Baseline: everything to Opus", notes=(
+    "The habit from slide 5, measured: every request to the largest model. Everything after is compared with this. Held-out, recorded always-Opus arm (Opus 5.5 medium), 2,697 items. Source: BENCHMARK.md, 'Pass rates, all four "
     "arms' and 'Held-out, nine datasets'. Mixed set: board b5 (Plan D held-out, 1,350 items, Opus judge)."))
 demo_tag(s, 1)
 cd = CategoryChartData()
@@ -329,7 +329,28 @@ ch.category_axis.format.line.color.rgb = MUTED
 stat(s, 9.2, 2.1, 3.7, "93.1%", "mean pass rate, nine datasets", color=WHITE)
 stat(s, 9.2, 3.65, 3.7, "$26.50", "for 2,697 answers", color=ORANGE)
 text(s, 9.2, 5.25, 3.7, 1.0, [[("Mixed set: ", {"bold": True}), ("72.9% for $13.84 (1,350 answers)", {})],
-                              [("The safe default, at full price.", {"color": ORANGE, "bold": True})]], size=14, color=GREY)
+                              [("The habit, at full price.", {"color": ORANGE, "bold": True})]], size=14, color=GREY)
+
+# 15a — route statically: one model for everything
+s = new("Title Only", "Route statically: one model for everything", notes=(
+    "Solution #1. Pick one model for all traffic from an eval on a representative sample: no router, no per-request "
+    "decision. It does not need every message in advance, only a sample. The three options are the recorded always-arms "
+    "on the nine held-out sets (BENCHMARK.md 'Held-out, nine datasets'); mixed set from board b5. Which one you freeze "
+    "is your point on the curve. Demo: cli.py run --config always-sonnet / always-opus (mixed dev replay)."))
+demo_tag(s, 2)
+OPTS = [("Luna", "73.9%", "$0.19", "−19.2 pp", "99% cheaper", GREY, CARD),
+        ("Sonnet", "86.3%", "$8.81", "−6.8 pp", "67% cheaper", ORANGE, RGBColor(0x33, 0x22, 0x15)),
+        ("Opus", "93.1%", "$26.50", "baseline", "", GREY, CARD)]
+for k, (m, acc, usd, gap, cheaper, col, fill) in enumerate(OPTS):
+    x = X0 + k * 4.26
+    box(s, x, 2.0, 4.06, 2.75, fill, line=col if m == "Sonnet" else None)
+    text(s, x + 0.25, 2.15, 3.6, 0.5, f"Always {m}", size=20, bold=True, color=col if m == "Sonnet" else WHITE)
+    stat(s, x + 0.25, 2.7, 1.8, acc, "pass rate", color=WHITE, size=36)
+    stat(s, x + 2.1, 2.7, 1.8, usd, "2,697 answers", color=ORANGE if m != "Luna" else GREEN, size=36)
+    text(s, x + 0.25, 4.15, 3.6, 0.4, f"{gap}   {cheaper}".strip(), size=14, bold=True, color=GREY)
+text(s, X0, 5.0, W, 1.3, [[("Needs a representative sample, not every message. ", {"bold": True}),
+                          ("The model you freeze is your point on the curve.", {})],
+                         [("Mixed set: Sonnet ties Opus, 72.7% vs 72.9%, at −64% cost.", {"color": GREY})]], size=16)
 
 # 15 — why not choose per dataset
 s = new("Title Only", "Per dataset? Only with hindsight", notes=(
@@ -359,7 +380,7 @@ s = new("Title Only", "Real traffic doesn't come labelled", notes=(
     "A fixed type→model table, but a Decider predicts the type: FAQ, reasoning, out-of-scope → Sonnet; extraction → "
     "Sonnet if the Decider is ≥ 0.90 confident, else Opus. The interval includes zero: a tie, not a win. "
     "Judging adds ≈ $10.7 per arm on top. Demo: cli.py run --config headline --rule opus."))
-demo_tag(s, 2)
+demo_tag(s, 3)
 rows = [["mixed held-out, 1,350", "quality", "answers $", "p50"],
         ["routed (Sonnet; Opus if extraction is unsure)", "74.1%", "$6.74", "3.2 s"],
         ["always Opus", "72.9%", "$13.84", "5.1 s"],
@@ -397,12 +418,12 @@ for i, (term, meaning) in enumerate(TERMS):
     text(s, X0 + 3.6, y + 0.11, 8.8, 0.35, meaning, size=13, color=WHITE)
 
 VERS = [
-    ("Router v1: Luna or Opus, from 40 dev items", 3, "86.3%", "$13.20", "6.8 pp", "50.2%", "42.8%", "53.5 / 0 / 46.5",
+    ("Router v1: Luna or Opus, from 40 dev items", 4, "86.3%", "$13.20", "6.8 pp", "50.2%", "42.8%", "53.5 / 0 / 46.5",
      ["Per category, Opus only if it passed more than one more dev item than Luna.",
       "Never Sonnet. Frozen before any held-out answer."],
-     "Same accuracy as always-Sonnet (86.3%) at 50% more cost: 40 dev items picked the wrong model.",
+     "Same accuracy as the static Sonnet choice (86.3%) at 50% more cost: 40 dev items picked the wrong model.",
      "Board bv1-router. Freeze bfa56b9 / b7d1b9b, held-out 140c1b7. Live: live_run.py --router v1."),
-    ("Router v2: same question, 150 dev items", 4, "91.4%", "$22.84", "1.7 pp", "13.8%", "17.7%", "24.0 / 0 / 76.0",
+    ("Router v2: same question, 150 dev items", 5, "91.4%", "$22.84", "1.7 pp", "13.8%", "17.7%", "24.0 / 0 / 76.0",
      ["Opus if it beats Luna by more than max(1, 5% of the category).",
       "More evidence: Opus wins almost everywhere."],
      "Close to Opus quality, but only 13.8% cheaper. ARC: all to Luna, 97.3% vs 99.7%, ~135× cheaper.",
@@ -423,7 +444,7 @@ for title, step, acc, usd, gave, saved, p50, mix, rule, take, note in VERS:
 s = new("Title Only", "Router v3: a dial, not a winner", notes=(
     "Board bv3-router. Pre-register 05c6181, freeze 42b2f8f, held-out ffe39d7. λ = USD per 1,000 answers per accuracy "
     "point, set on dev. L80 = L86 on gold. Demo: cli.py run (default L50 and L80). BENCHMARK.md 'Router v3'."))
-demo_tag(s, 5)
+demo_tag(s, 6)
 card(s, X0, 2.05, 4.3, 4.1, "The rule", [
     "Adds Sonnet to the pool.",
     "Keep the cheapest model unless a pricier one buys accuracy at no more than λ per point.",
@@ -458,7 +479,7 @@ s = new("Title Only", "Keep deciding: the cascade", notes=(
     "DeepSeek V3.2 (another family; it sees request + answer, never the gold), τ1/τ2 tuned on pooled dev150 checks "
     "and frozen (data/live/cascade.frozen.json). Rule: lowest dev cost with dev accuracy ≥ always-Sonnet. "
     "BigCodeBench uses the same check, not the unit tests (they are the gold). Results come from the live run."))
-demo_tag(s, 6)
+demo_tag(s, 7)
 steps = [("Luna", GREEN), ("check", GREY), ("Sonnet", WHITE), ("check", GREY), ("Opus", ORANGE)]
 for i, (t, col) in enumerate(steps):
     x = X0 + i * 2.55
@@ -479,12 +500,12 @@ card(s, 6.81, 3.95, 6.15, 2.2, "What it costs", ["Every request pays a check; es
 
 # 23 — the scoreboard
 s = new("Title Only", "No version wins: you pick the point", notes=(
-    "Held-out, nine datasets, 2,697 items; x = answer cost, y = unweighted mean pass rate (BENCHMARK.md 'Held-out, "
+    "Held-out, nine datasets, 2,697 items; x = answer cost, reversed ($30 on the left, $0 on the right), y = unweighted mean pass rate (BENCHMARK.md 'Held-out, "
     "nine datasets'). The line joins the points nothing beats on both cost and accuracy. v1 is the only point beaten on "
-    "both axes, by always-Sonnet. Opus is the static choice. Cascade added after the live run."))
+    "both axes, by static Sonnet. Grey points are the static single-model choices; Opus is the baseline. Cascade added after the live run."))
 pts = [("Luna", 0.19, 73.9), ("Sonnet", 8.81, 86.3), ("v3 L50", 14.93, 90.3), ("v2", 22.84, 91.4), ("v3 L80", 22.91, 92.5),
-       ("Opus = static", 26.50, 93.1), ("v1", 13.20, 86.3), ("hindsight", 24.17, 92.8)]
-FRONT = ["Luna", "Sonnet", "v3 L50", "v2", "v3 L80", "Opus = static"]
+       ("Opus (baseline)", 26.50, 93.1), ("v1", 13.20, 86.3), ("hindsight", 24.17, 92.8)]
+FRONT = ["Luna", "Sonnet", "v3 L50", "v2", "v3 L80", "Opus (baseline)"]
 xy = XyChartData()
 fr = xy.add_series("frontier")
 for n, x, y in pts:
@@ -500,13 +521,13 @@ sers[0].format.line.color.rgb = MUTED
 sers[0].format.line.width = Pt(1.5)
 sers[0].format.line.dash_style = 4
 sers[0].smooth = False
-POS = {"hindsight": XL_LABEL_POSITION.ABOVE, "Opus = static": XL_LABEL_POSITION.BELOW, "v3 L80": XL_LABEL_POSITION.LEFT, "v2": XL_LABEL_POSITION.BELOW,
+POS = {"hindsight": XL_LABEL_POSITION.ABOVE, "Opus (baseline)": XL_LABEL_POSITION.BELOW, "v3 L80": XL_LABEL_POSITION.RIGHT, "v2": XL_LABEL_POSITION.BELOW,
        "v1": XL_LABEL_POSITION.BELOW}
 for ser, (n, _, _) in zip(sers[1:], pts):
     ser.format.line.fill.background()
     ser.marker.style = 8
     ser.marker.size = 12
-    col = {"v1": RED, "Luna": GREY, "Sonnet": GREY, "Opus = static": GREY}.get(n, ORANGE)
+    col = {"v1": RED, "Luna": GREY, "Sonnet": GREY, "Opus (baseline)": GREY}.get(n, ORANGE)
     if n == "hindsight":
         ser.marker.format.fill.background()
         ser.marker.format.line.color.rgb = GREY
@@ -518,12 +539,15 @@ for ser, (n, _, _) in zip(sers[1:], pts):
     pt = ser.points[0]
     pt.data_label.has_text_frame = True
     pt.data_label.text_frame.text = n
-    pt.data_label.position = POS.get(n, XL_LABEL_POSITION.RIGHT)
+    pt.data_label.position = POS.get(n, XL_LABEL_POSITION.LEFT)
     pt.data_label.font.size = Pt(12)
     pt.data_label.font.color.rgb = WHITE
 va, ca = ch.value_axis, ch.category_axis
 va.minimum_scale, va.maximum_scale = 70, 95
-ca.minimum_scale, ca.maximum_scale = 0, 28
+ca.minimum_scale, ca.maximum_scale = 0, 30
+ca.reverse_order = True
+from pptx.enum.chart import XL_AXIS_CROSSES
+ca.crosses = XL_AXIS_CROSSES.MAXIMUM  # y axis stays on the left, at $30
 for ax in (va, ca):
     ax.has_major_gridlines = False
     ax.tick_labels.font.color.rgb = GREY
@@ -533,8 +557,9 @@ ca.tick_labels.number_format = '"$"0'
 ca.tick_labels.number_format_is_linked = False
 va.tick_labels.number_format = '0"%"'
 va.tick_labels.number_format_is_linked = False
-text(s, 9.7, 2.1, 3.26, 4.3, [[("Up and to the left is better.", {"bold": True})],
-                              [("v1: ", {"bold": True, "color": RED}), ("same accuracy as always-Sonnet, 50% more cost.", {})],
+text(s, 9.7, 2.1, 3.26, 4.3, [[("Up and to the right is better.", {"bold": True})],
+                              [("Grey: one model for everything (static).", {"color": GREY})],
+                              [("v1: ", {"bold": True, "color": RED}), ("same accuracy as static Sonnet, 50% more cost.", {})],
                               [("v3 L50 and L80: ", {"bold": True, "color": ORANGE}), ("two points on the line, not one winner.", {})],
                               [("Hollow: per-dataset hindsight, not reachable live.", {"color": GREY, "size": 13})],
                               [("Cascade: added after the live run.", {"color": GREY, "size": 13})]], size=15)
