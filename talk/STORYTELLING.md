@@ -57,7 +57,7 @@ evidence and wording, but the order and framing here supersede them.
 | 19 | How to read the next slides (glossary) | | |
 | 20 | Router v1: same accuracy as static Sonnet at 50% more cost | bv1 | step 4 |
 | 21 | Router v2: close to Opus, only 13.8% cheaper; ARC trade-off | bv2, b4 | step 5 |
-| 22 | Router v3: a dial, not a winner (L50 / L80) | bv3, b8 | step 6 |
+| 22 | Router v3: you set the price of accuracy (λ = $ per 1,000 answers per accuracy point; L50 / L80) | bv3, b8 | step 6 |
 | 23 | Same method, different curves: SQuAD, IFEval, BigCodeBench | b6 | |
 | 24 | Keep deciding: the cascade | b9 | step 7 |
 | 25 | No version wins: you pick the point (cost axis reversed, best = up-right) | b2 (points added) | |

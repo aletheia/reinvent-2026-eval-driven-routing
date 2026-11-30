@@ -441,10 +441,14 @@ for title, step, acc, usd, gave, saved, p50, mix, rule, take, note in VERS:
          head_size=16, accent=GREEN)
 
 # 20 — v3
-s = new("Title Only", "Router v3: a dial, not a winner", notes=(
+s = new("Title Only", "Router v3: you set the price of accuracy", notes=(
+    "Idea: instead of a fixed margin, a human sets λ, the dollars per 1,000 answers they accept to pay for one more "
+    "accuracy point. Each λ gives a different frozen router: L50 is cheaper, L80 is more accurate. Neither wins; you pick one. "
     "Board bv3-router. Pre-register 05c6181, freeze 42b2f8f, held-out ffe39d7. λ = USD per 1,000 answers per accuracy "
     "point, set on dev. L80 = L86 on gold. Demo: cli.py run (default L50 and L80). BENCHMARK.md 'Router v3'."))
 demo_tag(s, 6)
+text(s, X0, 1.62, W, 0.4, [[("λ = what one more accuracy point is worth to you, in $ per 1,000 answers. ", {"color": WHITE}),
+                           ("Each λ freezes a different router.", {"color": ORANGE, "bold": True})]], size=16)
 card(s, X0, 2.05, 4.3, 4.1, "The rule", [
     "Adds Sonnet to the pool.",
     "Keep the cheapest model unless a pricier one buys accuracy at no more than λ per point.",
