@@ -310,6 +310,11 @@ cd.add_series("Opus 5.5 pass rate", (99.7, 88.0, 94.0, 92.9, 92.7, 98.3, 89.7, 9
 gf = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(X0), Inches(2.0), Inches(8.4), Inches(4.4), cd)
 ch = gf.chart
 style_chart(ch)
+ch.has_title = True
+ch.chart_title.text_frame.text = "Opus 5.5 pass rate, held-out"
+for run in ch.chart_title.text_frame.paragraphs[0].runs:
+    run.font.size = Pt(13)
+    run.font.color.rgb = GREY
 pl = ch.plots[0]
 pl.gap_width = 60
 pl.has_data_labels = True
@@ -544,8 +549,10 @@ for ser, (n, _, _) in zip(sers[1:], pts):
     pt.data_label.has_text_frame = True
     pt.data_label.text_frame.text = n
     pt.data_label.position = POS.get(n, XL_LABEL_POSITION.LEFT)
-    pt.data_label.font.size = Pt(12)
-    pt.data_label.font.color.rgb = WHITE
+    for para in pt.data_label.text_frame.paragraphs:  # rich-text labels: colour the runs, or PowerPoint draws them black
+        for run in para.runs:
+            run.font.size = Pt(12)
+            run.font.color.rgb = WHITE
 va, ca = ch.value_axis, ch.category_axis
 va.minimum_scale, va.maximum_scale = 70, 95
 ca.minimum_scale, ca.maximum_scale = 0, 30
