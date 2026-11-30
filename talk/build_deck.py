@@ -279,42 +279,50 @@ card(s, 6.81, 2.1, 6.15, 3.9, "Regulated workloads", [
     "Where a provider's direct plans don't meet those terms, you run the models through your cloud account.",
     "That account bills per token, by model."], accent=BLUE)
 
-# 7 — stay on the flat tier: burn rate
+# 7 — stay on the flat tier: real burn, real limits
 s = new("Title Only", "What if I want to stay on the flat tier?", notes=(
-    "Illustrative arithmetic, not a measurement. An agent re-sends the whole context on every turn, so input tokens "
-    "grow with turns × context. The flat plan meters the same tokens, as a usage allowance: it fails as a rate limit "
-    "instead of an invoice. Price: Opus 5.5 $4.40 per 1M input, demo/config.json (AWS Price List). Replace with a "
-    "token count from a real session if you have one."))
-label(s, X0, 2.05, 7, "Token burn of one agent session (illustrative)")
-for i, (big, small) in enumerate((("50", "turns"), ("× 40k", "average context per turn"), ("= 2M", "input tokens per session"))):
-    stat(s, X0 + i * 3.0, 2.45, 2.9, big, small, color=WHITE if i < 2 else ORANGE, size=48)
-card(s, X0, 4.35, 8.6, 1.75, "The allowance is a budget too", [
-    "A few long sessions a day and the weekly allowance is gone by Wednesday.",
-    "On a flat plan it fails as a rate limit. On an API it arrives as an invoice."], head_size=18)
-box(s, 9.2, 2.45, 3.76, 3.65, CARD2)
-label(s, 9.45, 2.65, 3.3, "Same session, priced")
-text(s, 9.45, 3.1, 3.3, 2.9, [[("Opus 5.5  ", {"color": GREY}), ("≈ $8.80", {"bold": True, "color": ORANGE, "size": 24})],
-                              [("Luna  ", {"color": GREY}), ("≈ $0.20", {"bold": True, "color": GREEN, "size": 24})],
-                              [("input tokens only, list price", {"size": 12, "color": MUTED})]], size=16)
+    "Left: this talk's own spend ledger (demo/data/spend_ledger.jsonl), every paid Bedrock call from 31 Oct to 29 Nov "
+    "2026: 87,922 calls, 42.1M input + 12.7M output tokens, $314.97. Opus 5.5: 25,921 calls (29%) and $226.97 (72%). "
+    "GPT-6 Luna: 8,147 calls, $0.60. Right: Anthropic's weekly limits as announced on 28 Jul 2025 (TechCrunch): two "
+    "weekly limits, one overall and one for the top model; limits trigger on tokens, not time; $200 Max estimate 24-40 "
+    "hours of Opus per week. Anthropic no longer publishes hour figures; say the date."))
+label(s, X0, 2.0, 7.5, "This talk's own eval, one month · spend ledger")
+for k, (big, small) in enumerate((("87,922", "Bedrock calls"), ("54.8M", "tokens"), ("$314.97", "spent"))):
+    stat(s, X0 + k * 2.55, 2.35, 2.45, big, small, color=ORANGE if k == 2 else WHITE, size=40)
+card(s, X0, 4.0, 7.45, 2.15, "Even we defaulted to the biggest model", [
+    "Opus made 29% of the calls and took 72% of the bill: $227.",
+    "Luna made 8,147 calls for $0.60 in total."], head_size=17)
+box(s, 8.05, 2.0, 4.91, 4.15, CARD2)
+label(s, 8.3, 2.2, 4.4, "The flat tier has a meter too")
+text(s, 8.3, 2.65, 4.4, 3.4, [
+    [("Two weekly limits: ", {"bold": True}), ("one for all models, one for the top model.", {})],
+    [("They trigger on tokens, ", {"bold": True}), ("not on hours.", {})],
+    [("$200 Max: 24–40 h of Opus a week", {"bold": True, "color": ORANGE}), (" (Anthropic estimate, Jul 2025).", {})],
+    [("Anthropic via TechCrunch, 28 Jul 2025", {"size": 11, "color": MUTED})]], size=15)
 
-# 8 — sub-agents
+# 8 — sub-agents: published multipliers, our prices
 s = new("Title Only", "Agents firing sub-agents: the bill multiplies", notes=(
-    "Illustrative. Tokens per task ≈ sub-agents × tool loops × context. Every node on Opus or GPT Sol and the product "
-    "explodes; routing per call is where the saving compounds. Prices from demo/config.json."))
+    "Anthropic Engineering, 'How we built our multi-agent research system': agents use about 4x the tokens of chat, "
+    "multi-agent systems about 15x; token usage alone explains 80% of performance variance; Opus 4 lead + Sonnet 4 "
+    "sub-agents beat single-agent Opus 4 by 90.2% on their research eval. Prices: our ledger's mean cost per call, "
+    "Opus 5.5 $0.00876 (683 in / 261 out tokens), GPT-6 Luna $0.00007; x15 for a multi-agent turn."))
 box(s, X0, 2.3, 2.4, 0.9, ORANGE, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
-text(s, X0, 2.45, 2.4, 0.6, "orchestrator", size=16, bold=True, color=RGBColor(0, 0, 0), align=PP_ALIGN.CENTER)
+text(s, X0, 2.45, 2.4, 0.6, "lead agent", size=16, bold=True, color=RGBColor(0, 0, 0), align=PP_ALIGN.CENTER)
 for i in range(5):
     y = 1.95 + i * 0.85
     box(s, 3.6, y, 2.0, 0.62, CARD2, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
     text(s, 3.6, y + 0.14, 2.0, 0.4, f"sub-agent {i + 1}", size=13, color=WHITE, align=PP_ALIGN.CENTER)
     ln = s.shapes.add_connector(1, Inches(X0 + 2.4), Inches(2.75), Inches(3.6), Inches(y + 0.31))
     ln.line.color.rgb = MUTED
-text(s, 3.6, 6.25, 2.0, 0.3, "× 20 tool loops each", size=12, color=GREY, align=PP_ALIGN.CENTER)
-stat(s, 6.3, 2.0, 3.2, "3M", "input tokens per task (5 × 20 × 30k)", color=WHITE, size=54)
-stat(s, 6.3, 3.75, 3.2, "$13.20", "per task, everyone on Opus", color=ORANGE, size=44)
-stat(s, 9.7, 3.75, 3.2, "$0.30", "per task, everyone on Luna", color=GREEN, size=44)
-text(s, 6.3, 5.4, 6.6, 0.9, [[("× 1,000 tasks a day: ", {"bold": True}), ("$13,200 vs $300. ", {"color": ORANGE, "bold": True}),
-                             ("Neither is the answer; the right model per call is.", {})]], size=16)
+stat(s, 6.3, 1.95, 2.1, "4×", "tokens: agent vs chat", color=WHITE, size=48)
+stat(s, 8.5, 1.95, 2.1, "15×", "multi-agent vs chat", color=ORANGE, size=48)
+stat(s, 10.7, 1.95, 2.2, "80%", "of quality variance is token use", color=WHITE, size=48)
+card(s, 6.3, 3.6, 6.66, 1.55, "Anthropic routes inside its own agents", [
+    "Opus lead + Sonnet sub-agents beat single-agent Opus by 90.2%."], head_size=16, accent=GREEN)
+text(s, 6.3, 5.35, 6.66, 0.9, [[("One Opus call in our eval: $0.0088. ", {"bold": True}),
+                               ("× 15 ≈ $0.13 per multi-agent turn. Luna: $0.001.", {})],
+                              [("Anthropic Engineering, multi-agent research system · demo/data/spend_ledger.jsonl", {"size": 11, "color": MUTED})]],
+     size=15)
 
 # 9 — the idea
 s = new("Quote", "Route each request to the most efficient model that is still effective enough for it", notes=(
@@ -608,7 +616,7 @@ text(s, X0, 3.3, W, 0.4, "release when the check is confident (≥ τ) · escala
 card(s, X0, 3.95, 6.15, 2.2, "Why it can pay", ["Most requests never leave the cheapest model.",
                                                 "The check is cheap and independent: another model family."], head_size=16)
 card(s, 6.81, 3.95, 6.15, 2.2, "What it costs", ["Every request pays a check; escalated ones pay twice.",
-                                                 "Checking is sequential: slower than one call. Live results: pending."],
+                                                 "Checking is sequential: slower than one call."],
      head_size=16, accent=RED)
 
 def _cascade_extra(s):
@@ -640,7 +648,7 @@ card(s, X0, 2.0, 6.15, 3.55, "A · offline, on the eval set (the method)", [
 card(s, 6.81, 2.0, 6.15, 3.55, "B · online, during traffic (measured variant)", [
     "Opus and Sol judge every answer. Agree: a learning signal. Disagree: Astra / Fable or a human.",
     "Cascade: τ moves ±0.05 per dataset. v3: a failing category moves one model up, never down.",
-    "Earlier attempt here: 70.9% vs 85.6% static. Live result: pending."], head_size=17, accent=ORANGE)
+    "Earlier attempt here: 70.9% vs 85.6% for the static rule."], head_size=17, accent=ORANGE)
 text(s, X0, 5.85, W, 0.5, [[("The loop costs money too: ", {"bold": True}),
                             ("judging every answer adds ≈ $13–20 per 2,697 items, and it counts in total cost.", {})]],
      size=15, color=WHITE)
@@ -711,7 +719,7 @@ text(s, 9.7, 2.1, 3.26, 4.3, [[("Up and to the right is better.", {"bold": True}
                               [("v1: ", {"bold": True, "color": RED}), ("same accuracy as static Sonnet, 50% more cost.", {})],
                               [("v3 L50 and L80: ", {"bold": True, "color": ORANGE}), ("two points on the line, not one winner.", {})],
                               [("Hollow: per-dataset hindsight, not reachable live.", {"color": GREY, "size": 13})],
-                              [("Cascade: added after the live run.", {"color": GREY, "size": 13})]], size=15)
+                              ], size=15)
 
 # 24 — judge
 s = new("Title Only", "Who judges the judge?", notes=(
