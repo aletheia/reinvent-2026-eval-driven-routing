@@ -1065,6 +1065,35 @@
         "_note": "Sol as answerer is graded by Sol (self-judging): DeepSeek min rule applies."
       }
     ],
+    "_addendum_status": "Luca 2026-11-29 (re:Invent room, his words: \"Now redo the tests with Haiku and different levels of thinking\", after an estimate of ~$1-1.50 per cell and a suggested $5 cap). Dev only. Addendum cells run through the same pipeline (answer, Sol verdict, Ministral verdict) but stay OUT of cells() and every 26-cell analysis (report, frontier, router replay). Hard cap $5.00 of new ledger spend: data/generic/addendum.spend.json.",
+    "addendum_models": [
+      {
+        "key": "haiku-5.5",
+        "id": "global.anthropic.claude-haiku-5-5",
+        "class": "small",
+        "family": "Anthropic",
+        "in": 0.1,
+        "out": 0.5,
+        "price_source": "AWS Price List API, service AmazonBedrockFoundationModels, 'Claude Haiku 5.5 (Amazon Bedrock Edition)', USE1-MP:USE1_input_tokens_global_standard / output_tokens_global_standard = $0.10 / $0.50 per 1M (geo 0.11 / 0.55), effective 2026-11-01. Retrieved 2026-11-29 (hero-main).",
+        "availability": {
+          "status": "invocable",
+          "detail": "get-foundation-model-availability (hero-main, us-east-1, 2026-11-29): AUTHORIZED, entitlement AVAILABLE; Luca used the model in the console on 2026-11-29, which accepted the offer; one Converse call to global.anthropic.claude-haiku-5-5 succeeded the same day."
+        },
+        "reasoning": {
+          "control": "anthropic_effort",
+          "levels": [
+            "off",
+            "low",
+            "medium",
+            "high"
+          ],
+          "assumption": "anthropic_adaptive",
+          "param": "off: additionalModelRequestFields.thinking {type: disabled}; low|medium|high: output_config.effort (adaptive thinking on by default), the shape accepted for Sonnet/Opus 5.5 in smoke.json",
+          "doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html",
+          "note": "Card: adaptive thinking on by default, can be turned off; effort low|medium|high|xhigh|max, default medium. The card documents effort levels (not budget_tokens), so the Haiku 5.5 levels mirror the Sonnet/Opus effort cells plus 'off' instead of the Haiku 4.5 budget cells."
+        }
+      }
+    ],
     "_cap_note": "maxTokens per call (visible + reasoning). Same cap for every model at a level, so no model gets more room than another at the same level. Haiku budgets: budget + 1500.",
     "latency": {
       "_note": "Tech-e-lla latency rules (adopted 2026-10-31 23:10 Rome): one region (bedrock-runtime us-east-1 endpoint for every call; global./us. inference profiles may serve from other regions, which Bedrock does not expose per call), the same client concurrency for every cell (6 worker threads per cell; 5 runner processes in parallel, one model group each), the first warmup_discard_per_cell answer calls of each cell (by start time) excluded as warm-up, p50 and p95 only, never the mean.",
