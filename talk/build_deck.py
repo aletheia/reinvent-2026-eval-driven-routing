@@ -130,6 +130,68 @@ def style_chart(ch, size=12):
     ch.has_legend = False
 
 
+
+
+# =================================================================== hidden board slides: one architecture per router version
+def _node(s, x, y, w, h, label, sub="", col=WHITE, fill=CARD2, dash=False):
+    b = box(s, x, y, w, h, fill, line=col, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+    if dash:
+        b.line.dash_style = 4
+    text(s, x, y + (0.12 if sub else h / 2 - 0.2), w, 0.4, label, size=16, bold=True, color=col, align=PP_ALIGN.CENTER)
+    if sub:
+        text(s, x + 0.1, y + 0.5, w - 0.2, h - 0.55, sub, size=11, color=GREY, align=PP_ALIGN.CENTER)
+    return (x, y, w, h)
+
+
+def _arrow(s, a, b, col=MUTED, label="", dash=False, start="r", end="l"):
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    p0 = {"r": (ax + aw, ay + ah / 2), "b": (ax + aw / 2, ay + ah), "t": (ax + aw / 2, ay)}[start]
+    p1 = {"l": (bx, by + bh / 2), "t": (bx + bw / 2, by), "b": (bx + bw / 2, by + bh)}[end]
+    c = s.shapes.add_connector(1, Inches(p0[0]), Inches(p0[1]), Inches(p1[0]), Inches(p1[1]))
+    c.line.color.rgb = col
+    c.line.width = Pt(2)
+    if dash:
+        c.line.dash_style = 4
+    ln = c.line._get_or_add_ln()
+    tail = etree.SubElement(ln, "{http://schemas.openxmlformats.org/drawingml/2006/main}tailEnd")
+    tail.set("type", "triangle")
+    if label:
+        text(s, (p0[0] + p1[0]) / 2 - 0.9, (p0[1] + p1[1]) / 2 - 0.32, 1.8, 0.3, label, size=11, color=col, align=PP_ALIGN.CENTER)
+
+
+MODEL_COL = {"Luna": GREEN, "Sonnet": WHITE, "Opus": ORANGE}
+
+
+def board_slide(title, decision, models, offline, note, extra=None, dw=2.5, step=3.0, rw=1.7, mw=2.4):
+    """Hidden slide: what to draw on the board for one router version. decision: list of (label, sub) boxes between
+    the request and the models; models: names reachable at run time; offline: list of (label, sub) for the dev loop."""
+    s = new("Title Only", f"Board · {title}", notes="HIDDEN: board reference for this version. " + note)
+    s._element.set("show", "0")
+    label(s, X0, 1.75, 6, "Runtime: every request", color=GREY)
+    req = _node(s, X0, 2.85, rw, 0.9, "request")
+    prev, x = req, X0 + rw + 0.5
+    for lab, sub in decision:
+        n = _node(s, x, 2.6, dw, 1.4, lab, sub, col=GREEN if lab.startswith("Luna") else ORANGE)
+        _arrow(s, prev, n)
+        prev, x = n, x + step
+    ys = {1: [2.85], 2: [2.2, 3.5], 3: [1.95, 2.85, 3.75]}[len(models)]
+    mx = max(x, 9.6)
+    for m, y in zip(models, ys):
+        n = _node(s, mx, y, mw, 0.75, m, col=MODEL_COL[m])
+        _arrow(s, prev, n, col=MODEL_COL[m])
+    if extra:
+        extra(s)
+    label(s, X0, 4.75, 8, "Offline: before any held-out request", color=GREY)
+    prev, x = None, X0
+    w = (W - 0.4 * (len(offline) - 1)) / len(offline)
+    for lab, sub in offline:
+        n = _node(s, x, 5.1, w, 1.25, lab, sub, col=BLUE if "freeze" in lab else GREY, fill=CARD, dash=True)
+        if prev:
+            _arrow(s, prev, n, col=MUTED, dash=True)
+        prev, x = n, x + w + 0.4
+    return s
+
 # =================================================================== slides (talk order)
 title_slide, end_slide = p.slides[0], p.slides[6]
 title_slide.notes_slide.notes_text_frame.text = (
@@ -357,6 +419,11 @@ text(s, X0, 5.0, W, 1.3, [[("Needs a representative sample, not every message. "
                           ("The model you freeze is your point on the curve.", {})],
                          [("Mixed set: Sonnet ties Opus, 72.7% vs 72.9%, at −64% cost.", {"color": GREY})]], size=16)
 
+board_slide("static: one model for everything", [("fixed choice", "set once, from a sample")], ["Sonnet"],
+            [("sample of traffic", "representative, labelled"), ("answer it 3 ways", "Luna, Sonnet, Opus · same prompt"),
+             ("pick one model", "your point on the curve"), ("freeze + hash", "config before held-out")],
+            "Draw: request → one box 'fixed choice' → a single arrow to the chosen model (Sonnet here). Nothing decides per request.")
+
 # 15 — why not choose per dataset
 s = new("Title Only", "Per dataset? Only with hindsight", notes=(
     "Hindsight number, $0 replay of recorded answers: per dataset, the cheapest of Luna / Sonnet / Opus within 2 pp of the best dev150 pass rate (ARC → Luna, DROP → Sonnet, the rest → Opus) gives 92.8% for $24.17 on held-out, vs 93.1% / $26.50 all-Opus (demo/data/live/plan.json before the static change; live_routers history). It is not affordable: it needs to know, for every incoming request, which dataset it belongs to, and the traffic in advance to choose. "
@@ -395,6 +462,12 @@ stat(s, 9.0, 2.0, 3.9, "−51%", "answer cost vs Opus", color=ORANGE)
 stat(s, 9.0, 3.6, 3.9, "+1.26 pp", "[−0.15, +2.59]: a tie", color=WHITE, size=40)
 text(s, X0, 4.4, 8.2, 1.6, [[("A classifier picks the type first. ", {"bold": True}),
                             ("Its errors are part of the result: that is the first thing to unfold.", {})]], size=16)
+
+board_slide("Plan D (mixed traffic)", [("Decider", "type + confidence"), ("policy table", "type → model")], ["Sonnet", "Opus"],
+            [("dev 360 (mixed)", "4 request types"), ("answers + Opus judge", "per type"),
+             ("per-type quality target", "≥ 98% of Opus"), ("freeze + hash", "before held-out")],
+            "Draw: request → Decider (predicts FAQ / extraction / reasoning / out-of-scope with a confidence) → policy table → "
+            "Sonnet, or Opus when extraction is unsure (confidence < 0.90). Low confidence falls back UP.")
 
 # 17 — section
 s = new("Section Header", "Building the router, one version at a time", notes=(
@@ -444,6 +517,17 @@ for title, step, acc, usd, gave, saved, p50, mix, rule, take, note in VERS:
     card(s, X0, 3.85, 6.15, 2.3, "The rule", rule, head_size=16)
     card(s, 6.81, 3.85, 6.15, 2.3, "What happened", [take, f"Mix Luna / Sonnet / Opus: {mix}%   ·   p50 saved {p50}"],
          head_size=16, accent=GREEN)
+    if step == 4:
+        board_slide("router v1", [("Decider", "category per dataset"), ("tier map", "category → Luna | Opus")], ["Luna", "Opus"],
+                    [("dev: 40 items", "per dataset"), ("answers: Luna + Opus", "gold pass/fail"),
+                     ("rule per category", "Opus if it wins by > 1 dev item"), ("freeze + hash", "before held-out")],
+                    "Draw: request → Decider (category) → tier map → Luna or Opus. Offline: 40 dev items, Opus only if it "
+                    "passes more than one more item than Luna in that category. Never Sonnet.")
+    else:
+        board_slide("router v2", [("Decider", "category (criteria v3)"), ("tier map", "category → Luna | Opus")], ["Luna", "Opus"],
+                    [("dev: 150 items", "per dataset"), ("answers: Luna + Opus", "gold pass/fail"),
+                     ("rule per category", "Opus if it wins by > max(1, 5%)"), ("freeze + hash", "before held-out")],
+                    "Draw: same shape as v1; only the offline row changes: 150 dev items and a 5% margin. Still never Sonnet.")
 
 # 20 — v3
 s = new("Title Only", "Router v3: you set the price of accuracy", notes=(
@@ -466,6 +550,12 @@ table(s, 4.9, 2.05, 8.06, rows, [1.75, 0.75, 1.0, 0.95, 1.0, 0.85, 1.76], size=1
 text(s, 4.9, 4.4, 8.06, 1.7, [[("L50: ", {"bold": True}), ("1.1 pp below v2 at 35% less cost.", {})],
                               [("L80: ", {"bold": True}), ("1.1 pp above v2 at the same cost.", {})],
                               [("Neither is “better”: they are two points, and you pick one.", {"color": ORANGE, "bold": True})]], size=16)
+
+board_slide("router v3 (λ)", [("Decider", "category"), ("λ policy", "cheapest unless a pricier model buys points ≤ λ")],
+            ["Luna", "Sonnet", "Opus"],
+            [("dev: 150 items", "Luna, Sonnet, Opus answers"), ("quality gain + extra cost", "per category, vs Luna"),
+             ("human sets λ", "L50 / L80 from dev cost"), ("freeze + hash", "one router per λ")],
+            "Draw: v2's shape plus Sonnet as a third branch, and a dial labelled λ on the policy box. Offline: a human picks λ on dev; each λ freezes its own router.")
 
 # 21 — same method different curves
 s = new("Title Only", "Same method, different curves", notes=(
@@ -506,6 +596,19 @@ card(s, X0, 3.95, 6.15, 2.2, "Why it can pay", ["Most requests never leave the c
 card(s, 6.81, 3.95, 6.15, 2.2, "What it costs", ["Every request pays a check; escalated ones pay twice.",
                                                  "Checking is sequential: slower than one call. Live results: pending."],
      head_size=16, accent=RED)
+
+def _cascade_extra(s):
+    for cx in (X0 + 1.4 + 0.5 + 2.15, X0 + 1.4 + 0.5 + 3 * 2.15):
+        text(s, cx - 0.2, 4.08, 2.2, 0.35, "≥ τ → release", size=12, bold=True, color=GREEN, align=PP_ALIGN.CENTER)
+
+
+board_slide("cascade", [("Luna", "answers first"), ("check ≥ τ1?", "DeepSeek V3.2"), ("Sonnet", "fresh answer"),
+                        ("check ≥ τ2?", "DeepSeek V3.2")], ["Opus"],
+            [("dev150 answers", "Luna + Sonnet, cached"), ("dev checks", "DeepSeek sees request + answer"),
+             ("pick τ1, τ2", "cheapest with acc ≥ always-Sonnet"), ("freeze + hash", "before held-out")],
+            "Draw: request → Luna → check; confident (≥ τ1) → release Luna's answer; else → Sonnet → check; ≥ τ2 → release; "
+            "else → Opus (last tier, no check). Escalation only goes up; an empty or truncated answer escalates without a check.",
+            extra=_cascade_extra, dw=1.75, step=2.15, rw=1.4, mw=1.9)
 
 # 23 — the scoreboard
 s = new("Title Only", "No version wins: you pick the point", notes=(

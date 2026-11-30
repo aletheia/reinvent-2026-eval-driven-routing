@@ -70,6 +70,10 @@ Numbers on slides 14–25 are the recorded held-out figures (BENCHMARK.md, board
 the live run lands (`demo/data/live/heldout-2026-11-30/summary.md`), slides 14, 15, 20–22, 24 and 25 switch to the live
 figures; the cascade has no figures until then.
 
+Hidden slides (not shown when presenting): after slides 15, 17, 20, 21, 22 and 24 there is a "Board · …" slide with
+the architecture to draw for that version (static, Plan D, v1, v2, v3, cascade): runtime path on top, offline
+dev → freeze + hash row below. The numbers in the table above count visible slides only (35 slides in the file).
+
 ### Demo plot
 
 | step | what runs | how |
