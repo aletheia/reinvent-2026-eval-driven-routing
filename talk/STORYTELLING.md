@@ -6,7 +6,7 @@ AWS re:Invent 2026 · chalk talk · Level 300 · Wednesday 2 December 2026 · 60
 
 ## v9 storyline (30 Nov 2026): problem first, then the router built live
 
-Agreed with Luca on 30 Nov. Deck: `talk/COM322.pptx` (29 slides, built by `talk/build_deck.py`; speaker notes carry the
+Agreed with Luca on 30 Nov. Deck: `talk/COM322.pptx` (30 slides, built by `talk/build_deck.py`; speaker notes carry the
 source of every number). Live runs: `demo/LIVE-RUNS.md`. The v8 beats below are kept as an appendix for their
 evidence and wording, but the order and framing here supersede them.
 
@@ -24,6 +24,11 @@ evidence and wording, but the order and framing here supersede them.
   (ARC → Luna, DROP → Sonnet) needs every request's type and the traffic in advance. Hollow point on the curve.
 - v1 is worse than static Sonnet (same accuracy, 50% more cost). The curve slide (cost axis reversed, best = up-right)
   says it: no version wins everywhere, v3 is a dial (two points), not a winner.
+- **Feedback loop for the cascade and v3** (30 Nov 14:51): A = the method, offline, closed on the eval set (judged
+  production samples grow it; on a trigger τ / λ are re-tuned, frozen with a parent hash, checked once on sealed
+  held-out; held-out never feeds back; `live_loop.py retune`, reproduces frozen v3 on dev150). B = measured variant,
+  online: Opus and Sol judge every answer (agree → signal, disagree → Astra / Fable or a human); cascade τ moves ±0.05
+  per dataset, v3 categories move one tier up. Shown next to the earlier dynamic-router result (70.9% vs 85.6% static).
 - Plan D (mixed set) follows as "real traffic doesn't come labelled": the first step that needs a classifier.
 - Router versions unfold in order v1 → v2 → v3 (board `bm`, `bv1`, `bv2`, `bv3`, `b8`); ARC (`b4`) moves inside v2.
 - The cascade stays and runs in the demo (`demo/src/routing_demo/routers/live_cascade.py`, design `docs/DESIGN-eval-driven-cascade.md`).
@@ -60,11 +65,12 @@ evidence and wording, but the order and framing here supersede them.
 | 22 | Router v3: you set the price of accuracy (λ = $ per 1,000 answers per accuracy point; L50 / L80) | bv3, b8 | step 6 |
 | 23 | Same method, different curves: SQuAD, IFEval, BigCodeBench | b6 | |
 | 24 | Keep deciding: the cascade | b9 | step 7 |
-| 25 | No version wins: you pick the point (cost axis reversed, best = up-right) | b2 (points added) | |
-| 26 | Who judges the judge? | d7b | |
-| 27 | "Is X% less quality acceptable…? Where would you stop?" | b2 | |
-| 28 | The router is easy; the eval is the hard part (five takeaways) | b10 | |
-| 29 | Thank you (real) | | |
+| 25 | Close the loop with the eval set (A offline method, B online variant) | loop arrow on v3 / cascade | step 8 |
+| 26 | No version wins: you pick the point (cost axis reversed, best = up-right) | b2 (points added) | |
+| 27 | Who judges the judge? | d7b | |
+| 28 | "Is X% less quality acceptable…? Where would you stop?" | b2 | |
+| 29 | The router is easy; the eval is the hard part (five takeaways) | b10 | |
+| 30 | Thank you (real) | | |
 
 Numbers on slides 14–25 are the recorded held-out figures (BENCHMARK.md, board files, `demo/data/live/plan.json`). When
 the live run lands (`demo/data/live/heldout-2026-11-30/summary.md`), slides 14, 15, 20–22, 24 and 25 switch to the live
@@ -72,7 +78,7 @@ figures; the cascade has no figures until then.
 
 Hidden slides (not shown when presenting): after slides 15, 17, 20, 21, 22 and 24 there is a "Board · …" slide with
 the architecture to draw for that version (static, Plan D, v1, v2, v3, cascade): runtime path on top, offline
-dev → freeze + hash row below. The numbers in the table above count visible slides only (35 slides in the file).
+dev → freeze + hash row below. The numbers in the table above count visible slides only (36 slides in the file).
 
 ### Demo plot
 
@@ -85,6 +91,7 @@ dev → freeze + hash row below. The numbers in the table above count visible sl
 | 5 | Router v2 | router `v2` (`cli.py run --router v2` for the recorded replay) |
 | 6 | Router v3, L50 and L80 | routers `v3_L50`, `v3_L80` (`cli.py run` for the recorded replay) |
 | 7 | Cascade | router `cascade` |
+| 8 | Online loops (B) | `ONLINE=1 ./live_all.sh`: `cascade_online`, `v3_online`; `live_loop report` |
 
 Offline/online switch in the demo UI: pending (reads `demo/data/live/<run>/` when recorded, Bedrock when live).
 
@@ -97,10 +104,10 @@ Offline/online switch in the demo UI: pending (reads `demo/data/live/<run>/` whe
 | 9–12 | the idea, datasets, board, the question | 6 |
 | 13–17 | baseline, static, hindsight, mixed traffic | 9 |
 | 18–22 | glossary, v1 → v2 → v3 | 12 |
-| 23–25 | curves, cascade, scoreboard | 8 |
-| 26 | judge | 4 |
-| 27–29 | close | 3 |
-| | Q&A | 7 |
+| 23–26 | curves, cascade, loop, scoreboard | 10 |
+| 27 | judge | 3 |
+| 28–30 | close | 3 |
+| | Q&A | 6 |
 | | **total** | **60** |
 
 ---

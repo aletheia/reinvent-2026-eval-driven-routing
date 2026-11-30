@@ -163,7 +163,17 @@ def _arrow(s, a, b, col=MUTED, label="", dash=False, start="r", end="l"):
 MODEL_COL = {"Luna": GREEN, "Sonnet": WHITE, "Opus": ORANGE}
 
 
-def board_slide(title, decision, models, offline, note, extra=None, dw=2.5, step=3.0, rw=1.7, mw=2.4):
+def draw_loop(s, param):
+    """Feedback loop on a board slide: judged sample -> eval set -> re-tune -> new frozen version (A), and the online
+    variant (B) in one line."""
+    n = _node(s, 10.45, 4.55, 2.5, 0.45, "eval set grows", col=GREEN, fill=CARD)
+    text(s, 7.2, 4.6, 3.2, 0.35, "judged sample (Opus + Sol) →", size=11, color=GREEN, align=PP_ALIGN.RIGHT)
+    _ = n
+    text(s, X0, 6.42, W, 0.3, f"A: on a trigger, re-tune {param} on the eval set → new frozen version → sealed held-out → deploy"
+         f"   ·   B: {param} moves during traffic", size=11, color=GREEN)
+
+
+def board_slide(title, decision, models, offline, note, extra=None, dw=2.5, step=3.0, rw=1.7, mw=2.4, loop=None):
     """Hidden slide: what to draw on the board for one router version. decision: list of (label, sub) boxes between
     the request and the models; models: names reachable at run time; offline: list of (label, sub) for the dev loop."""
     s = new("Title Only", f"Board · {title}", notes="HIDDEN: board reference for this version. " + note)
@@ -190,6 +200,8 @@ def board_slide(title, decision, models, offline, note, extra=None, dw=2.5, step
         if prev:
             _arrow(s, prev, n, col=MUTED, dash=True)
         prev, x = n, x + w + 0.4
+    if loop:
+        draw_loop(s, loop)
     return s
 
 # =================================================================== slides (talk order)
@@ -555,7 +567,9 @@ board_slide("router v3 (λ)", [("Decider", "category"), ("λ policy", "cheapest 
             ["Luna", "Sonnet", "Opus"],
             [("dev: 150 items", "Luna, Sonnet, Opus answers"), ("quality gain + extra cost", "per category, vs Luna"),
              ("human sets λ", "L50 / L80 from dev cost"), ("freeze + hash", "one router per λ")],
-            "Draw: v2's shape plus Sonnet as a third branch, and a dial labelled λ on the policy box. Offline: a human picks λ on dev; each λ freezes its own router.")
+            "Draw: v2's shape plus Sonnet as a third branch, and a dial labelled λ on the policy box. Offline: a human picks λ on dev; each λ freezes its own router. "
+            "Then close the loop: judged production samples grow the eval set; on a trigger the λ policy is re-tuned and frozen again (A); "
+            "or the category's model moves up during traffic when Opus and Sol agree it fails (B, v3_online).", loop="the λ policy")
 
 # 21 — same method different curves
 s = new("Title Only", "Same method, different curves", notes=(
@@ -608,7 +622,28 @@ board_slide("cascade", [("Luna", "answers first"), ("check ≥ τ1?", "DeepSeek 
              ("pick τ1, τ2", "cheapest with acc ≥ always-Sonnet"), ("freeze + hash", "before held-out")],
             "Draw: request → Luna → check; confident (≥ τ1) → release Luna's answer; else → Sonnet → check; ≥ τ2 → release; "
             "else → Opus (last tier, no check). Escalation only goes up; an empty or truncated answer escalates without a check.",
-            extra=_cascade_extra, dw=1.75, step=2.15, rw=1.4, mw=1.9)
+            extra=_cascade_extra, dw=1.75, step=2.15, rw=1.4, mw=1.9, loop="τ1 / τ2")
+
+# 22b — close the loop
+s = new("Title Only", "Close the loop with the eval set", notes=(
+    "Applies to the cascade (τ1, τ2) and v3 (λ policy). A is the method: offline, closed on the eval set, held-out "
+    "never feeds back (demo/src/routing_demo/harness/live_loop.py retune; on dev150 it reproduces frozen v3 exactly). "
+    "B is a measured variant: every answer judged by Opus and Sol; agreement is the signal; disagreement goes to "
+    "Astra / Fable or a human. Earlier attempt at B in this repo (dynamic router, Nova Micro / Opus, cheap judge): "
+    "70.9% vs 85.6% for the static rule on held-out, because confidently wrong requests were never judged "
+    "(docs/notebook/DISCUSSION.md §8). Live results for cascade_online and v3_online: pending."))
+demo_tag(s, 8)
+card(s, X0, 2.0, 6.15, 3.55, "A · offline, on the eval set (the method)", [
+    "Judged production samples grow the eval set.",
+    "On a trigger (new items, new model or price, drift): re-tune τ / λ, freeze a new version with its parent hash.",
+    "Check it once on a sealed held-out set, then deploy. Held-out never feeds back."], head_size=17, accent=GREEN)
+card(s, 6.81, 2.0, 6.15, 3.55, "B · online, during traffic (measured variant)", [
+    "Opus and Sol judge every answer. Agree: a learning signal. Disagree: Astra / Fable or a human.",
+    "Cascade: τ moves ±0.05 per dataset. v3: a failing category moves one model up, never down.",
+    "Earlier attempt here: 70.9% vs 85.6% static. Live result: pending."], head_size=17, accent=ORANGE)
+text(s, X0, 5.85, W, 0.5, [[("The loop costs money too: ", {"bold": True}),
+                            ("judging every answer adds ≈ $13–20 per 2,697 items, and it counts in total cost.", {})]],
+     size=15, color=WHITE)
 
 # 23 — the scoreboard
 s = new("Title Only", "No version wins: you pick the point", notes=(
