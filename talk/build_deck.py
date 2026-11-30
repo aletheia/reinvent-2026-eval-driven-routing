@@ -297,11 +297,11 @@ s.placeholders[15].text = "Dev → freeze + hash → held-out once"
 
 # 13 — section
 s = new("Section Header", "Solution #1: route statically", notes=(
-    "Static = one model per dataset, frozen on dev. The type is known, there is no classifier."))
+    "Static = decided before any traffic is seen: every request goes to the model you trust, Opus. No routing at all."))
 
 # 14 — first run, Opus on everything
-s = new("Title Only", "First run: Opus on every dataset", notes=(
-    "Held-out, recorded always-Opus arm (Opus 5.5 medium), 2,697 items. Source: BENCHMARK.md, 'Pass rates, all four "
+s = new("Title Only", "Route statically: everything to Opus", notes=(
+    "Static routing = no routing: before you see the traffic, the only safe static rule is the largest model. Held-out, recorded always-Opus arm (Opus 5.5 medium), 2,697 items. Source: BENCHMARK.md, 'Pass rates, all four "
     "arms' and 'Held-out, nine datasets'. Mixed set: board b5 (Plan D held-out, 1,350 items, Opus judge)."))
 demo_tag(s, 1)
 cd = CategoryChartData()
@@ -328,25 +328,30 @@ ch.category_axis.tick_labels.font.color.rgb = GREY
 ch.category_axis.format.line.color.rgb = MUTED
 stat(s, 9.2, 2.1, 3.7, "93.1%", "mean pass rate, nine datasets", color=WHITE)
 stat(s, 9.2, 3.65, 3.7, "$26.50", "for 2,697 answers", color=ORANGE)
-text(s, 9.2, 5.25, 3.7, 1.0, [[("Mixed set: ", {"bold": True}), ("72.9% for $13.84 (1,350 answers)", {})]], size=14, color=GREY)
+text(s, 9.2, 5.25, 3.7, 1.0, [[("Mixed set: ", {"bold": True}), ("72.9% for $13.84 (1,350 answers)", {})],
+                              [("The safe default, at full price.", {"color": ORANGE, "bold": True})]], size=14, color=GREY)
 
-# 15 — static router
-s = new("Title Only", "Static: one model per dataset", notes=(
-    "Rule, pre-registered before held-out: per dataset, the cheapest of Luna / Sonnet / Opus whose dev150 pass rate is "
-    "within 2.0 pp of the best dev pass rate. Frozen with a hash: demo/data/live/static.frozen.json. Held-out figures "
-    "here replay the recorded answers of the chosen model on the same items (demo/data/live/plan.json, $0); the live "
-    "run (demo/LIVE-RUNS.md) replaces them. Point: sometimes the best router is no router, and you only know from evals."))
-demo_tag(s, 2)
-rows = [["dataset", "frozen choice"], ["ARC", "Luna"], ["DROP", "Sonnet"], ["SQuAD · IFEval · BCB", "Opus"],
-        ["MMLU-Pro · BBH", "Opus"], ["CLINC · Banking77", "Opus"]]
-table(s, X0, 2.05, 5.2, rows, [3.4, 1.8], size=14, row_h=0.5)
-stat(s, 6.2, 2.0, 3.3, "92.8%", "vs 93.1% always-Opus", color=WHITE)
-stat(s, 9.6, 2.0, 3.3, "−8.8%", "answer cost ($24.17 vs $26.50)", color=ORANGE)
-card(s, 6.2, 3.85, 6.76, 2.3, "Sometimes the best router is no router", [
-    "Seven of nine datasets stay on Opus. ARC drops to Luna, DROP to Sonnet.",
-    "You only know that from an eval set, and you still need a router to make the call, with a safety net."],
-     head_size=18)
-text(s, X0, 5.2, 5.2, 0.9, "Frozen on dev (within 2 pp of the best, cheapest wins) · held-out replayed from recorded answers · live run pending", size=11, color=MUTED)
+# 15 — why not choose per dataset
+s = new("Title Only", "Per dataset? Only with hindsight", notes=(
+    "Hindsight number, $0 replay of recorded answers: per dataset, the cheapest of Luna / Sonnet / Opus within 2 pp of the best dev150 pass rate (ARC → Luna, DROP → Sonnet, the rest → Opus) gives 92.8% for $24.17 on held-out, vs 93.1% / $26.50 all-Opus (demo/data/live/plan.json before the static change; live_routers history). It is not affordable: it needs to know, for every incoming request, which dataset it belongs to, and the traffic in advance to choose. "
+    "Picking Luna for ARC or Sonnet for DROP is hindsight: it needs every message in advance, labelled by type. "
+    "Production traffic arrives one request at a time, unlabelled, and the mix shifts. So the static choice is the safe "
+    "one, Opus for everything (previous slide), and anything cheaper needs a decision per request: a router. "
+    "Luca's answer 1: sometimes the best router is no router, but you need an eval to know, and a router to make the "
+    "call with a safety net."))
+stat(s, X0, 1.95, 3.0, "92.8%", "vs 93.1% all-Opus", color=GREY, size=44)
+stat(s, 3.5, 1.95, 3.0, "−8.8%", "cost vs all-Opus", color=GREY, size=44)
+text(s, 6.9, 2.0, 6.06, 1.0, [[("Not affordable: ", {"bold": True, "color": ORANGE}),
+                              ("we don't know our questions in advance, so we can't know which model each one needs.", {})]], size=18)
+card(s, X0, 3.3, 4.06, 2.7, "You don't have the messages", ["Requests arrive one at a time.",
+                                                            "You can't route on data you haven't seen yet."], head_size=17)
+card(s, X0 + 4.26, 3.3, 4.06, 2.7, "They don't come labelled", ["Nobody tags a request as FAQ, maths or code.",
+                                                                "The type has to be inferred, request by request."],
+     head_size=17, accent=BLUE)
+card(s, X0 + 8.52, 3.3, 4.06, 2.7, "The mix keeps moving", ["A launch, a season or a new feature shifts the traffic.",
+                                                           "A choice made last month is stale today."],
+     head_size=17, accent=RED)
+text(s, X0, 6.25, W, 0.35, "So: decide per request. That needs a router, and an eval to trust it.", size=14, bold=True, color=WHITE)
 
 # 16 — mixed traffic
 s = new("Title Only", "Real traffic doesn't come labelled", notes=(
@@ -354,7 +359,7 @@ s = new("Title Only", "Real traffic doesn't come labelled", notes=(
     "A fixed type→model table, but a Decider predicts the type: FAQ, reasoning, out-of-scope → Sonnet; extraction → "
     "Sonnet if the Decider is ≥ 0.90 confident, else Opus. The interval includes zero: a tie, not a win. "
     "Judging adds ≈ $10.7 per arm on top. Demo: cli.py run --config headline --rule opus."))
-demo_tag(s, "2B")
+demo_tag(s, 2)
 rows = [["mixed held-out, 1,350", "quality", "answers $", "p50"],
         ["routed (Sonnet; Opus if extraction is unsure)", "74.1%", "$6.74", "3.2 s"],
         ["always Opus", "72.9%", "$13.84", "5.1 s"],
@@ -370,16 +375,37 @@ s = new("Section Header", "Building the router, one version at a time", notes=(
     "Board: bm-models then bv1, bv2, bv3. Same method every time (b3); only the rule changes. Held-out mean over the "
     "nine datasets, 2,697 items; BENCHMARK.md 'Held-out, nine datasets'."))
 
+# 17b — how to read the next slides
+s = new("Title Only", "How to read the next slides", notes=(
+    "Glossary for v1 to v3 and the curve. λ and the L-points: BENCHMARK.md 'Router v3' (frozen λ from "
+    "demo/data/summary/v3_dev.json; L86 = λ ∞ and equals L80 on gold). Gold vs judge: the judge audit flags SQuAD, "
+    "IFEval, BigCodeBench and DROP as POOR, so the headline uses gold."))
+TERMS = [
+    ("Luna · Sonnet · Opus", "GPT-6 Luna (effort none) $ · Sonnet 5.5 medium $$ · Opus 5.5 medium $$$, on Amazon Bedrock"),
+    ("dev · held-out", "dev tunes the rule (40 items/dataset in v1, 150 in v2–v3) · held-out: 2,697 items, read once"),
+    ("freeze + hash", "the rule is written down and hashed before held-out is opened; the result is checked against the hash"),
+    ("gold · judge", "gold: pass/fail from the reference answer · judge: an LLM grades it without seeing gold"),
+    ("Decider · category", "a small local model labels each request (category + confidence); the rule maps it to a model"),
+    ("λ (lambda)", "dollars per 1,000 answers you accept to pay for one more accuracy point"),
+    ("L50 · L80", "frozen λ: smallest λ whose dev cost reaches 50% / 80% of always-Opus (L86 = ∞ = L80)"),
+    ("pp · cost saved · L / S / O", "points given up vs always-Opus · % of answer cost saved · share of requests sent to each model"),
+]
+for i, (term, meaning) in enumerate(TERMS):
+    y = 2.0 + i * 0.56
+    box(s, X0, y, W, 0.5, CARD if i % 2 == 0 else CARD2)
+    text(s, X0 + 0.2, y + 0.1, 3.3, 0.35, term, size=15, bold=True, color=ORANGE)
+    text(s, X0 + 3.6, y + 0.11, 8.8, 0.35, meaning, size=13, color=WHITE)
+
 VERS = [
     ("Router v1: Luna or Opus, from 40 dev items", 3, "86.3%", "$13.20", "6.8 pp", "50.2%", "42.8%", "53.5 / 0 / 46.5",
      ["Per category, Opus only if it passed more than one more dev item than Luna.",
       "Never Sonnet. Frozen before any held-out answer."],
-     "With 40 items it missed real Opus advantages, and saved half the cost.",
+     "Same accuracy as always-Sonnet (86.3%) at 50% more cost: 40 dev items picked the wrong model.",
      "Board bv1-router. Freeze bfa56b9 / b7d1b9b, held-out 140c1b7. Live: live_run.py --router v1."),
     ("Router v2: same question, 150 dev items", 4, "91.4%", "$22.84", "1.7 pp", "13.8%", "17.7%", "24.0 / 0 / 76.0",
      ["Opus if it beats Luna by more than max(1, 5% of the category).",
       "More evidence: Opus wins almost everywhere."],
-     "Quality back, saving mostly gone. ARC: all to Luna, 97.3% vs 99.7%, ~135× cheaper.",
+     "Close to Opus quality, but only 13.8% cheaper. ARC: all to Luna, 97.3% vs 99.7%, ~135× cheaper.",
      "Board bv2-router and b4-arc (ARC, gives up 2.33 pp [0.67, 4.33]). Freeze a9d5b8e, held-out 87c66e6. Demo: cli.py run --router v2."),
 ]
 for title, step, acc, usd, gave, saved, p50, mix, rule, take, note in VERS:
@@ -394,7 +420,7 @@ for title, step, acc, usd, gave, saved, p50, mix, rule, take, note in VERS:
          head_size=16, accent=GREEN)
 
 # 20 — v3
-s = new("Title Only", "Router v3: a cost-per-point dial", notes=(
+s = new("Title Only", "Router v3: a dial, not a winner", notes=(
     "Board bv3-router. Pre-register 05c6181, freeze 42b2f8f, held-out ffe39d7. λ = USD per 1,000 answers per accuracy "
     "point, set on dev. L80 = L86 on gold. Demo: cli.py run (default L50 and L80). BENCHMARK.md 'Router v3'."))
 demo_tag(s, 5)
@@ -407,8 +433,9 @@ rows = [["held-out, 2,697", "λ", "accuracy", "$", "vs Opus", "saved", "L / S / 
         ["v3 L80", "$5.01", "92.5%", "$22.91", "−0.6 pp", "13.5%", "11.3 / 20.2 / 68.5"],
         ["v2 (for reference)", "—", "91.4%", "$22.84", "−1.7 pp", "13.8%", "24.0 / 0 / 76.0"]]
 table(s, 4.9, 2.05, 8.06, rows, [1.75, 0.75, 1.0, 0.95, 1.0, 0.85, 1.76], size=13, row_h=0.5)
-text(s, 4.9, 4.4, 8.06, 1.7, [[("L80 beats v2 by about 1.1 pp at nearly the same cost. ", {"bold": True}),
-                               ("L50 is cheaper and less accurate than v2: not a better v2, a different point.", {})]], size=16)
+text(s, 4.9, 4.4, 8.06, 1.7, [[("L50: ", {"bold": True}), ("1.1 pp below v2 at 35% less cost.", {})],
+                              [("L80: ", {"bold": True}), ("1.1 pp above v2 at the same cost.", {})],
+                              [("Neither is “better”: they are two points, and you pick one.", {"color": ORANGE, "bold": True})]], size=16)
 
 # 21 — same method different curves
 s = new("Title Only", "Same method, different curves", notes=(
@@ -451,30 +478,47 @@ card(s, 6.81, 3.95, 6.15, 2.2, "What it costs", ["Every request pays a check; es
      head_size=16, accent=RED)
 
 # 23 — the scoreboard
-s = new("Title Only", "Every version on one curve", notes=(
-    "Held-out, nine datasets, 2,697 items; x = answer cost, y = unweighted mean pass rate. Always-arms, v1, v2, v3 "
-    "from BENCHMARK.md; static from demo/data/live/plan.json (recorded answers). Cascade added after the live run."))
-pts = [("Luna", 0.19, 73.9), ("Sonnet", 8.81, 86.3), ("Opus", 26.50, 93.1), ("v1", 13.20, 86.3), ("v2", 22.84, 91.4),
-       ("v3 L50", 14.93, 90.3), ("v3 L80", 22.91, 92.5), ("static", 24.17, 92.8)]
+s = new("Title Only", "No version wins: you pick the point", notes=(
+    "Held-out, nine datasets, 2,697 items; x = answer cost, y = unweighted mean pass rate (BENCHMARK.md 'Held-out, "
+    "nine datasets'). The line joins the points nothing beats on both cost and accuracy. v1 is the only point beaten on "
+    "both axes, by always-Sonnet. Opus is the static choice. Cascade added after the live run."))
+pts = [("Luna", 0.19, 73.9), ("Sonnet", 8.81, 86.3), ("v3 L50", 14.93, 90.3), ("v2", 22.84, 91.4), ("v3 L80", 22.91, 92.5),
+       ("Opus = static", 26.50, 93.1), ("v1", 13.20, 86.3), ("hindsight", 24.17, 92.8)]
+FRONT = ["Luna", "Sonnet", "v3 L50", "v2", "v3 L80", "Opus = static"]
 xy = XyChartData()
+fr = xy.add_series("frontier")
+for n, x, y in pts:
+    if n in FRONT:
+        fr.add_data_point(x, y)
 for n, x, y in pts:
     xy.add_series(n).add_data_point(x, y)
-gf = s.shapes.add_chart(XL_CHART_TYPE.XY_SCATTER, Inches(X0), Inches(2.0), Inches(9.0), Inches(4.5), xy)
+gf = s.shapes.add_chart(XL_CHART_TYPE.XY_SCATTER_LINES_NO_MARKERS, Inches(X0), Inches(2.0), Inches(9.0), Inches(4.5), xy)
 ch = gf.chart
 style_chart(ch)
-for ser, (n, _, _) in zip(ch.plots[0].series, pts):
-    ser.marker.style = 8
-    ser.marker.size = 11
-    col = ORANGE if n in ("v1", "v2", "v3 L50", "v3 L80", "static") else GREY
-    ser.marker.format.fill.solid()
-    ser.marker.format.fill.fore_color.rgb = col
-    ser.marker.format.line.color.rgb = col
+sers = list(ch.plots[0].series)
+sers[0].format.line.color.rgb = MUTED
+sers[0].format.line.width = Pt(1.5)
+sers[0].format.line.dash_style = 4
+sers[0].smooth = False
+POS = {"hindsight": XL_LABEL_POSITION.ABOVE, "Opus = static": XL_LABEL_POSITION.BELOW, "v3 L80": XL_LABEL_POSITION.LEFT, "v2": XL_LABEL_POSITION.BELOW,
+       "v1": XL_LABEL_POSITION.BELOW}
+for ser, (n, _, _) in zip(sers[1:], pts):
     ser.format.line.fill.background()
+    ser.marker.style = 8
+    ser.marker.size = 12
+    col = {"v1": RED, "Luna": GREY, "Sonnet": GREY, "Opus = static": GREY}.get(n, ORANGE)
+    if n == "hindsight":
+        ser.marker.format.fill.background()
+        ser.marker.format.line.color.rgb = GREY
+        ser.marker.format.line.width = Pt(1.5)
+    else:
+        ser.marker.format.fill.solid()
+        ser.marker.format.fill.fore_color.rgb = col
+        ser.marker.format.line.color.rgb = col
     pt = ser.points[0]
     pt.data_label.has_text_frame = True
     pt.data_label.text_frame.text = n
-    pt.data_label.position = {"Opus": XL_LABEL_POSITION.LEFT, "v3 L80": XL_LABEL_POSITION.LEFT,
-                              "static": XL_LABEL_POSITION.ABOVE, "v2": XL_LABEL_POSITION.BELOW}.get(n, XL_LABEL_POSITION.RIGHT)
+    pt.data_label.position = POS.get(n, XL_LABEL_POSITION.RIGHT)
     pt.data_label.font.size = Pt(12)
     pt.data_label.font.color.rgb = WHITE
 va, ca = ch.value_axis, ch.category_axis
@@ -489,9 +533,11 @@ ca.tick_labels.number_format = '"$"0'
 ca.tick_labels.number_format_is_linked = False
 va.tick_labels.number_format = '0"%"'
 va.tick_labels.number_format_is_linked = False
-text(s, 9.7, 2.1, 3.26, 4.2, [[("Up and to the left is better.", {"bold": True})],
-                              [("No point is free: each version is a trade you can read off the chart.", {})],
-                              [("Cascade: added after the live run.", {"color": GREY, "size": 13})]], size=16)
+text(s, 9.7, 2.1, 3.26, 4.3, [[("Up and to the left is better.", {"bold": True})],
+                              [("v1: ", {"bold": True, "color": RED}), ("same accuracy as always-Sonnet, 50% more cost.", {})],
+                              [("v3 L50 and L80: ", {"bold": True, "color": ORANGE}), ("two points on the line, not one winner.", {})],
+                              [("Hollow: per-dataset hindsight, not reachable live.", {"color": GREY, "size": 13})],
+                              [("Cascade: added after the live run.", {"color": GREY, "size": 13})]], size=15)
 
 # 24 — judge
 s = new("Title Only", "Who judges the judge?", notes=(
