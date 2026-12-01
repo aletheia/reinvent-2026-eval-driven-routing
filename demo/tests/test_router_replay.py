@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-import router_replay
+from routing_demo.routers import router_replay
 
 
 def test_v3_replay_matches_committed_results():

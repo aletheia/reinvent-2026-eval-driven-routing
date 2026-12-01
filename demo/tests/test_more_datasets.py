@@ -2,28 +2,23 @@
 import json
 import os
 import shutil
-import sys
 
 import pytest
 
-import ds_common as C
-import ds_criteria as dcr
-import ds_run
-import evalsets
-import scorers_ds as sc
+from routing_demo.harness import ds_common as C
+from routing_demo.routers.v1 import ds_criteria as dcr
+from routing_demo.routers.v1 import ds_run
+from routing_demo.core import evalsets
+from routing_demo.core import scorers_ds as sc
 
-sys.path.insert(0, str(evalsets.DATA_DIR))
-import build_bigcodebench as bbcb  # noqa: E402
-import build_ifeval as bife  # noqa: E402
-import build_squad as bsq  # noqa: E402
-
-import build_mmlu_pro as bmmp  # noqa: E402
-import build_bbh as bbbh  # noqa: E402
-import build_drop as bdrop  # noqa: E402
-import build_hotpotqa as bhp  # noqa: E402
-import build_intents as bint  # noqa: E402
-
-
+import build_bigcodebench as bbcb
+import build_ifeval as bife
+import build_squad as bsq
+import build_mmlu_pro as bmmp
+import build_bbh as bbbh
+import build_drop as bdrop
+import build_hotpotqa as bhp
+import build_intents as bint
 class _Intent:
     def __init__(self, name):
         self.SEED, self.REV = bint.SEED, bint.CFG[name]["rev"]

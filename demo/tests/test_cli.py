@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-import cli
+from routing_demo import cli
 
 
 def _args(*extra):

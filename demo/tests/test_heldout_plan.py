@@ -3,7 +3,7 @@ import builtins
 
 import pytest
 
-import heldout_plan
+from routing_demo.harness import heldout_plan
 
 
 def test_collect_refuses_without_authorisation_and_opens_nothing(monkeypatch):
