@@ -113,6 +113,8 @@ def score(row: dict, text: str) -> dict:
         from routing_demo.core import scorers_v2
         return {"pass": bool(scorers_v2.score_letter(text, row["expected"]))}
     from routing_demo.core import scorers_ds as sc
+    if row["metric"] == "bcb_unit_tests_pass@1" and os.environ.get("DEMO_BCB_DEFER") == "1":
+        return {"pass": None}  # deferred: model code is only ever run in bwrap on Linux (live_run.py rescore)
     if row["metric"] == "bcb_unit_tests_pass@1" and _BCB_PY is None:
         _BCB_PY = sc.bcb_python()
     return sc.score_row(row, text, _BCB_PY if row["metric"] == "bcb_unit_tests_pass@1" else None)
@@ -139,7 +141,7 @@ def credentials_ok() -> str:
 def preflight(datasets: list[str]) -> None:
     """Refuse to spend on answers this machine cannot score."""
     from routing_demo.core import scorers_ds as sc
-    if "bcb" in datasets:
+    if "bcb" in datasets and os.environ.get("DEMO_BCB_DEFER") != "1":
         sc.bcb_python()
     if "ifeval" in datasets:
         sc._ifeval()
