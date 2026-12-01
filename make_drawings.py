@@ -1095,6 +1095,21 @@ def a3():
     return s.save("a3-plan-d")
 
 
+def a3_blind():
+    """a3 without the 'type + confidence' / 'type -> model' wording: the audience decides which KPIs are good."""
+    s = _frame("Architecture 3 · Plan D: real traffic isn't labelled", "Slide 17 · demo step 3 · mixed set")
+    _decider(s, sub="")
+    s.step(330, 335, 1)
+    s.box(680, 335, 300, 130, "policy table", K, 36, weight=700)
+    s.step(680, 335, 2)
+    s.arrow(590, 400, 680, 400, K, 4.5, check=False)
+    _to(s, 980, 390, "Sonnet", K)
+    _to(s, 980, 430, "Opus", R)
+    s.text(1060, 580, "unsure → up", 26, R, weight=700)
+    _offline(s, [("dev 360, 4 types", GREY), ("answers + Opus judge", GREY), ("≥ 98% of Opus per type", B), ("freeze + hash", B)])
+    return s.save("a3-plan-d-blind")
+
+
 def _tiermap(s, label, sub):
     s.box(680, 335, 300, 130, label, K, 36, weight=700, sub=sub, sub_size=24)
     s.arrow(590, 400, 680, 400, K, 4.5, check=False)
@@ -1168,11 +1183,11 @@ def a8():
     s.poly_arrow([(700, 475), (230, 475), (230, 310)], B, 4.5)
     s.text(470, 520, "new frozen version: hash + parent", 26, B, weight=700)
     s.step(1350, 380, 2)
-    s.text(80, 640, "A · offline (the method): on a trigger, re-tune on the eval set, check once on sealed", 28, B, "start", weight=700)
+    s.text(80, 640, "offline (the method): on a trigger, re-tune on the eval set, check once on sealed", 28, B, "start", weight=700)
     s.text(80, 680, "held-out, deploy. Held-out never feeds back.", 28, B, "start", weight=700)
-    s.text(80, 740, "B · online (measured variant): agreed verdicts move tau or a category's model during traffic;", 28, K, "start")
+    s.text(80, 740, "online (measured variant): agreed verdicts move tau or a category's model during traffic;", 28, K, "start")
     s.text(80, 780, "disagreements go to Astra / Fable or a human.", 28, K, "start")
-    s.note("Earlier online attempt in this repo: 70.9% vs 85.6% for the static rule (DISCUSSION.md §8).", y=862)
+    s.note("Measured here, held-out 2,697: online v3 90.6% vs 90.2% offline; online cascade 85.0% vs 85.3%. Judges add about $26 each.", y=862)
     return s.save("a8-loop")
 
 
@@ -1232,7 +1247,7 @@ def board():
     return s.save("board-plan")
 
 
-V8 = [b1, b2, a0, b3, a1, a2, bm_models, a3, b5, a4, bv1, a5, bv2, b4, a6, bv3, b6, a7, b9, a8, bc_curve, d7b, b10]
+V8 = [b1, b2, a0, b3, a1, a2, bm_models, a3, a3_blind, b5, a4, bv1, a5, bv2, b4, a6, bv3, b6, a7, b9, a8, bc_curve, d7b, b10]
 RETIRED = [b8]   # no counterpart in the v9 deck; replaced by a8-loop. Written to archive/board/.
 LEGACY = [d1, d2, d3, d4, d5, d6, d8, d7]                  # earlier boards, written to archive/board/
 ALL = LEGACY + RETIRED + V8 + [board]
