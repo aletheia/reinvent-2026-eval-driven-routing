@@ -11,7 +11,7 @@ If the runner stops on the cap, ask Luca before raising it.
 
 | order | router | what decides the model | recorded estimate* |
 |---|---|---|---:|
-| 0 | cascade tuning | DeepSeek V3.2 checks the cached **dev150** Luna and Sonnet answers; τ1/τ2 picked by the pre-registered rule, frozen in `data/live/cascade.frozen.json` | ≈ $2 |
+| 0 | cascade tuning + checker rating | three candidate checkers (DeepSeek V3.2, Qwen3 235B A22B 2507, Qwen3-Next 80B A3B) check the cached **dev150** Luna and Sonnet answers; each is rated (AUROC, wrong answers caught, right answers escalated, $/check, p50) and τ1/τ2 picked per checker; the pre-registered rule selects one checker (`data/live/cascade/checker_rating.json`), frozen in `data/live/cascade.frozen.json` | ≈ $3–4 (cap $10) |
 | 0b | two judges, mixed set | GPT-5.6 Sol judges the 1,350 × 3 recorded mixed-set answers (same prompt and rubric as the recorded Opus verdicts): agreement, κ, both-pass, disagreements to escalate (`rejudge report`) | ≈ $11 |
 | 1 | `static` | every request to Opus (`data/live/static.frozen.json`): the static rule you can set without seeing the traffic | $26.50 |
 | 2 | `v1` | frozen v1 tier map (40 dev items, Luna or Opus) | $13.12 |
@@ -32,6 +32,9 @@ the live part is the answer, its cost and its latency.
   - `global.anthropic.claude-sonnet-5-5` (Sonnet 5.5, medium)
   - `us.anthropic.claude-opus-5-5` (Opus 5.5, medium)
   - `deepseek.v3.2` (DeepSeek V3.2, cascade check only)
+  - `qwen.qwen3-235b-a22b-2507-v1:0` and `qwen.qwen3-next-80b-a3b` (Qwen, checker rating only; skip them with
+    `tune-cascade --checkers deepseek` if access is missing). Check their price in the console: the code uses
+    $0.22/$0.88 and $0.15/$1.20 per 1M tokens.
 - Select it with `DEMO_AWS_PROFILE=<profile>` (or `AWS_PROFILE`, or `aws sso login --profile <profile>` first).
   The runner makes one free STS call before any paid call and refuses if it fails.
 - **BigCodeBench scoring** runs model code only inside bubblewrap, so it needs **Linux** with `bwrap` and

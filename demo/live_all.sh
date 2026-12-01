@@ -23,7 +23,7 @@ step() { "${PY[@]}" -m routing_demo.harness.live_run "$@"; }
 {
   echo "=== start $(date) · run $RUN · cap \$$CAP · profile ${DEMO_AWS_PROFILE:-<config/default chain>}"
   if [[ " $ROUTERS " == *" cascade "* ]]; then
-    step tune-cascade --confirm-paid --cap-usd 5 || exit $?
+    step tune-cascade --confirm-paid --cap-usd 10 || exit $?
   fi
   # two judges on the mixed held-out answers (Sol next to the recorded Opus verdicts), ~$11
   "${PY[@]}" -m routing_demo.harness.rejudge run --run "$RUN" --run-cap "$CAP" --confirm-paid || exit $?

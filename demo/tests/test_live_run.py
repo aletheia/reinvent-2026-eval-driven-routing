@@ -34,7 +34,8 @@ def fake(tmp_path, monkeypatch):
 
     from routing_demo.harness import generic_matrix as gm
     monkeypatch.setattr(gm, "answer", answer)
-    monkeypatch.setattr(lc, "check", lambda prompt, text, cl=None: {
+    monkeypatch.setattr(lc, "RATING", tmp_path / "live" / "cascade" / "checker_rating.json")
+    monkeypatch.setattr(lc, "check", lambda prompt, text, cl=None, model=None: {
         "model": "fake", "verdict": "PASS", "confidence": 0.85 if len(text) % 2 else 0.4, "cost_usd": 0.0001,
         "latency_ms": 10.0, "in": 1, "out": 1})
     monkeypatch.setattr(L, "preflight", lambda ds: None)
@@ -123,3 +124,36 @@ def test_static_refuses_a_second_mapping_in_the_same_run(fake, monkeypatch):
     assert {r["final_arm"] for r in L.read_jsonl(L.rec_path("m", "static", "clinc"))} == {"sonnet"}
     with pytest.raises(SystemExit):
         L.main(args + ["--static-map", "clinc=luna"])
+
+
+def test_tune_rates_every_checker_and_freezes_the_selected_one(fake, monkeypatch):
+    # three fake checkers: one separates right from wrong answers, one is blind, one is inverted
+    def fake_check(prompt, text, cl=None, model=None):
+        n = model["name"]
+        right = fake_check.gold.get(text, True)
+        conf = {"deepseek": 0.5, "qwen235": 0.95 if right else 0.1, "qwen-next": 0.1 if right else 0.95}[n]
+        return {"model": model["id"], "verdict": "PASS", "confidence": conf, "cost_usd": 0.00001, "latency_ms": 5.0,
+                "in": 1, "out": 1}
+    fake_check.gold = {}
+    for ds, _ in rr.DATASETS:
+        ans = lr._dev_answers(ds)
+        for tier in ("luna", "sonnet"):
+            for a in ans[tier].values():
+                fake_check.gold[a.get("text")] = bool(a["pass"])
+    monkeypatch.setattr(lc, "check", fake_check)
+    assert L.main(["tune-cascade", "--cap-usd", "50", "--confirm-paid"]) == 0
+    rating = json.loads(lc.RATING.read_text())
+    assert set(rating["checkers"]) == set(lc.CHECKERS)
+    r = rating["checkers"]
+    assert r["qwen235"]["auroc"] > 0.9 > r["deepseek"]["auroc"] > r["qwen-next"]["auroc"]
+    fz = lc.load_frozen()
+    assert fz["check_model"]["name"] == rating["selected"]
+    assert fz["checker_selection"]["candidates"] == sorted(lc.CHECKERS)
+    # resumable: a second call is $0 and does not re-tune
+    assert L.main(["tune-cascade", "--cap-usd", "50", "--confirm-paid"]) == 0
+
+
+def test_auroc():
+    assert lc._auroc([0.9, 0.8], [0.1, 0.2]) == 1.0
+    assert lc._auroc([0.5], [0.5]) == 0.5
+    assert lc._auroc([], [0.1]) is None

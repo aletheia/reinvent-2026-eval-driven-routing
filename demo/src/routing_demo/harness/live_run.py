@@ -59,7 +59,8 @@ def run_spent(run_id: str) -> float:
     total = 0.0
     for p in run_dir(run_id).glob("*/*.jsonl"):
         total += sum(float(r.get("total_usd", r.get("cost_usd", 0.0))) for r in read_jsonl(p))
-    total += sum(float(e["cost_usd"]) for e in read_jsonl(lc.DEV_CHECKS))
+    for p in lc.DEV_CHECKS.parent.glob("dev_checks*.jsonl"):
+        total += sum(float(e["cost_usd"]) for e in read_jsonl(p))
     return total
 
 
@@ -97,8 +98,8 @@ def worst_answer_usd(c: dict, prompt: str) -> float:
     return (tin * c["m"]["in"] + c["shape"][0]["maxTokens"] * c["m"]["out"]) / 1e6
 
 
-def worst_check_usd(prompt: str, answer_tokens: int) -> float:
-    m = lc.check_model()
+def worst_check_usd(prompt: str, answer_tokens: int, m: dict | None = None) -> float:
+    m = m or lc.active_model()
     tin = (len(lc.CHECK_PROMPT) + min(len(prompt), lc.CLIP_PROMPT)) / CHARS_PER_TOKEN_WORST + answer_tokens + 50
     return (tin * m["in"] + lc.CHECK_MAX_TOKENS * m["out"]) / 1e6
 
@@ -187,7 +188,7 @@ def run_cascade_item(ds: str, row: dict, cells: dict, frozen: dict, cl) -> dict:
             step["reason"] = "structural_fail"
             path.append(step)
             continue
-        chk = lc.check(row["prompt"], a["text"], cl)
+        chk = lc.check(row["prompt"], a["text"], cl, model=frozen["check_model"])
         usd += chk["cost_usd"]
         lat += chk["latency_ms"]
         step["check"] = chk
@@ -352,43 +353,54 @@ def cmd_run(args) -> int:
 
 # ----------------------------------------------------------------------------- cascade tuning (dev, paid checks)
 def cmd_tune(args) -> int:
+    """Dev checks with every candidate checker, rate them, select one, pick tau, freeze. Resumable; capped in total."""
     if not args.confirm_paid:
         raise SystemExit("refused: dev checks call Bedrock; add --confirm-paid")
     from routing_demo.core import models
     if lc.FROZEN.exists():
         print("cascade already frozen: not re-tuned ($0, AWS not touched)", flush=True)
         return 0
+    names = [n.strip() for n in args.checkers.split(",") if n.strip()]
+    for n in names:
+        lc.checker(n)
     os.environ["DEMO_STEP"] = "live.cascade.dev_checks"
-    cl = models.client()
-    have = lc.load_dev_checks()
-    jobs = []
-    for ds, _ in rr.DATASETS:
-        rows = lc._dev_rows(ds)
-        ans = lr._dev_answers(ds)
-        for i in sorted(set(ans["luna"]) & set(ans["sonnet"]) & set(ans["opus"])):
-            for tier in ("luna", "sonnet"):
-                if (ds, i, tier) not in have and lc.structural(ans[tier][i])["ok"]:
-                    jobs.append((ds, i, tier, rows[i]["prompt"], ans[tier][i]["text"]))
-                elif (ds, i, tier) not in have:  # structural fail: no check needed, recorded at $0
-                    lc.append_jsonl(lc.DEV_CHECKS, {"dataset": ds, "id": i, "tier": tier, "confidence": -1.0,
-                                                    "verdict": None, "cost_usd": 0.0, "structural_fail": True})
+    jobs, spent = [], [0.0]
+    for n in names:
+        path = lc.dev_checks_path(n)
+        have = lc.load_dev_checks(path)
+        spent[0] += sum(float(e["cost_usd"]) for e in have.values())
+        todo = 0
+        for ds, _ in rr.DATASETS:
+            rows = lc._dev_rows(ds)
+            ans = lr._dev_answers(ds)
+            for i in sorted(set(ans["luna"]) & set(ans["sonnet"]) & set(ans["opus"])):
+                for tier in ("luna", "sonnet"):
+                    if (ds, i, tier) in have:
+                        continue
+                    if lc.structural(ans[tier][i])["ok"]:
+                        jobs.append((n, path, ds, i, tier, rows[i]["prompt"], ans[tier][i]["text"]))
+                        todo += 1
+                    else:  # structural fail: no check needed, recorded at $0
+                        lc.append_jsonl(path, {"dataset": ds, "id": i, "tier": tier, "confidence": -1.0,
+                                               "verdict": None, "cost_usd": 0.0, "structural_fail": True})
+        print(f"checker {n} ({lc.checker(n)['label']}): {len(have)} recorded, {todo} to run", flush=True)
+    print(f"dev checks: {len(jobs)} to run, spent ${spent[0]:.3f} of ${args.cap_usd:.2f}", flush=True)
     if jobs:
         print(f"AWS credentials OK (account ending {credentials_ok()})", flush=True)
-    spent = [sum(float(e["cost_usd"]) for e in have.values())]
-    print(f"dev checks: {len(have)} recorded, {len(jobs)} to run, spent ${spent[0]:.3f} of ${args.cap_usd:.2f}", flush=True)
+        cl = models.client()
     lock = threading.Lock()
 
     def job(j):
-        ds, i, tier, prompt, text = j
+        n, path, ds, i, tier, prompt, text = j
         with lock:
             if spent[0] + 0.01 > args.cap_usd:
                 return "cap"
         try:
-            c = lc.check(prompt, text, cl)
+            c = lc.check(prompt, text, cl, model=lc.checker(n))
         except Exception as e:  # noqa: BLE001
-            return f"{type(e).__name__}: {e}"
+            return f"{n}: {type(e).__name__}: {e}"
         with lock:
-            lc.append_jsonl(lc.DEV_CHECKS, {"dataset": ds, "id": i, "tier": tier, **c})
+            lc.append_jsonl(path, {"dataset": ds, "id": i, "tier": tier, **c})
             spent[0] += c["cost_usd"]
         return None
 
@@ -397,12 +409,24 @@ def cmd_tune(args) -> int:
     if errs:
         print(f"{len(errs)} checks not done (first: {errs[0]}); rerun to resume", flush=True)
         return EXIT_CAP if "cap" in errs else 1
-    sim = lc.simulate(lc.load_dev_checks())
+    rating = lc.rate({n: lc.load_dev_checks(lc.dev_checks_path(n)) for n in names})
+    print("checker rating (dev150, pooled; tau picked per checker):", flush=True)
+    for n, r in rating["checkers"].items():
+        auc = "—" if r["auroc"] is None else f"{r['auroc']:.3f}"
+        catch = "—" if r["catch_rate"] is None else f"{100 * r['catch_rate']:.0f}%"
+        fer = "—" if r["false_escalation_rate"] is None else f"{100 * r['false_escalation_rate']:.0f}%"
+        p50 = "—" if r["p50_check_ms"] is None else f"{r['p50_check_ms'] / 1000:.2f}s"
+        print(f"  {'*' if n == rating['selected'] else ' '} {n:<10} AUROC {auc} · catches {catch} of wrong answers · "
+              f"escalates {fer} of right ones · ${r['usd_per_check']:.5f}/check · p50 {p50} · tau {r['tau1']}/{r['tau2']} · "
+              f"dev acc {100 * r['dev_accuracy']:.1f}% · ${r['usd_per_item']:.5f}/item · meets rule {r['meets_rule']}",
+              flush=True)
+    best = rating["selected"]
+    sim = lc.simulate(lc.load_dev_checks(lc.dev_checks_path(best)))
     choice = lc.pick(sim)
-    fz = lc.freeze(sim, choice)
-    print(f"frozen cascade: tau1 {fz['tau1']} tau2 {fz['tau2']} · dev acc {100 * choice['accuracy']:.1f}% vs always-Sonnet "
-          f"{100 * sim['always_sonnet_accuracy']:.1f}% · ${choice['usd_per_item']:.5f}/item · meets rule {choice['meets_rule']} "
-          f"· sha {fz['router_config_sha256'][:12]}", flush=True)
+    fz = lc.freeze(sim, choice, lc.checker(best), rating)
+    print(f"selected {best} ({rating['why']}) · frozen cascade: tau1 {fz['tau1']} tau2 {fz['tau2']} · dev acc "
+          f"{100 * choice['accuracy']:.1f}% vs always-Sonnet {100 * sim['always_sonnet_accuracy']:.1f}% · "
+          f"${choice['usd_per_item']:.5f}/item · sha {fz['router_config_sha256'][:12]}", flush=True)
     return 0
 
 
@@ -517,6 +541,7 @@ def main(argv=None) -> int:
     t = sub.add_parser("tune-cascade")
     t.add_argument("--cap-usd", type=float, required=True)
     t.add_argument("--workers", type=int, default=8)
+    t.add_argument("--checkers", default=",".join(lc.CHECKERS), help="candidate checkers to rate, comma-separated")
     t.add_argument("--confirm-paid", action="store_true")
     for name in ("status", "summary"):
         s = sub.add_parser(name)

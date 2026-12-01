@@ -172,7 +172,8 @@ def cmd_retune(args) -> int:
             print("note: retune on dev150 alone differs from the frozen v3 policy for some categories "
                   "(see diff below); the frozen file stays the reference", flush=True)
     else:
-        sim = lc.simulate(lc.load_dev_checks())
+        fz0 = lc.load_frozen()
+        sim = lc.simulate(lc.load_dev_checks(lc.dev_checks_path(fz0["check_model"].get("name", lc.DEFAULT_CHECKER))))
         choice = lc.pick(sim)
         body = {"router": "cascade", "tau1": choice["tau1"], "tau2": choice["tau2"], "dev": choice, "evalset": evalset}
     body["parent_sha256"] = parent["router_config_sha256"] if parent else None
@@ -208,6 +209,7 @@ class OnlinePolicy:
         if router == "cascade_online":
             fz = lc.load_frozen()
             self.base_sha = fz["router_config_sha256"]
+            self.check_model = fz["check_model"]
             self.tau = {ds: {"luna": fz["tau1"], "sonnet": fz["tau2"]} for ds, _ in rr.DATASETS}
             self.target = {}
             for ds, _ in rr.DATASETS:
@@ -280,7 +282,8 @@ class OnlinePolicy:
 def run_online_item(pol: OnlinePolicy, ds: str, row: dict, cells: dict, cl) -> dict:
     if pol.router == "cascade_online":
         taus = dict(pol.tau[ds])
-        frozen = {"tau1": taus["luna"], "tau2": taus["sonnet"], "router_config_sha256": pol.base_sha}
+        frozen = {"tau1": taus["luna"], "tau2": taus["sonnet"], "router_config_sha256": pol.base_sha,
+                  "check_model": pol.check_model}
         rec = L.run_cascade_item(ds, row, cells, frozen, cl)
         rec["router"] = "cascade_online"
         rec["decision"] = {**rec["decision"], "tau_at_decision": taus}

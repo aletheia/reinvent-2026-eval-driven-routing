@@ -7,8 +7,9 @@
 Choices that differ from the design doc, and why:
   * tier 1 is GPT-6 Luna effort none (the design suggested low): it is the cell every router version and the cached
     dev/held-out Luna answers use, so tau can be tuned on the existing dev150 answers and the tiers stay comparable.
-  * the checker is DeepSeek V3.2 for every check (the design's default; it is the only checker allowed for Luna and
-    Sonnet answers by the family rule).
+  * the checker is chosen by an eval, not by argument: `tune-cascade` runs the same dev checks with every candidate in
+    CHECKERS (all outside the OpenAI and Anthropic families, so the check stays independent of Luna and Sonnet) and
+    `rate` picks one with a pre-registered rule (below). DeepSeek V3.2 is the default and the design's original choice.
   * BigCodeBench uses the same check, not the unit tests: the held-out tests are the gold scorer, so using them to
     decide escalation would leak the label.
 
@@ -16,6 +17,12 @@ Tuning (paid, small): `live_run.py tune-cascade` checks the cached dev150 Luna a
 (tau1, tau2) offline with the design's pre-registered rule: lowest pooled dev cost per item such that pooled dev
 cascade accuracy >= pooled dev always-Sonnet accuracy; ties go to the higher tau. The result is frozen with a hash in
 data/live/cascade.frozen.json before any held-out cascade call.
+
+Checker rating (dev only, $0 once the checks exist): for each candidate, tau is picked with the rule above on that
+checker's own dev checks. The selected checker is the one whose picked setting meets the rule at the lowest pooled dev
+cost per item; ties within $0.000001 go to the higher AUROC (how well its confidence separates right from wrong
+answers). If none meets the rule, the highest dev accuracy wins. The full table is frozen with the cascade and written
+to data/live/cascade/checker_rating.json. Held-out is never used to choose.
 """
 from __future__ import annotations
 
@@ -40,12 +47,39 @@ CHECK_PROMPT = (
     "the answer is correct>"
 )
 CLIP_PROMPT, CLIP_ANSWER = 12000, 8000
+DEFAULT_CHECKER = "deepseek"
+# Candidate checkers. DeepSeek's id and price come from config.json (cross_family_check). Qwen prices: Bedrock on-demand,
+# us-east-1, as listed by public price trackers on 30 Nov 2026; check them in the Bedrock console before the run.
+CHECKERS = {
+    "deepseek": None,
+    "qwen235": {"id": "qwen.qwen3-235b-a22b-2507-v1:0", "in": 0.22, "out": 0.88, "label": "Qwen3 235B A22B 2507"},
+    "qwen-next": {"id": "qwen.qwen3-next-80b-a3b", "in": 0.15, "out": 1.20, "label": "Qwen3-Next 80B A3B"},
+}
+RATING = DEV_CHECKS.parent / "checker_rating.json"
 
 
 def check_model() -> dict:
     from routing_demo.core import models
     x = models.CONFIG["cross_family_check"]
-    return {"id": x["id"], "in": float(x["in"]), "out": float(x["out"]), "label": x.get("label", x["id"])}
+    return {"id": x["id"], "in": float(x["in"]), "out": float(x["out"]), "label": x.get("label", x["id"]),
+            "name": DEFAULT_CHECKER}
+
+
+def checker(name: str) -> dict:
+    if name not in CHECKERS:
+        raise SystemExit(f"unknown checker {name}; one of {', '.join(CHECKERS)}")
+    return check_model() if CHECKERS[name] is None else {**CHECKERS[name], "name": name}
+
+
+def dev_checks_path(name: str) -> Path:
+    return DEV_CHECKS if name == DEFAULT_CHECKER else DEV_CHECKS.with_name(f"dev_checks.{name}.jsonl")
+
+
+def active_model() -> dict:
+    """The frozen cascade's checker if the cascade is frozen, else the default."""
+    if FROZEN.exists():
+        return rr.load_json(FROZEN)["check_model"]
+    return check_model()
 
 
 def check_prompt_sha() -> str:
@@ -73,10 +107,10 @@ def parse_check(text: str) -> tuple[str | None, float]:
     return verdict, conf
 
 
-def check(prompt: str, answer: str, cl=None) -> dict:
-    """One paid DeepSeek V3.2 call. Cost from the response's token usage, recorded in the spend ledger."""
+def check(prompt: str, answer: str, cl=None, model: dict | None = None) -> dict:
+    """One paid check call (default DeepSeek V3.2). Cost from the response's token usage, recorded in the spend ledger."""
     from routing_demo.core import models
-    m = check_model()
+    m = model or check_model()
     models.check_budget(0.05, f"check call to {m['id']}")
     body = CHECK_PROMPT.format(prompt=prompt[:CLIP_PROMPT], answer=answer[:CLIP_ANSWER])
     t_start = time.time()
@@ -103,10 +137,11 @@ def _dev_rows(ds: str) -> dict[str, dict]:
     return {r["id"]: r for r in evalsets.load(f"dev150_{ds}")}
 
 
-def load_dev_checks() -> dict:
+def load_dev_checks(path: Path | None = None) -> dict:
+    path = path or DEV_CHECKS
     out = {}
-    if DEV_CHECKS.exists():
-        for line in DEV_CHECKS.read_text().splitlines():
+    if path.exists():
+        for line in path.read_text().splitlines():
             if line.strip():
                 e = json.loads(line)
                 out[(e["dataset"], e["id"], e["tier"])] = e
@@ -164,7 +199,74 @@ def pick(sim: dict) -> dict:
     return {**best, "meets_rule": True}
 
 
-def freeze(sim: dict, choice: dict) -> dict:
+def _auroc(pos: list[float], neg: list[float]) -> float | None:
+    """P(confidence on a right answer > confidence on a wrong one), ties count half."""
+    if not pos or not neg:
+        return None
+    wins = sum((p > n) + 0.5 * (p == n) for p in pos for n in neg)
+    return wins / (len(pos) * len(neg))
+
+
+def rate_one(checks: dict) -> dict:
+    sim = simulate(checks)
+    choice = pick(sim)
+    taus = {"luna": choice["tau1"], "sonnet": choice["tau2"]}
+    pos, neg, cost, lat = [], [], [], []
+    caught = missed = held_right = released_right = parse_fail = n_checks = 0
+    for ds, _ in rr.DATASETS:
+        ans = lr._dev_answers(ds)
+        for i in sorted(set(ans["luna"]) & set(ans["sonnet"]) & set(ans["opus"])):
+            for tier in ("luna", "sonnet"):
+                c = checks.get((ds, i, tier))
+                if c is None or c.get("structural_fail") or not structural(ans[tier][i])["ok"]:
+                    continue
+                n_checks += 1
+                cost.append(float(c["cost_usd"]))
+                if c.get("latency_ms") is not None:
+                    lat.append(float(c["latency_ms"]))
+                if c.get("verdict") is None:
+                    parse_fail += 1
+                ok = bool(ans[tier][i]["pass"])
+                (pos if ok else neg).append(float(c["confidence"]))
+                held = c["confidence"] < taus[tier]
+                if ok:
+                    held_right += held
+                    released_right += not held
+                else:
+                    caught += held
+                    missed += not held
+    lat.sort()
+    return {
+        "tau1": choice["tau1"], "tau2": choice["tau2"], "meets_rule": choice["meets_rule"],
+        "dev_accuracy": choice["accuracy"], "always_sonnet_accuracy": sim["always_sonnet_accuracy"],
+        "usd_per_item": choice["usd_per_item"], "to_sonnet": choice["to_sonnet"], "to_opus": choice["to_opus"],
+        "auroc": _auroc(pos, neg), "checks": n_checks, "parse_fail": parse_fail,
+        "wrong_caught": caught, "wrong_missed": missed, "right_escalated": held_right, "right_released": released_right,
+        "catch_rate": caught / (caught + missed) if caught + missed else None,
+        "false_escalation_rate": held_right / (held_right + released_right) if held_right + released_right else None,
+        "usd_per_check": sum(cost) / len(cost) if cost else 0.0,
+        "p50_check_ms": lat[len(lat) // 2] if lat else None,
+    }
+
+
+def rate(all_checks: dict[str, dict]) -> dict:
+    """Rate every checker on its own dev checks and select one with the pre-registered rule (module docstring)."""
+    rows = {name: {**rate_one(c), "model": checker(name)} for name, c in all_checks.items()}
+    ok = [n for n, r in rows.items() if r["meets_rule"]]
+    if ok:
+        best = min(ok, key=lambda n: (round(rows[n]["usd_per_item"], 6), -(rows[n]["auroc"] or 0.0)))
+        why = "meets the rule at the lowest pooled dev cost per item"
+    else:
+        best = max(rows, key=lambda n: (rows[n]["dev_accuracy"], rows[n]["auroc"] or 0.0))
+        why = "no checker meets the rule: highest dev accuracy"
+    out = {"selected": best, "why": why, "checkers": rows,
+           "rule": "meets_rule, then lowest usd_per_item, ties within $0.000001 to higher AUROC; dev150 only"}
+    RATING.parent.mkdir(parents=True, exist_ok=True)
+    RATING.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    return out
+
+
+def freeze(sim: dict, choice: dict, model: dict | None = None, rating: dict | None = None) -> dict:
     from routing_demo.harness import ds_common as C
     cells = C.cells(None)
     body = {
@@ -172,7 +274,9 @@ def freeze(sim: dict, choice: dict) -> dict:
         "design": "docs/DESIGN-eval-driven-cascade.md",
         "tiers": ["gpt-6-luna:none", "sonnet-5.5:medium", "opus-5.5:medium"],
         "tier_request_shapes": {c: cells[c]["request_shape"] for c in ("gpt-6-luna:none", "sonnet-5.5:medium", "opus-5.5:medium")},
-        "check_model": check_model(),
+        "check_model": model or check_model(),
+        "checker_selection": ({"selected": rating["selected"], "why": rating["why"], "rule": rating["rule"],
+                               "candidates": sorted(rating["checkers"])} if rating else None),
         "check_prompt_sha256": check_prompt_sha(),
         "check_max_tokens": CHECK_MAX_TOKENS,
         "structural_rules": "v1: escalate without a check if the answer is empty or stopped at max_tokens",
