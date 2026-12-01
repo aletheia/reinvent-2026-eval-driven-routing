@@ -1,0 +1,30 @@
+=== start Mon Nov 30 13:47:37 PST 2026 cap $150
+warning: Ignoring existing virtual environment linked to non-existent Python interpreter: `.venv/bin/python` -> `/sessions/rcw-014vu9kyyostjkuzyntyhyq1/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu/bin/python3.12`
+Using CPython 3.12.13
+Removed virtual environment at: .venv
+Creating virtual environment at: .venv
+Downloading hf-xet (3.4MiB)
+Downloading transformers (12.0MiB)
+Downloading pyarrow (34.7MiB)
+Downloading torch (121.4MiB)
+Downloading tokenizers (3.0MiB)
+Downloading numpy (5.2MiB)
+Downloading pydantic-core (1.9MiB)
+Downloading scipy (19.5MiB)
+Downloading uvloop (1.3MiB)
+Downloading nltk (1.4MiB)
+   Building langdetect==1.0.9
+ Downloaded uvloop
+ Downloaded nltk
+ Downloaded pydantic-core
+ Downloaded tokenizers
+ Downloaded hf-xet
+ Downloaded numpy
+      Built langdetect==1.0.9
+ Downloaded transformers
+ Downloaded scipy
+ Downloaded pyarrow
+ Downloaded torch
+Installed 72 packages in 529ms
+dev checks: 0 recorded, 2697 to run, spent $0.000 of $5.00
+2697 checks not done (first: NoCredentialsError: Unable to locate credentials); rerun to resume
