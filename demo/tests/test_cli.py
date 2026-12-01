@@ -1,8 +1,9 @@
+"""cli.py: config listing, replay, router flags and the live-mode refusals."""
 import json
 
 import pytest
 
-import cli
+from routing_demo import cli
 
 
 def _args(*extra):

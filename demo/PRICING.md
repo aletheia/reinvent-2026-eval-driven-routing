@@ -40,7 +40,7 @@ Notes
   proposal, not verified and not a Luca decision**. Check them with one call in preflight before the run.
 - Worst cases (every answer at its `max_tokens` cap) are printed by `benchmark.py --estimate`.
 
-## Real-run estimate (new design, 2026-10-31 17:30 Rome; `uv run python estimate_plan.py`, no calls)
+## Real-run estimate (new design, 2026-10-31 17:30 Rome; `uv run python -m routing_demo.harness.estimates.estimate_plan`, no calls)
 Design (DECISIONS.md 18–20): the learning judge (Ministral 3 14B) is the router's signal; GPT-5.6 Sol gives the final
 vote on every benchmark answer, and the per-type agreement check reuses those verdicts (no extra Sol calls). The
 learning judge scores every dev and held-out answer once, which costs cents. That cache feeds the agreement gate,

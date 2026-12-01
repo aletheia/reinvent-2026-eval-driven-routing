@@ -7,3 +7,11 @@ __pycache__/
 demo/logs/
 bundles/
 .DS_Store
+
+# Tool caches and local environment files
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.env
+.env.*
+!.env.example

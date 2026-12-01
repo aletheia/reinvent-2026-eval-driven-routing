@@ -1,4 +1,5 @@
-import generic_matrix as gm
+"""Addendum matrix cells stay separate from the 26 frozen cells."""
+from routing_demo.harness import generic_matrix as gm
 
 
 def test_addendum_cells_stay_out_of_the_26():

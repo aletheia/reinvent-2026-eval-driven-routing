@@ -317,7 +317,7 @@ It is not a routing result. It is the set a demo can walk without mixing the spl
 The zero-cost v3 demo, from PR 22, commit f0ded20:
 
 ```bash
-cd demo && python3 cli.py run --no-color
+cd demo && uv run routing-demo run --no-color
 ```
 
 The header is router=v3 source=gold mode=REPLAY cost_usd=0. It replays gold L50 and L80. With --router v2 it stays on v2.
@@ -326,7 +326,7 @@ What is on main, in demo/DEMO.md, is a different router. Do not call it v3.
 
 ```bash
 cd demo
-uv run python cli.py run --config headline --rule opus --speed 1.5
+uv run routing-demo run --config headline --rule opus --speed 1.5
 ```
 
 That is plan D. Sonnet 5.5 medium at 0.98. Replay, zero dollars. If tonight's demo has to be v3, this command is not enough.

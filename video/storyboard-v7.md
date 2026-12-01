@@ -40,7 +40,7 @@ Do not use `board/d1-problem` through `d8-aws-offline` (except live `d7b-judge` 
 
 ## Part 1 — The misconception (0:00–0:04)
 
-**Video file:** `video/parts/part1.py` · **Title:** The misconception · **Board:** `board/b1-misconception.png` (column 1 top)
+**Video file:** `video/parts/part1.py` · **Title:** The misconception · **Board:** `board/png/b1-misconception.png` (column 1 top)
 
 **On-screen numbers:** none. This part frames the habit; no results yet.
 
@@ -68,7 +68,7 @@ Do not use `board/d1-problem` through `d8-aws-offline` (except live `d7b-judge` 
 
 ## Part 2 — The question: a curve, not one number (0:04–0:09)
 
-**Video file:** `video/parts/part2.py` · **Title:** The question: a curve, not one number · **Board:** `board/b2-question.png` (column 1 bottom)
+**Video file:** `video/parts/part2.py` · **Title:** The question: a curve, not one number · **Board:** `board/png/b2-question.png` (column 1 bottom)
 
 **On-screen numbers:** none yet. The axes are quality versus cost and latency. Points get filled from Parts 4–6.
 
@@ -88,9 +88,9 @@ Do not use `board/d1-problem` through `d8-aws-offline` (except live `d7b-judge` 
 
 ## Part 3 — The method (0:09–0:14)
 
-**Video file:** `video/parts/part3.py` · **Title:** The method · **Board:** `board/b3-method.png` (column 2 top)
+**Video file:** `video/parts/part3.py` · **Title:** The method · **Board:** `board/png/b3-method.png` (column 2 top)
 
-**On-screen numbers:** none as results. Footer labels only, from the measured run pools: small = GPT-6 Luna, medium = Sonnet 5.5, large = Opus 5.5, medium effort (`board/b3-method.png` footer; `WALKTHROUGH.md`, `ROUTER-V3.md`). Do not show Haiku as a measured tier (it was not in these run pools).
+**On-screen numbers:** none as results. Footer labels only, from the measured run pools: small = GPT-6 Luna, medium = Sonnet 5.5, large = Opus 5.5, medium effort (`board/png/b3-method.png` footer; `WALKTHROUGH.md`, `ROUTER-V3.md`). Do not show Haiku as a measured tier (it was not in these run pools).
 
 > ✏️ **DRAW** (Olivier): labelled task set, three tiers, measure, dev, freeze plus hash, held-out once, then the footer line.
 
@@ -108,7 +108,7 @@ Do not use `board/d1-problem` through `d8-aws-offline` (except live `d7b-judge` 
 
 ## Part 4 — ARC, router v2: the tradeoff on the table (0:14–0:20)
 
-**Video file:** `video/parts/part4.py` · **Title:** ARC, router v2: the router puts the tradeoff in front of you · **Board:** `board/b4-arc.png` (column 2 bottom). This scene is **router v2** only. Do not put router v3 ARC figures on this board.
+**Video file:** `video/parts/part4.py` · **Title:** ARC, router v2: the router puts the tradeoff in front of you · **Board:** `board/png/b4-arc.png` (column 2 bottom). This scene is **router v2** only. Do not put router v3 ARC figures on this board.
 
 **On-screen numbers** (router v2, exact match, no judge, 40 dev items then frozen, 300 held-out items, run once). Sources: `WALKTHROUGH.md` §4; `RESULTS-arc.md`; `demo/data/arc/heldout_arc/result.arc_v2.json`. Board rounding in parentheses.
 
@@ -138,7 +138,7 @@ Spoken comparison, **router v2**: gives up **2.33 points [0.67, 4.33]** versus t
 
 ## Part 5 — Mixed tasks: a tie at about half the answer cost (0:20–0:26)
 
-**Video file:** `video/parts/part5.py` · **Title:** Mixed tasks: a tie at about half the answer cost · **Board:** `board/b5-mixed.png` (column 3 top)
+**Video file:** `video/parts/part5.py` · **Title:** Mixed tasks: a tie at about half the answer cost · **Board:** `board/png/b5-mixed.png` (column 3 top)
 
 **On-screen numbers** (Plan D, `heldout_v2`, 1,350 items, run once, Opus 5.5 judge). Sources: `WALKTHROUGH.md` §4; `demo/data/generic/heldout_v2.headline.result.json`.
 
@@ -166,7 +166,7 @@ Spoken comparison: routed − Opus **+1.26 pp [−0.15, +2.59]** (board +1.3 pp)
 
 ## Part 6 — Three more task sets: same method, different curves (0:26–0:33)
 
-**Video file:** `video/parts/part6.py` · **Title:** Three more task sets: same method, different curves · **Board:** redraw of `board/b6-pending.png` (column 3 bottom). Drop “pending runs / no numbers yet.” Optional laptop: `docs/benchmark/index.html`.
+**Video file:** `video/parts/part6.py` · **Title:** Three more task sets: same method, different curves · **Board:** redraw of `board/png/b6-pending.png` (column 3 bottom). Drop “pending runs / no numbers yet.” Optional laptop: `docs/benchmark/index.html`.
 
 **On-screen numbers.** Always-arm pass rates: `RESULTS-more-datasets.md` (always-arm columns also in `BENCHMARK.md`). Router v3 gold source, held out once: `BENCHMARK.md` (Against Opus) and `docs/benchmark/index.html`. Do not put the older v2 routed figures (SQuAD 80.7, IFEval 88.0, BigCodeBench 88.9) on this board. Headline gold, not judge-only: the audit flags all three as POOR (`BENCHMARK.md`, Judge versus ground truth).
 
@@ -212,13 +212,13 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 ## Part 7 — Who judges the judge? (0:33–0:38)
 
-**Video file:** `video/parts/part7.py` · **Title:** Who judges the judge? What does judging cost? · **Board:** `board/d7b-judge.png` (column 4 top), simplified. This is no longer the live-demo part.
+**Video file:** `video/parts/part7.py` · **Title:** Who judges the judge? What does judging cost? · **Board:** `board/png/d7b-judge.png` (column 4 top), simplified. This is no longer the live-demo part.
 
-**On-screen numbers** (keep agreement and cost; strip leftover routing detail — Decider @0.98, Nova Micro — for the redraw). Sources: figures as drawn on `board/d7b-judge.png` (caption: dev, 360 requests). Mixed-run judge add-on: `WALKTHROUGH.md` §4 and `b5` footer.
+**On-screen numbers** (keep agreement and cost; strip leftover routing detail — Decider @0.98, Nova Micro — for the redraw). Sources: figures as drawn on `board/png/d7b-judge.png` (caption: dev, 360 requests). Mixed-run judge add-on: `WALKTHROUGH.md` §4 and `b5` footer.
 
 | On screen | Figure | Source |
 |---|---|---|
-| Two judges agree (overall) | 86.3%, kappa 0.69 | `board/d7b-judge.png` |
+| Two judges agree (overall) | 86.3%, kappa 0.69 | `board/png/d7b-judge.png` |
 | Agree, out-of-scope only | 63.4%, kappa 0.27 | same |
 | OOS answers passed | Sol 49.9% · Opus 13.3% | same |
 | Judge cost | total = $ answers + $ judging | same |
@@ -240,9 +240,9 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 ## Part 8 — Auto-tuning: how v1 and v2 led to v3 (0:38–0:46)
 
-**Video file:** `video/parts/part8.py` · **Title:** The real problem: tuning the router automatically · **Board:** update of `board/b8-tuning.png` (column 4 bottom) with a compact v1 → v2 → v3 strip. This is no longer an AWS architecture part.
+**Video file:** `video/parts/part8.py` · **Title:** The real problem: tuning the router automatically · **Board:** update of `board/png/b8-tuning.png` (column 4 bottom) with a compact v1 → v2 → v3 strip. This is no longer an AWS architecture part.
 
-**On-screen numbers** (same 2,697 held-out items; routing-mix percentages are benchmark-page totals over those items, not a `BENCHMARK.md` row; unweighted mean accuracy, summed answer cost). Sources: `BENCHMARK.md` (Held-out, nine datasets); `docs/benchmark/index.html` (“How we got to v3”); method in `ROUTER-V2.md`, `ROUTER-V3.md`. Keep “what hurt” from the current board, including ARC concept questions: dev 16/16, held-out 8 misses (`board/b8-tuning.png`).
+**On-screen numbers** (same 2,697 held-out items; routing-mix percentages are benchmark-page totals over those items, not a `BENCHMARK.md` row; unweighted mean accuracy, summed answer cost). Sources: `BENCHMARK.md` (Held-out, nine datasets); `docs/benchmark/index.html` (“How we got to v3”); method in `ROUTER-V2.md`, `ROUTER-V3.md`. Keep “what hurt” from the current board, including ARC concept questions: dev 16/16, held-out 8 misses (`board/png/b8-tuning.png`).
 
 | Router | Dev | Rule | Mean accuracy | Answer cost | vs Opus | Mix L / S / O |
 |---|---|---|---:|---:|---|---|
@@ -271,7 +271,7 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 ## Part 9 — Bonus: decide once, keep deciding, stay up (0:46–0:50)
 
-**Video file:** `video/parts/part9.py` · **Title:** Decide once, keep deciding, stay up · **Board:** `board/b9-cascade.png` (column 5 top)
+**Video file:** `video/parts/part9.py` · **Title:** Decide once, keep deciding, stay up · **Board:** `board/png/b9-cascade.png` (column 5 top)
 
 **On-screen numbers:** none. The board already says “a design + an open question, no results.” `WALKTHROUGH.md` notes the cascade design has not been run as a paid experiment. Do not present estimates as results. Do not use a product name for the cascade; say “coding-agent cascades.”
 
@@ -295,7 +295,7 @@ Layout: keep the three quality versus cost+latency axes. Mark always-Luna, alway
 
 ## Part 10 — Close (0:50–0:53, then Q&A to 1:00)
 
-**Video file:** `video/parts/part10.py` · **Title:** Close: takeaways · **Board:** `board/b10-close.png` (column 5 bottom). Do not go back to the old floor board.
+**Video file:** `video/parts/part10.py` · **Title:** Close: takeaways · **Board:** `board/png/b10-close.png` (column 5 bottom). Do not go back to the old floor board.
 
 **On-screen numbers:** none new. Spoken callbacks only, already sourced in Parts 4–8: mixed run, 51% of answer cost saved at a quality tie (`WALKTHROUGH.md` line 202); router v2 on ARC gives up 2.33 points [0.67, 4.33] (`RESULTS-arc.md`); v3 as the dial (`BENCHMARK.md`). Do not put router v3 ARC on this close if it would sit next to drawing 4.
 

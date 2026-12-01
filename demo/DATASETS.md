@@ -78,14 +78,14 @@ Attribution: the derived JSONL files contain text from these datasets, under the
 cd demo
 uv run --group data python data/build_heldout.py --check      # verify the committed sets (downloads ~14 MB once)
 uv run --group dev pytest -q tests                            # dataset, sizing, bootstrap, judge-agreement tests
-uv run python sizing.py --set heldout                         # 95% CI half-width per slice for this n
-uv run python benchmark.py --set heldout --estimate           # call count + cost estimate, no calls
+uv run python -m routing_demo.core.sizing --set heldout                         # 95% CI half-width per slice for this n
+uv run python -m routing_demo.harness.benchmark --set heldout --estimate           # call count + cost estimate, no calls
 
 # order of the real run (PAID / local model):
-uv run python judge_agreement.py                    # 1. judge vs CUAD on 50 dev items: 100 judge calls
-./decider.sh start && uv run python calibrate.py --set dev     # 2. T from dev: 360 local Decider calls, 0 Bedrock
-uv run python benchmark.py --set heldout            # 3. 1,350 x 2 eval tiers (Nova Micro, Opus 5.5) = 2,700 Bedrock + 2,700 judge calls
-uv run python calibrate.py --evaluate heldout       # 4. router on held-out with the FROZEN dev T: 1,350 local calls
-uv run python bootstrap.py --set heldout --tier large          # clustered CIs (no calls)
-uv run python bootstrap.py --set heldout --routed --vs large
+uv run python -m routing_demo.harness.judge_agreement                    # 1. judge vs CUAD on 50 dev items: 100 judge calls
+./decider.sh start && uv run python -m routing_demo.harness.calibrate --set dev     # 2. T from dev: 360 local Decider calls, 0 Bedrock
+uv run python -m routing_demo.harness.benchmark --set heldout            # 3. 1,350 x 2 eval tiers (Nova Micro, Opus 5.5) = 2,700 Bedrock + 2,700 judge calls
+uv run python -m routing_demo.harness.calibrate --evaluate heldout       # 4. router on held-out with the FROZEN dev T: 1,350 local calls
+uv run python -m routing_demo.core.bootstrap --set heldout --tier large          # clustered CIs (no calls)
+uv run python -m routing_demo.core.bootstrap --set heldout --routed --vs large
 ```

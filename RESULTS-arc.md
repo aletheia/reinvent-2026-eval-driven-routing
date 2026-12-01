@@ -1,6 +1,6 @@
 # ARC results (AI2 ARC Easy + Challenge, 16 Nov 2026)
 
-Source of truth: `demo/data/arc/heldout_arc/result.arc_v2.json` (written by `arc_run.py analyse --criteria v2 --set heldout_arc`) and the per-item records in `demo/data/arc/{dev_arc,heldout_arc}/`. Pre-registration and amendments: [DATASETS-arc.md](DATASETS-arc.md) (sections 6 and 6b). Scoring: multiple-choice exact match on the 'Final answer: <letter>' line, no judge.
+Source of truth: `demo/data/arc/heldout_arc/result.arc_v2.json` (written by `arc_run.py analyse --criteria v2 --set heldout_arc`) and the per-item records in `demo/data/arc/{dev_arc,heldout_arc}/`. Pre-registration and amendments: [DATASETS-arc.md](docs/datasets/DATASETS-arc.md) (sections 6 and 6b). Scoring: multiple-choice exact match on the 'Final answer: <letter>' line, no judge.
 
 Router: ARC v2 frozen config `7440637c548cc57adcc03950f20b14dabb82d13188140612def54b18fe977511` (criteria derived from dev only; cheap tier GPT-6 Luna none, strong tier Opus 5.5 medium; rule: Luna unless Opus beat Luna on the category's dev items by more than one; no confidence cutoff). Plan D frozen config `201743fe…f024c27` untouched.
 

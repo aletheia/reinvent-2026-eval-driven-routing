@@ -1,13 +1,10 @@
 """Unified mixed benchmark: schema, counts, and no dev/held-out leak. No network, no model calls."""
 import json
-import sys
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[1] / "data"
-sys.path.insert(0, str(DATA))
 
-import build_mixed_unified as bmu  # noqa: E402
-
+import build_mixed_unified as bmu
 OUT = DATA / "mixed_unified"
 SCHEMA = list(bmu.SCHEMA)
 DROPPED_IDS = {
