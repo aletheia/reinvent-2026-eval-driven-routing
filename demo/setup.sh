@@ -39,9 +39,9 @@ aws sts get-caller-identity ${PROFILE:+--profile "$PROFILE"} --region "$REGION" 
 echo "credentials OK"
 
 step "5/6 Bedrock model access (one Nova Micro answer + its judge verdict)"
-uv run python models.py || fail "a Bedrock call failed: check model access for these models in $(cfg "['region']")"
+uv run python -m routing_demo.core.models || fail "a Bedrock call failed: check model access for these models in $(cfg "['region']")"
 
 step "6/6 Prices vs the official AWS Price List API"
-uv run python check_prices.py || echo "Prices differ: ./preflight.sh fixes them automatically, or run: uv run python check_prices.py --fix"
+uv run python -m routing_demo.tools.check_prices || echo "Prices differ: ./preflight.sh fixes them automatically, or run: uv run python -m routing_demo.tools.check_prices --fix"
 
 printf "\n\033[32mSETUP DONE.\033[0m Next, before each rehearsal and before the talk: ./preflight.sh\n"
