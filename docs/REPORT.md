@@ -41,7 +41,7 @@ The plan is a single measurement of the frozen curve and configuration:
 
 ## 3. Models and the 26-cell matrix
 
-There are 8 models on Amazon Bedrock, each at its available reasoning levels: **26 cells × 360 dev items = 9,360 answers** (`demo/generic_matrix.py`, `demo/data/generic/<model>.<level>.dev.json`). Prices are in `demo/config.json` and `demo/PRICING.md`.
+There are 8 models on Amazon Bedrock, each at its available reasoning levels: **26 cells × 360 dev items = 9,360 answers** (`demo/src/routing_demo/harness/generic_matrix.py`, `demo/data/generic/<model>.<level>.dev.json`). Prices are in `demo/config.json` and `demo/PRICING.md`.
 
 | Model | Family | Class | Levels |
 |---|---|---|---|
@@ -97,7 +97,7 @@ Every answer is graded pass/fail by an LLM judge with a binary rubric and the da
    - The rule was asymmetric: Anthropic and Amazon answers faced Sol only. That cost the OpenAI cells 8–13 pp (e.g. GPT-6 Luna none: 65.0% final vs 74.4% Sol only).
    - A symmetric DeepSeek check was approved and then **stopped** by Luca at 00:53 on 1 Nov after 48 calls ($0.009; verdicts not saved). His words: "Usiamo Sol e Opus per giudicare e poi confrontiamo quando sono concordi e quando discordi" ("let's use Sol and Opus to judge, then compare where they agree and where they disagree").
    - The frozen curve (§7.1) still uses this "final" verdict. The analyses after it use the four Sol/Opus rules below.
-3. **Opus 5.5 as a second judge** (`demo/opus_judge.py`, DISCUSSION.md §15).
+3. **Opus 5.5 as a second judge** (`demo/src/routing_demo/harness/opus_judge.py`, DISCUSSION.md §15).
    - All 9,360 dev answers were re-judged by Opus with the **same judge prompt** as Sol, after a 10-call smoke test ($0.0659, i.e. $0.00659 per call).
    - Result: 9,360/9,360 judged, 0 unparseable, $67.93 (mean 710 input / 188 output tokens per call; Opus thinking is billed as output). The automatic cap stop did not trigger.
 
@@ -143,7 +143,7 @@ Caveats:
 
 ### 7.1 The frozen curve and the old recommendation (with Nova Micro)
 
-`demo/frontier.py` writes `demo/data/generic/frontier.dev.md`. Every configuration is a point relative to always-Opus: Δquality, Δcost, Δp50, Δp95, with the Pareto front marked. "routed:per_type@rel" picks a cell per predicted type; rel is a knob that traces the curve, not a quality margin.
+`demo/src/routing_demo/routers/per_type/frontier.py` writes `demo/data/generic/frontier.dev.md`. Every configuration is a point relative to always-Opus: Δquality, Δcost, Δp50, Δp95, with the Pareto front marked. "routed:per_type@rel" picks a cell per predicted type; rel is a knob that traces the curve, not a quality margin.
 
 Nested CV (5 folds × 5 repeats, stratified by routed type) gives out-of-fold points. The **frozen curve** is the 24 points that sit on the out-of-fold front in ≥ 50% of repeats (`demo/data/generic/frontier.frozen.json`, git_sha f04318d). It is kept unchanged for audit.
 
@@ -184,7 +184,7 @@ Decision: Luca, 2026-11-01 08:32 Rome. The reasoning, from `demo/data/generic/no
 
 ### 7.3 No-Nova configurations under the four verdict rules
 
-These were recomputed for $0 from the cached answers and verdicts by `demo/no_nova.py`, which writes `demo/data/generic/no_nova.dev.{json,md}`.
+These were recomputed for $0 from the cached answers and verdicts by `demo/src/routing_demo/routers/per_type/no_nova.py`, which writes `demo/data/generic/no_nova.dev.{json,md}`.
 
 How to read the table:
 - Dev, **in-sample**, n = 360, routed by predicted type.
@@ -294,23 +294,23 @@ How spend was controlled:
 cd demo
 uv sync
 uv run python -m pytest -q                                           # all tests
-uv run python opus_judge.py analyse                                  # Sol vs Opus agreement, kappa, verdict views
-uv run python frontier.py dev --verdict opus                         # frontier under each rule (sol, opus, sol_and_opus, sol_or_opus)
-uv run python frontier.py dev --exclude nova-micro --verdict opus    # frontier without Nova
-uv run python no_nova.py                                             # configs a-f x 4 rules -> data/generic/no_nova.dev.md
+uv run python -m routing_demo.harness.opus_judge analyse                                  # Sol vs Opus agreement, kappa, verdict views
+uv run python -m routing_demo.routers.per_type.frontier dev --verdict opus                         # frontier under each rule (sol, opus, sol_and_opus, sol_or_opus)
+uv run python -m routing_demo.routers.per_type.frontier dev --exclude nova-micro --verdict opus    # frontier without Nova
+uv run python -m routing_demo.routers.per_type.no_nova                                             # configs a-f x 4 rules -> data/generic/no_nova.dev.md
 ```
 
 Never pass held-out flags. Paid commands (`generic_matrix.py run`, `opus_judge.py run`, `heldout_plan.py collect`, `cli.py --live`) refuse without explicit confirmation.
 
 ## 12. Stage demo
 
-A projector-friendly CLI (`demo/cli.py`, built with rich) replays the cached dev answers and verdicts at $0. For each request it shows:
+A projector-friendly CLI (`demo/src/routing_demo/cli.py`, built with rich) replays the cached dev answers and verdicts at $0. For each request it shows:
 - the router-predicted type and confidence, with misroutes flagged;
 - the chosen model and a snippet of its answer;
 - the Sol and Opus verdicts, with both reasons when they disagree;
 - cost and latency.
 
-It ends with a summary vs always-Opus and a cost/quality chart. Commands are in **`demo/DEMO.md`**, e.g. `uv run python cli.py run --config no-nova --speed 1.5`.
+It ends with a summary vs always-Opus and a cost/quality chart. Commands are in **`demo/DEMO.md`**, e.g. `uv run routing-demo run --config no-nova --speed 1.5`.
 
 ![Stage demo, replay of config no-nova (12 dev requests)](../demo/artifacts/demo_no_nova.png)
 

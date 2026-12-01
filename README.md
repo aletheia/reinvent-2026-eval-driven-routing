@@ -43,13 +43,14 @@ Start with [`WALKTHROUGH.md`](WALKTHROUGH.md). It lists prerequisites, commands 
 
 ### Web UI
 
-An interactive version of the router v3 replay, with explanations beside each step. It has two data sources that you switch in the page. **Recorded** replays the committed run records: no model calls, no AWS credentials, $0. **Live** sends requests to Amazon Bedrock and costs real money, so it stays off until you arm it with a session spend cap.
+An interactive replay of the routers (static, v1, v2, v3; router version is a parameter), with explanations beside each step and a second tab that compares the versions on one accuracy-versus-cost chart. It has two data sources that you switch in the page. **Recorded** replays the committed run records: no model calls, no AWS credentials, $0. **Live** sends requests to Amazon Bedrock and costs real money, so it stays off until you arm it with a session spend cap.
 
 ```bash
-./demo/launch-web.sh
+./demo/launch-web.sh        # recorded, $0
+./demo/app                  # live Bedrock app with the local Decider (paid once armed in the browser)
 ```
 
-It opens `http://127.0.0.1:8780`. Move the dial, switch between gold-tuned and judge-tuned rules, then step through real held-out requests and see why each one went to Luna, Sonnet or Opus. In Live mode you can re-run a request on Bedrock, compare it with the recording, or route and run your own text. Live mode needs AWS credentials with Bedrock access to the three models: type your profile name in the page, set `DEMO_AWS_PROFILE`, or leave both empty to use your default AWS credentials; the repo's budget check and spend ledger still apply. Details are in [`demo/DEMO.md`](demo/DEMO.md).
+On a terminal, with no flags, the launcher asks four questions (data source, classification, router version, parameter); flags such as `--mode live --version v3 --point L80` skip them. It opens `http://127.0.0.1:8780`. Move the dial, switch between gold-tuned and judge-tuned rules, then step through real held-out requests and see why each one went to Luna, Sonnet or Opus. In Live mode you can re-run a request on Bedrock (optionally classifying it with the local Decider at that moment, with the recorded and live labels shown side by side), compare it with the recording, or route and run your own text. Live mode needs AWS credentials with Bedrock access to the three models: type your profile name in the page, set `DEMO_AWS_PROFILE`, or leave both empty to use your default AWS credentials; the repo's budget check and spend ledger still apply. Details are in [`demo/DEMO.md`](demo/DEMO.md).
 
 ### Run the stage demo
 
@@ -58,27 +59,27 @@ The demo replays a recorded 50-request run. It makes no model calls and reads no
 ```bash
 git clone https://github.com/aletheia/reinvent-2026-eval-driven-routing.git
 cd reinvent-2026-eval-driven-routing
-./demo/launch-offline.sh
+./demo/launch-stage-offline.sh   # same as ./demo/launch-offline.sh
 ```
 
-Expect it to exit 0 after about 45 seconds. On the recorded run, all-large cost is $0.1196 against $0.0435 routed (64% lower), p50 latency 3.78 s against 0.90 s, and cached pass rate 90% against 88%. The recording routes between Nova Micro, Haiku and Opus and predates the Luna, Sonnet and Opus results above, which are the current ones.
+Expect it to exit 0 after about a minute. On the recorded run, all-large cost is $0.1196 against $0.0435 routed (64% lower), p50 latency 3.78 s against 0.90 s, and cached pass rate 90% against 88%. The recording routes between Nova Micro, Haiku and Opus and predates the Luna, Sonnet and Opus results above, which are the current ones.
 
-A second offline CLI replays router v3: `cd demo && uv run python cli.py run`. Options are in [`demo/DEMO.md`](demo/DEMO.md).
+A second offline CLI replays router v3: `./demo/run run`. All configurations (web recorded or live, stage offline or live, Decider, setup, preflight) go through one entry point, `./demo/run --help`; `./demo/run doctor` shows what can run on your machine. The matrix of cost and requirements is at the top of [`demo/DEMO.md`](demo/DEMO.md).
 
 ### Paid runs
 
-Anything that says `--confirm-paid`, `collect` or `act2` without `--offline` calls Amazon Bedrock and spends money. The profile is `DEMO_AWS_PROFILE` if set, else the `aws_profile` in `demo/config.json` (`hero-main`) if it exists on your machine, else your default AWS credentials (`AWS_PROFILE`, access keys, SSO default or an instance role). Set `DEMO_AWS_PROFILE=default-chain` to force the default credentials. The region is `us-east-1`; `DEMO_AWS_REGION` overrides it. `DEMO_AWS_ACCOUNT_ID` is optional and makes `preflight.sh` check the account. No account id is stored in the repo. Check model access and prices in `demo/config.json` and `demo/PRICING.md` before you run anything.
+Anything that says `--confirm-paid`, `collect`, `act2` without `--offline`, `./demo/app` (once armed) or `./demo/launch-stage-live.sh` calls Amazon Bedrock and spends money. The profile is `DEMO_AWS_PROFILE` if set, else the `aws_profile` in `demo/config.json` (`hero-main`) if it exists on your machine, else your default AWS credentials (`AWS_PROFILE`, access keys, SSO default or an instance role). Set `DEMO_AWS_PROFILE=default-chain` to force the default credentials. The region is `us-east-1`; `DEMO_AWS_REGION` overrides it. `DEMO_AWS_ACCOUNT_ID` is optional and makes `preflight.sh` check the account. No account id is stored in the repo. Check model access and prices in `demo/config.json` and `demo/PRICING.md` before you run anything.
 
 ## Repository map
 
 | Path | Contents |
 |---|---|
-| [`BENCHMARK.md`](BENCHMARK.md) | Held-out record: router v3, with v1 and v2 alongside. Generated by `demo/benchmark_report.py` and `demo/router_v3_report.py` |
+| [`BENCHMARK.md`](BENCHMARK.md) | Held-out record: router v3, with v1 and v2 alongside. Generated by `demo/src/routing_demo/reports/benchmark_report.py` and `demo/src/routing_demo/reports/router_v3_report.py` |
 | [`RESULTS.md`](RESULTS.md), [`RESULTS-arc.md`](RESULTS-arc.md), [`RESULTS-more-datasets.md`](RESULTS-more-datasets.md) | Dev-set summary, the ARC held-out result, and the extra-dataset results |
 | [`WALKTHROUGH.md`](WALKTHROUGH.md) | How to reproduce plan D, ARC and router v3 |
-| `demo/` | Eval harness, routers, scorers, tests, the terminal stage demo and the web UI (`demo/web/`). Measured records are in `demo/data/` |
+| `demo/` | Eval harness, routers, scorers, tests, the terminal stage demo and the web UI. Package layout in [`demo/README.md`](demo/README.md); the code is in `demo/src/routing_demo/`. Measured records are in `demo/data/` |
 | `docs/` | Design notes, pre-registrations and the working log. Index in [`docs/README.md`](docs/README.md) |
-| `docs/benchmark/` | Static HTML page and charts for the held-out results, written by `demo/benchmark_html.py` |
+| `docs/benchmark/` | Static HTML page and charts for the held-out results, written by `demo/src/routing_demo/reports/benchmark_html.py` |
 | `talk/` | Speaker script and the talk narrative |
 | `board/` | Whiteboard drawings (PNG and SVG) generated by `make_drawings.py` |
 | `video/` | Narrated chalk-talk video. `build.py` and `tts.py` read `video/storyboard-v7.md`. Cached Polly audio lets a render run without AWS |

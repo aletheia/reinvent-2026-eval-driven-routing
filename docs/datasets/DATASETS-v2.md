@@ -28,8 +28,8 @@ translation.
 | **Total** | | | **428** | **871** | |
 
 Files: `demo/data/build_datasets_v2.py` (builder, pinned revisions + sha256), `demo/data/dev_v2.jsonl` (dev, committed),
-`demo/data/datasets_v2.manifest.json` (sources, sha256s, counts, overlap checks), `demo/scorers_v2.py` (local $0
-metrics: letter, math, unit tests, chrF++, ROUGE-L), `demo/estimate_datasets_v2.py` (cost estimate),
+`demo/data/datasets_v2.manifest.json` (sources, sha256s, counts, overlap checks), `demo/src/routing_demo/core/scorers_v2.py` (local $0
+metrics: letter, math, unit tests, chrF++, ROUGE-L), `demo/src/routing_demo/harness/estimates/estimate_datasets_v2.py` (cost estimate),
 `demo/tests/test_datasets_v2.py`. `evalsets.py` gains `dev_v2` and `heldout_v3`.
 
 Rows use the v1 request format (`id, slice, prompt, expected, label, set, split, source, source_split, source_id,
@@ -54,7 +54,7 @@ earlier turns as real Converse turns (`config.json datasets_v2.multi_turn_mode =
 
 One generic system prompt (the approved v1 one), the same for every model; no model-tuned prompts. Judge = Opus 5.5,
 PASS/FAIL, one generic rubric per type (`RUBRICS_V2`, DRAFT pending Luca). The sealed held-out was not scored,
-so these strings are not the pass rule of any committed result. Local metrics are in `demo/scorers_v2.py`.
+so these strings are not the pass rule of any committed result. Local metrics are in `demo/src/routing_demo/core/scorers_v2.py`.
 The frozen v3 router does not read them. **All six types are kept and reported**,
 including those where routing or Sonnet does not help; none is dropped after seeing results.
 
@@ -84,7 +84,7 @@ next to each result.
 ## 3b. Equal `max_tokens` per type, truncation reported
 
 One cap per type, **identical for every model and reasoning level** (thinking tokens included), in
-`config.json datasets_v2.max_tokens_by_type` and applied by `demo/datasets_v2_run.py` (only `maxTokens` replaces the
+`config.json datasets_v2.max_tokens_by_type` and applied by `demo/src/routing_demo/harness/datasets_v2_run.py` (only `maxTokens` replaces the
 v1 smoke request shape; the per-level v1 caps are not used for v2):
 
 | math_hard | long_doc_qa | code | multi_turn | summarization | translation |
@@ -140,7 +140,7 @@ evaluator of answers.")`; v1 calls are unchanged).
 
 ## 5. Cost estimate, dev (no calls)
 
-`uv run --group data python estimate_datasets_v2.py`; full table in `demo/data/estimate.datasets_v2.md`. Prices only
+`uv run --group data python -m routing_demo.harness.estimates.estimate_datasets_v2`; full table in `demo/data/estimate.datasets_v2.md`. Prices only
 from `config.json` (none missing). Input tokens = per-model linear fit of measured Bedrock input tokens on prompt
 characters (v1 dev); output = ASSUMED lengths scaled by each model's measured verbosity on the closest v1 slice;
 judge output = measured Opus-judge means. Typical output is clipped at the equal type cap (§3b); worst = every answer

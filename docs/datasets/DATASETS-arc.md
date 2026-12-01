@@ -25,7 +25,7 @@ only for observing Decider predictions and for a paid smoke if Luca authorises o
 
 Files: `demo/data/build_arc.py` (builder, pinned revision `210d026faf9955653af8916fad021475a3f00453` +
 sha256), `demo/data/dev_arc.jsonl`, `demo/data/heldout_arc.jsonl`, `demo/data/arc.manifest.json`,
-`demo/arc_run.py`, `demo/tests/test_arc.py`. `evalsets.py` gains `dev_arc` and `heldout_arc`.
+`demo/src/routing_demo/routers/v1/arc_run.py`, `demo/tests/test_arc.py`. `evalsets.py` gains `dev_arc` and `heldout_arc`.
 
 Prompt wrapper is the same multiple-choice closer already used for QuALITY: the question and options,
 then `End with one line: 'Final answer: <letter>'`. Official 1–5 labels are mapped to A–E in option
@@ -57,7 +57,7 @@ latency, overall and by Easy / Challenge. No judge cost is incurred.
 
 ## 4. Cost estimate (no calls)
 
-`uv run python arc_run.py estimate` (and `dry-run`) writes `demo/data/estimate.arc.{json,md}`.
+`uv run python -m routing_demo.routers.v1.arc_run estimate` (and `dry-run`) writes `demo/data/estimate.arc.{json,md}`.
 
 Input tokens are a linear fit of Bedrock `inputTokens` on prompt characters, from the v1 dev matrix
 of the same cell (the `estimate_datasets_v2.py` method), applied to each actual ARC prompt. Output
@@ -77,7 +77,7 @@ Dry-run, zero Bedrock calls:
 
 ```
 cd demo
-uv run python arc_run.py dry-run
+uv run python -m routing_demo.routers.v1.arc_run dry-run
 ```
 
 Paid collect, once AWS SSO for `hero-main` is valid. The routed arm also needs the local Decider.
@@ -85,15 +85,15 @@ Do not run this until Luca has seen the ARC estimate and said go.
 
 ```
 cd demo
-uv run python arc_run.py verify
-uv run python arc_run.py estimate
-uv run python arc_run.py collect --set dev_arc --arm sonnet --confirm-paid --cap-usd 20
-uv run python arc_run.py collect --set dev_arc --arm opus --confirm-paid --cap-usd 20
-uv run python arc_run.py collect --set dev_arc --arm routed --confirm-paid --cap-usd 20
-uv run python arc_run.py collect --set heldout_arc --arm sonnet --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
-uv run python arc_run.py collect --set heldout_arc --arm opus --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
-uv run python arc_run.py collect --set heldout_arc --arm routed --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
-uv run python arc_run.py analyse --set heldout_arc
+uv run python -m routing_demo.routers.v1.arc_run verify
+uv run python -m routing_demo.routers.v1.arc_run estimate
+uv run python -m routing_demo.routers.v1.arc_run collect --set dev_arc --arm sonnet --confirm-paid --cap-usd 20
+uv run python -m routing_demo.routers.v1.arc_run collect --set dev_arc --arm opus --confirm-paid --cap-usd 20
+uv run python -m routing_demo.routers.v1.arc_run collect --set dev_arc --arm routed --confirm-paid --cap-usd 20
+uv run python -m routing_demo.routers.v1.arc_run collect --set heldout_arc --arm sonnet --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
+uv run python -m routing_demo.routers.v1.arc_run collect --set heldout_arc --arm opus --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
+uv run python -m routing_demo.routers.v1.arc_run collect --set heldout_arc --arm routed --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
+uv run python -m routing_demo.routers.v1.arc_run analyse --set heldout_arc
 ```
 
 `models.check_budget()` still stops every call at the $700 ledger cap. `--cap-usd` is an additional
@@ -112,7 +112,7 @@ the scorer and the always-Sonnet / always-Opus arms are unchanged.
 
 **What changed, and how (no held-out data).**
 
-1. Criteria (`demo/derive_criteria.py derive`, phase A, run 16 Nov 2026 14:16 Europe/Rome): one call to the
+1. Criteria (`demo/src/routing_demo/routers/v1/derive_criteria.py derive`, phase A, run 16 Nov 2026 14:16 Europe/Rome): one call to the
    plan D cheap cell (Sonnet 5.5, `global.anthropic.claude-sonnet-5-5`) with the 40 `dev_arc` prompts only,
    asking for 3 to 5 request categories (name + one-line description of the kind of request, not the
    answer). Gold answers were not in the prompt. The model rejected `temperature`, so the model default was
@@ -142,11 +142,11 @@ v2 run, after phase B is frozen and committed:
 
 ```
 cd demo
-uv run python arc_run.py verify --criteria v2
-uv run python arc_run.py estimate --criteria v2
-uv run python arc_run.py collect --criteria v2 --set dev_arc --arm routed --confirm-paid --cap-usd 20
-uv run python arc_run.py collect --criteria v2 --set heldout_arc --arm routed --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
-uv run python arc_run.py analyse --criteria v2 --set heldout_arc
+uv run python -m routing_demo.routers.v1.arc_run verify --criteria v2
+uv run python -m routing_demo.routers.v1.arc_run estimate --criteria v2
+uv run python -m routing_demo.routers.v1.arc_run collect --criteria v2 --set dev_arc --arm routed --confirm-paid --cap-usd 20
+uv run python -m routing_demo.routers.v1.arc_run collect --criteria v2 --set heldout_arc --arm routed --confirm-paid --heldout-authorised --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
+uv run python -m routing_demo.routers.v1.arc_run analyse --criteria v2 --set heldout_arc
 ```
 
 ### 6b. Amendment, 16 Nov 2026 (afternoon): Luna as the cheap tier, tier rule without confidence cutoff

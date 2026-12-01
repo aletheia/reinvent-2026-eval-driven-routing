@@ -27,7 +27,7 @@ answerable / unanswerable strata. Selftest: all 340 gold answers score EM 1.
 
 ## 3. Cost estimate ($0, no calls)
 
-`uv run python ds_run.py estimate --all` → `demo/data/estimate.more_datasets.{json,md}`. Input tokens: linear fit
+`uv run python -m routing_demo.routers.v1.ds_run estimate --all` → `demo/data/estimate.more_datasets.{json,md}`. Input tokens: linear fit
 of Bedrock `inputTokens` on prompt characters from the v1 dev matrix of the same cell, applied to every prompt.
 Output tokens: **measured** dev_v2 distributions of the same three cells on the closest analogue slice(s)
 (`long_doc_qa`).
@@ -62,10 +62,10 @@ answer exists**. Building the sets, the scorer checks and the cost estimate cost
 - **Prompt.** The generic system prompt (`config.json generic_matrix.system_prompt`) is not edited. The user prompt
   is the dataset's natural format (below); no per-dataset tuning.
 - **Arms.** always-Luna, always-Opus, always-Sonnet, routed; each arm has its own answers (no reuse).
-- **Decider criteria** (`demo/ds_criteria.py`): phase A = one Sonnet call over the 40 DEV prompts only (no gold,
+- **Decider criteria** (`demo/src/routing_demo/routers/v1/ds_criteria.py`): phase A = one Sonnet call over the 40 DEV prompts only (no gold,
   no held-out), same system prompt and instructions as ARC (`derive_criteria.DERIVE_*`), 3–5 categories, saved
   with raw response and sha256s in `demo/data/criteria.squad.json`. The local Decider labels dev + held-out on
-  Luca's Mac only (`ds_criteria.py bundle`, `ds_decider/run_decider.py`), `$0`.
+  Luca's Mac only (`python -m routing_demo.routers.v1.ds_criteria bundle`, `decider_bundle/run_decider_datasets.py`), `$0`.
 - **Tier rule** (fixed now, before any decision): a category goes to Opus only if always-Opus passed **more than
   one** more of its dev items than always-Luna (`opus_pass − luna_pass > 1`); otherwise Luna. No confidence
   fallback. A label outside the policy goes to Opus. Frozen with its own hash in
@@ -84,19 +84,19 @@ answer exists**. Building the sets, the scorer checks and the cost estimate cost
 
 ```
 cd demo
-uv run python ds_run.py dry-run --dataset squad           # $0, zero Bedrock calls
-uv run python ds_criteria.py derive --dataset squad --confirm-paid          # phase A, cents
-uv run python ds_criteria.py bundle --dataset squad   # <repo>/bundles/squad_decider
-uv run python ds_run.py collect --set dev_squad --arm luna   --confirm-paid --cap-usd 20
-uv run python ds_run.py collect --set dev_squad --arm opus   --confirm-paid --cap-usd 20
-uv run python ds_run.py collect --set dev_squad --arm sonnet --confirm-paid --cap-usd 20
-uv run python ds_criteria.py split  --dataset squad --decisions <decisions.json from the Mac>
-uv run python ds_criteria.py freeze --dataset squad       # commit + push before any routed answer
-uv run python ds_run.py collect --set dev_squad --arm routed --confirm-paid --cap-usd 20
+uv run python -m routing_demo.routers.v1.ds_run dry-run --dataset squad           # $0, zero Bedrock calls
+uv run python -m routing_demo.routers.v1.ds_criteria derive --dataset squad --confirm-paid          # phase A, cents
+uv run python -m routing_demo.routers.v1.ds_criteria bundle --dataset squad   # <repo>/bundles/squad_decider
+uv run python -m routing_demo.routers.v1.ds_run collect --set dev_squad --arm luna   --confirm-paid --cap-usd 20
+uv run python -m routing_demo.routers.v1.ds_run collect --set dev_squad --arm opus   --confirm-paid --cap-usd 20
+uv run python -m routing_demo.routers.v1.ds_run collect --set dev_squad --arm sonnet --confirm-paid --cap-usd 20
+uv run python -m routing_demo.routers.v1.ds_criteria split  --dataset squad --decisions <decisions.json from the Mac>
+uv run python -m routing_demo.routers.v1.ds_criteria freeze --dataset squad       # commit + push before any routed answer
+uv run python -m routing_demo.routers.v1.ds_run collect --set dev_squad --arm routed --confirm-paid --cap-usd 20
 for a in luna opus sonnet routed; do
-  uv run python ds_run.py collect --set heldout_squad --arm $a --confirm-paid --heldout-authorised \
+  uv run python -m routing_demo.routers.v1.ds_run collect --set heldout_squad --arm $a --confirm-paid --heldout-authorised \
      --confirm LUCA-AUTHORISED-HELDOUT-ONCE --cap-usd 20
 done
-uv run python ds_run.py analyse --set heldout_squad
+uv run python -m routing_demo.routers.v1.ds_run analyse --set heldout_squad
 ```
 

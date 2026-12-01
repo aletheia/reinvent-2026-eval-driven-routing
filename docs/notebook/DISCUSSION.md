@@ -194,7 +194,7 @@ with a GPT-5.6 Sol verdict and a Ministral verdict. Nothing is missing, so no fi
 opened. **Caveat:** configurations are chosen and scored on the same dev items. These numbers are optimistic and are not
 slide material until held-out has been run once, with everything frozen.
 
-**Design.** The router is now a projection of an append-only event log (`demo/events.py`, `demo/event_router.py`).
+**Design.** The router is now a projection of an append-only event log (`demo/src/routing_demo/routers/per_type/events.py`, `demo/src/routing_demo/routers/per_type/event_router.py`).
 The log is plain JSONL and doubles as the audit trail. A real bus can replace the in-process one later.
 - **Request events:** `RequestRouted`, then `AnswerProduced`, then `JudgmentRecorded` (judge, verdict, cost, used_for).
   A cascade adds `Escalated` and a second `AnswerProduced`.
@@ -212,7 +212,7 @@ The log is plain JSONL and doubles as the audit trail. A real bus can replace th
 always Opus 83.3%, static 83.3% at $3.544, dynamic 68.9% at $3.253, dynamic + filter 70.3% at $3.279. Same quality,
 same candidate and judge cost, same judged count, same final thresholds. This is also a unit test.
 
-**What-ifs** (`demo/whatif.py`, table in `demo/data/whatif.dev.md`):
+**What-ifs** (`demo/src/routing_demo/routers/per_type/whatif.py`, table in `demo/data/whatif.dev.md`):
 - **(a) Small judge for reasoning only, others static:** this is the gated setup, 68.9%. Letting all four types learn
   is worse: 58.1% at $0.986.
 - **(b) Uncertainty filter:** off 68.9%, on 70.3%. A small difference, and the stress test (§8) still says drop it.
@@ -250,7 +250,7 @@ quality on that type.
 - **Routed by the true type (oracle):** 82.8% at $3.027.
 - **So:** on dev, misclassification costs about $0.14 (+4.6%), not quality. The misrouted FAQs go to Opus and pass 89%.
 
-**Prepared, not run** (`demo/prompt_fix.py`, config `prompt_variants.v2`):
+**Prepared, not run** (`demo/src/routing_demo/routers/per_type/prompt_fix.py`, config `prompt_variants.v2`):
 - **Prompt fixes:** a GSM8K prompt that ends with "Final answer: <number>", and an explicit out-of-scope refusal.
   The prompt is chosen by the Decider's predicted type, so the paid pass also measures what misclassified requests get.
 - **Pass scope:** 203 dev items, 406 answers; each gets a Sol verdict and a small-judge verdict.
@@ -444,7 +444,7 @@ and scores the pick on the left-out fold.
 
 **Bedrock ids (checked, not guessed).** The latest Sonnet is Claude Sonnet 5.5: `anthropic.claude-sonnet-5-5`, profiles `us.` / `global.`. The "GPT Terra" is GPT-5.6 Terra: `openai.gpt-5.6-terra`, profiles `us.` / `global.`. GPT-6.1 Terra (`openai.gpt-6.1-terra`) also exists but is not in the matrix. Both need the Marketplace agreement (NOT_AVAILABLE on hero-main), as do Luna 5.6, Luna 6 and Haiku 4.5. Nova Micro, Opus 5.5, Sol, Ministral and DeepSeek are invocable today.
 
-**Cost (ESTIMATE, $0; `uv run python estimate_generic.py`, `data/estimate.generic_matrix.md`).** The full 26 cells on all 360 dev items cost about $149 typical ($402 worst), well over the $37.59 left. Grading is about $1 per cell, whatever the model. Reasoning levels are the cost driver (+$7 to $8 per extra 1k reasoning tokens per answer for Opus and Sol). The options that fit (typical) are:
+**Cost (ESTIMATE, $0; `uv run python -m routing_demo.harness.estimates.estimate_generic`, `data/estimate.generic_matrix.md`).** The full 26 cells on all 360 dev items cost about $149 typical ($402 worst), well over the $37.59 left. Grading is about $1 per cell, whatever the model. Reasoning levels are the cost driver (+$7 to $8 per extra 1k reasoning tokens per answer for Opus and Sol). The options that fit (typical) are:
 - A: every cell on the 80 dev reasoning items only, $25.25.
 - C: each model at its base level on all 360 items, plus the other levels on the reasoning items, without Opus high and Sol high, $33.66.
 
@@ -611,7 +611,7 @@ The no-thinking column assumes the same input and output tokens as Sol. The wors
 
 ### 15. Opus 5.5 as second judge on all dev answers (2026-11-01 01:02–02:46 Rome)
 
-Approved by Luca at 01:02 Rome: a 10-call smoke test, then all 9,360 cached dev answers (26 cells × 360) judged by Opus 5.5 with the same judge prompt as Sol, with an automatic stop at the $200 cap. Dev only; no held-out file was opened. Code: `demo/opus_judge.py` (smoke / run / analyse). Verdicts: `data/generic/opus_judge/<cell>.json`. Analysis: `data/generic/opus_judge.analysis.json`.
+Approved by Luca at 01:02 Rome: a 10-call smoke test, then all 9,360 cached dev answers (26 cells × 360) judged by Opus 5.5 with the same judge prompt as Sol, with an automatic stop at the $200 cap. Dev only; no held-out file was opened. Code: `demo/src/routing_demo/harness/opus_judge.py` (smoke / run / analyse). Verdicts: `data/generic/opus_judge/<cell>.json`. Analysis: `data/generic/opus_judge.analysis.json`.
 
 **Cost and run.**
 - Smoke test: 10 calls for $0.0659, which is $0.00659 per call and projected $61.68 for the full set. Opus emits thinking tokens on most calls (13–459 per call); they are billed as output.
@@ -699,7 +699,7 @@ Approved by Luca at 01:02 Rome: a 10-call smoke test, then all 9,360 cached dev 
 Everything below is recomputed for $0 from the cached dev answers (26 cells × 360) and the cached Sol and Opus 5.5 verdicts. Routing uses the real classifier, i.e. the Decider's predicted type: faq 77, extraction 80, reasoning 83, out_of_scope 120. The out_of_scope count includes the 42 faq items the Decider sends there. No held-out file was opened.
 
 Code and outputs:
-- `demo/no_nova.py` writes `data/generic/no_nova.dev.{json,md}`.
+- `demo/src/routing_demo/routers/per_type/no_nova.py` writes `data/generic/no_nova.dev.{json,md}`.
 - `frontier.py dev --exclude nova-micro [--verdict …]` writes `frontier.dev.no_nova*.{json,md}`.
 - `data/generic/frontier.candidate.no_nova.json` records the new candidate. The old `frontier.frozen.json` (f04318d) is kept unchanged for audit.
 
