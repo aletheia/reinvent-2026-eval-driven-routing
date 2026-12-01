@@ -1,13 +1,13 @@
 """COM322 stage demo: eval-driven LLM routing, as a projector-friendly CLI (rich).
 
-  uv run python cli.py run                                      # DEFAULT: router v3, gold L50 and L80, $0
-  uv run python cli.py run --router v2                          # same replay on the frozen router v2 tier map
-  uv run python cli.py run --point L50                          # one v3 operating point
-  uv run python cli.py run --source judge --point L80          # judge-only v3 policy
-  uv run python cli.py list                                     # older per-type configs
-  uv run python cli.py run --config no-nova                     # older per-type REPLAY: $0, cached dev data
-  uv run python cli.py run --config headline                    # routed Sonnet 5.5 medium @0.98
-  uv run python cli.py run --config old-nova --speed 1.5        # stage pacing: seconds per request
+  uv run routing-demo run                                      # DEFAULT: router v3, gold L50 and L80, $0
+  uv run routing-demo run --router v2                          # same replay on the frozen router v2 tier map
+  uv run routing-demo run --point L50                          # one v3 operating point
+  uv run routing-demo run --source judge --point L80          # judge-only v3 policy
+  uv run routing-demo list                                     # older per-type configs
+  uv run routing-demo run --config no-nova                     # older per-type REPLAY: $0, cached dev data
+  uv run routing-demo run --config headline                    # routed Sonnet 5.5 medium @0.98
+  uv run routing-demo run --config old-nova --speed 1.5        # stage pacing: seconds per request
 
 The default run reads frozen router v3 (the λ dial) and cached held-out Luna, Sonnet, and Opus answers.
 It does not call Bedrock. `--router v2` keeps the frozen v2 tier map selectable.
@@ -33,18 +33,19 @@ import random
 import sys
 import time
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from rich.console import Console, Group  # noqa: E402
-from rich.live import Live  # noqa: E402
-from rich.panel import Panel  # noqa: E402
-from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeElapsedColumn  # noqa: E402
-from rich.table import Table  # noqa: E402
-from rich.text import Text  # noqa: E402
-
-import router_replay  # noqa: E402
-
-ROOT = pathlib.Path(__file__).resolve().parent
+try:
+    from rich.console import Console, Group
+    from rich.live import Live
+    from rich.panel import Panel
+    from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeElapsedColumn
+    from rich.table import Table
+    from rich.text import Text
+except ImportError:  # light environment: web, stage hand-off, decider, doctor need no rich; run and list say so
+    Console = Group = Live = Panel = BarColumn = MofNCompleteColumn = Progress = TextColumn = TimeElapsedColumn = Table = Text = None
+from routing_demo import launcher, paths
+from routing_demo.routers import router_replay
+ROOT = paths.DEMO_ROOT
 GEN = ROOT / "data" / "generic"
 ROUTER = ROOT / "data" / "router_decisions.dynamic.dev.json"
 NO_NOVA = GEN / "no_nova.dev.json"
@@ -136,7 +137,7 @@ class Replay:
     """Cached dev answers + Sol / Opus verdicts for the cells a config needs (and always-Opus for the comparison)."""
 
     def __init__(self, cells):
-        import evalsets
+        from routing_demo.core import evalsets
         rows = evalsets.load("dev")
         if evalsets.is_test_split(rows):
             raise SystemExit("refused: not the dev split")
@@ -367,9 +368,9 @@ def live_guard(a) -> float:
 
 
 def live_answer(rid: str, cell, rows: dict, router: dict) -> tuple[dict, float]:
-    import generic_matrix as gm
-    import models
-    import opus_judge
+    from routing_demo.harness import generic_matrix as gm
+    from routing_demo.core import models
+    from routing_demo.harness import opus_judge
     os.environ["DEMO_STEP"] = "demo.cli.live"
     m = gm.mods()[cell[0]]
     r = rows[rid]
@@ -384,9 +385,9 @@ def live_answer(rid: str, cell, rows: dict, router: dict) -> tuple[dict, float]:
 
 
 def live_worst(cell) -> float:
-    import generic_matrix as gm
-    import models
-    import opus_judge
+    from routing_demo.harness import generic_matrix as gm
+    from routing_demo.core import models
+    from routing_demo.harness import opus_judge
     m = gm.mods()[cell[0]]
     cap = gm.smoke_ok()[gm.cell_name(m, cell[1])]["shape"][0].get("maxTokens", 4000)
     pin, pout = models.judge_price()
@@ -428,7 +429,7 @@ def run(a) -> dict:
                     prog.update(task, description=ph)
                     time.sleep(a.speed / 3)
             if a.live:
-                import models
+                from routing_demo.core import models
                 w = live_worst(cell)
                 if spent + w > max_spend:
                     step(Text(f"HARD STOP: next request worst case ${w:.3f} would exceed --max-spend ${max_spend:.2f} "
@@ -480,10 +481,11 @@ def list_configs() -> None:
 
 
 def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list")
-    r = sub.add_parser("run")
+    ap = argparse.ArgumentParser(prog="routing-demo", description=__doc__, epilog=launcher.OVERVIEW, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="<subcommand>")
+    launcher.add_subparsers(sub)
+    sub.add_parser("list", help="older per-type configs (free, offline)")
+    r = sub.add_parser("run", help="router replay over cached answers (free, offline); --config for the earlier per-type demo")
     r.add_argument("--config", default=None, help="earlier per-type stage config. Omit to replay the dataset router.")
     r.add_argument("--router", choices=["v3", "v2"], default=None, help="dataset router. Default v3; v2 stays selectable.")
     r.add_argument("--point", default=None, help="v3 operating points, comma-separated (default L50,L80)")
@@ -521,7 +523,18 @@ def run_router(a) -> str:
 
 
 def main(argv=None) -> None:
-    a = parser().parse_args(argv)
+    ap = parser()
+    a, extra = ap.parse_known_args(argv)
+    if extra and a.cmd not in ("setup", "preflight"):
+        ap.error("unrecognized arguments: " + " ".join(extra))
+    if a.cmd in launcher.COMMANDS:
+        a.args = extra  # setup and preflight pass their extra arguments to the script unchanged
+        code = launcher.dispatch(a)
+        if code:
+            raise SystemExit(code)
+        return
+    if Console is None and (a.cmd == "list" or a.config):
+        raise SystemExit("This needs the rich package. Run it through ./demo/run, which provides it.")
     if a.cmd == "list":
         list_configs()
         return
