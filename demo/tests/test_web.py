@@ -1,23 +1,18 @@
 """The web replay UI: aggregates reconcile with the committed results, inputs are validated, GET only."""
-import importlib.util
 import json
 import threading
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
-from pathlib import Path
 
 import pytest
 
-SERVER = Path(__file__).resolve().parents[1] / "web" / "server.py"
+from routing_demo.web import server as web_server
 
 
 @pytest.fixture(scope="module")
 def web():
-    spec = importlib.util.spec_from_file_location("web_server", SERVER)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return web_server
 
 
 def test_overview_covers_nine_datasets(web):

@@ -1,11 +1,11 @@
-"""Local web UI for the router v3 replay.
+"""Local web UI for the router replay: static, v1, v2, v3 (v4, the cascade, is listed but has no recorded run).
 
-    uv run python web/server.py            # from demo/, opens http://127.0.0.1:8780
+    ./demo/launch-web.sh                   # opens http://127.0.0.1:8780 (python -m routing_demo.web.server)
 
-Recorded mode (the default) replays the frozen router v3 over the cached held-out Luna, Sonnet and Opus answers.
-It reuses router_replay.py, so every aggregate is checked against the committed
-data/<ds>/heldout_<ds>.result.v3.json before it is served. In this mode nothing imports boto3, reads credentials or
-calls a model: cost is $0.
+Recorded mode (the default) replays a frozen router over the cached held-out Luna, Sonnet and Opus answers (v1: over
+its recorded routed run). versions.py holds the registry and the engine; every aggregate is checked against the
+committed result files (v1, v2, v3) before it is served; static has no committed file and is marked "computed".
+In this mode nothing imports boto3, reads credentials or calls a model: cost is $0.
 
 Live mode is opt-in from the browser (see live.py): the user arms it with a session spend cap, and each request
 then calls Amazon Bedrock. State-changing endpoints exist only under /api/live/, need a per-process token that only
@@ -25,14 +25,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-HERE = Path(__file__).resolve().parent
-DEMO = HERE.parent
-STATIC = HERE / "static"
-sys.path.insert(0, str(DEMO))
-sys.path.insert(0, str(HERE))
+from routing_demo import paths
+from routing_demo.routers import router_replay as rr
+from routing_demo.web import launch, live, versions  # stdlib only at import time; boto3 is loaded lazily when live mode is used
 
-import live  # noqa: E402  (stdlib only at import time; boto3 is loaded lazily when live mode is used)
-import router_replay as rr  # noqa: E402
+STATIC = paths.WEB_STATIC_DIR
 
 DATA = rr.DATA
 LABELS = dict(rr.DATASETS)
@@ -44,7 +41,7 @@ CLIP_TEXT = 700
 CLIP_REF = 240
 
 _cache: dict = {}
-_lock = threading.Lock()
+_lock = threading.RLock()
 
 
 def _load(path: Path) -> dict:
@@ -69,7 +66,10 @@ def _result(ds: str) -> dict:
 
 
 def _frozen(ds: str) -> dict:
-    return _load(DATA / f"frozen_router.{ds}.router_v3.json")
+    return versions.frozen_v3(ds)
+
+
+Rule = versions.Rule  # the frozen v3 rule; kept importable from here
 
 
 def build_overview() -> dict:
@@ -100,8 +100,15 @@ def build_overview() -> dict:
             "usd": sum(a[arm]["answers_usd"] for a in arms_by_ds.values()),
             "p50_ms_mean": sum(a[arm]["p50_ms"] for a in arms_by_ds.values()) / len(arms_by_ds),
         }
+    version_categories = {
+        "static": {ds: [] for ds, _ in rr.DATASETS},
+        "v1": {ds: versions.TierRule("v1", ds).categories for ds, _ in rr.DATASETS},
+        "v2": {ds: versions.TierRule("v2", ds).categories for ds, _ in rr.DATASETS},
+        "v3": {d["id"]: d["categories"] for d in datasets},
+    }
     return {
         "datasets": datasets,
+        "version_categories": version_categories,
         "n_items": sum(d["n"] for d in datasets),
         "pooled_arms": pooled,
         "points": list(rr.POINTS),
@@ -133,79 +140,71 @@ def build_curve(source: str) -> dict:
                     "arms": {a: {"accuracy": arms[a]["pass_rate"], "usd": arms[a]["answers_usd"]} for a in ARMS},
                 }
             )
-        k = len(rows)
-        pooled = {
-            "accuracy": sum(x["accuracy"] for x in rows) / k,
-            "usd": sum(x["routed_usd"] for x in rows),
-            "mix": {m: sum(x["mix"][m] for x in rows) for m in ARMS},
-        }
-        opus_acc = sum(x["arms"]["opus"]["accuracy"] for x in rows) / k
-        opus_usd = sum(x["arms"]["opus"]["usd"] for x in rows)
-        sonnet_acc = sum(x["arms"]["sonnet"]["accuracy"] for x in rows) / k
-        sonnet_usd = sum(x["arms"]["sonnet"]["usd"] for x in rows)
-        pooled["points_below_opus"] = 100 * (opus_acc - pooled["accuracy"])
-        pooled["cost_saved_vs_opus_pct"] = 100 * (opus_usd - pooled["usd"]) / opus_usd
-        pooled["points_vs_sonnet"] = 100 * (pooled["accuracy"] - sonnet_acc)
-        pooled["cost_vs_sonnet_pct"] = 100 * (pooled["usd"] - sonnet_usd) / sonnet_usd
+        pooled = versions.pool(rows)
         out[point] = {"lambda": res["lambdas"][point], "rows": rows, "pooled": pooled}
     return out
 
 
-class Rule:
-    """The frozen v3 rule for one dataset, source and dial position."""
-
-    def __init__(self, ds: str, source: str, point: str):
-        router = _frozen(ds)["router"]
-        self.lam = router["lambda_usd_per_1000_answers_per_point"][point]
-        block = router["routers"][source][point]
-        self.policy, self.dataset_choice = block["policy"], block["dataset_level_choice"]
-        self.evidence = router["dev_evidence"][source]
-
-    def scores(self, cat: str) -> dict:
-        e = self.evidence[cat]
-        s = {"luna": 0.0}
-        for m in ("sonnet", "opus"):
-            s[m] = e[f"dq_{m}"] - (0.0 if self.lam is None else 1000.0 * e[f"dc_{m}_usd"] / self.lam)
-        return s
-
-    def pick(self, cat: str) -> tuple[str, str, dict | None, int | None]:
-        """(model, reason, per-model scores, dev items in the category). Same decision as router_replay."""
-        ev = self.evidence.get(cat)
-        if ev is None:
-            return "opus", "unknown_category", None, None
-        if ev["n"] < 5:
-            return self.dataset_choice, "thin_category", self.scores(cat), ev["n"]
-        return self.policy[cat], "rule", self.scores(cat), ev["n"]
+def _answer_view(rec: dict) -> dict:
+    text, t_cut = _clip(rec.get("text"), CLIP_TEXT)
+    return {"pass": bool(rec["pass"]), "usd": float(rec["cost_usd"]), "ms": float(rec["latency_ms"]), "text": text, "cut": t_cut}
 
 
-def build_items(ds: str, source: str, point: str) -> dict:
-    rule = Rule(ds, source, point)
-    dec = rr.decisions(ds, rr.criteria_round(ds))
+def _version_info(router: str, rule) -> dict | None:
+    """What the UI needs to explain a version's rule: the tier table (v1, v2) or the static choice."""
+    if router in ("v1", "v2"):
+        table = {c: {**rule.info(c), "arm": rule.pick(c)[0]} for c in rule.categories}
+        return {"sha256": rule.sha, "table": table, "not_in_policy": rule.not_in_policy}
+    if router == "static":
+        st = versions._static()
+        return {"sha256": st["router_config_sha256"], "config_source": st["config_source"], "tolerance_pp": st["tolerance_pp"],
+                "rule": st["rule"], **rule.info()}
+    return None
+
+
+def build_items(ds: str, source: str, point: str, router: str = "v3") -> dict:
+    """Held-out items with the chosen model and the three recorded answers. source and point apply to v3 only."""
+    rule = versions.rule_for(router, ds, source, point)
+    recs = versions.route_items(router, ds, source, point)
     ans = rr.answers(ds)
     rows = {r["id"]: r for r in rr.evalsets.load(f"heldout_{ds}")}
     ids = rr.heldout_ids(ds)
     random.Random(SHUFFLE_SEED).shuffle(ids)
     items = []
     for i in ids:
-        d = dec[i]
-        cat = d["pred"]
-        arm, why, scores, dev_n = rule.pick(cat)
+        d = recs[i]
         row = rows[i]
         prompt, p_cut = _clip_mid(row.get("prompt"))
         ref, _ = _clip(row.get("expected"), CLIP_REF)
-        answers = {}
-        for a in ARMS:
-            rec = ans[a][i]
-            text, t_cut = _clip(rec.get("text"), CLIP_TEXT)
-            answers[a] = {"pass": bool(rec["pass"]), "usd": float(rec["cost_usd"]), "ms": float(rec["latency_ms"]),
-                          "text": text, "cut": t_cut}
-        items.append({
+        item = {
             "id": i, "subset": row.get("subset") or row.get("label") or "", "prompt": prompt, "prompt_cut": p_cut,
-            "reference": ref, "metric": row.get("metric", ""), "category": cat, "confidence": d.get("conf"),
-            "chosen": arm, "why": why, "scores": scores, "category_dev_n": dev_n, "answers": answers,
-        })
-    return {"dataset": ds, "label": LABELS[ds], "source": source, "point": point, "lambda": rule.lam,
-            "dataset_level_choice": rule.dataset_choice, "policy": rule.policy, "n": len(items), "items": items}
+            "reference": ref, "metric": row.get("metric", ""), "category": d["pred"], "confidence": d["conf"],
+            "chosen": d["arm"], "why": d["why"], "scores": d["scores"], "category_dev_n": d["dev_n"],
+            "answers": {a: _answer_view(ans[a][i]) for a in ARMS}, "policy_info": d["info"],
+        }
+        if router == "v1":  # the answer that was really given in the recorded routed run (it can differ from the cached arm)
+            item["routed_run"] = _answer_view(d["used"])
+        items.append(item)
+    is3 = router == "v3"
+    return {"router": router, "router_label": versions.BY_ID[router]["label"], "dataset": ds, "label": LABELS[ds],
+            "source": source if is3 else None, "point": point if is3 else None, "lambda": rule.lam if is3 else None,
+            "dataset_level_choice": rule.dataset_choice if is3 else None,
+            "policy": rule.policy if is3 else {c: rule.pick(c)[0] for c in rule.categories},
+            "version_info": _version_info(router, rule), "n": len(items), "items": items}
+
+
+def build_compare(source: str) -> dict:
+    """Every version side by side, from recorded data. v3 carries all five dial positions for the chosen source."""
+    curve = cached(("curve", source), lambda: build_curve(source))
+    versions.verify_v3_against_engine(curve, source)
+    ov = cached(("overview",), build_overview)
+    v3 = {k: versions.BY_ID["v3"][k] for k in ("id", "label", "verified", "basis", "verification")}
+    return {
+        "source": source, "n_items": ov["n_items"], "points": list(rr.POINTS), "lambdas": ov["lambdas"],
+        "fixed": versions.fixed_arms(),
+        "versions": {"static": {**versions.version_rows("static"), "policy": versions._static()["policy"], "rule": versions._static()["rule"]}, "v1": versions.version_rows("v1"), "v2": versions.version_rows("v2"),
+                     "v3": {**v3, "source": source, "points": curve}},
+    }
 
 
 def cached(key, fn):
@@ -229,11 +228,22 @@ def route(path: str, q: dict):
         return cached(("curve", src), lambda: build_curve(src))
     if path == "/api/live/status":
         return live.status()
+    if path == "/api/versions":
+        return cached(("versions",), versions.registry)
+    if path == "/api/compare":
+        src = one("source", SOURCES)
+        return cached(("compare", src), lambda: build_compare(src))
     if path == "/api/items":
         ds = one("ds", LABELS)
-        src = one("source", SOURCES)
-        pt = one("point", rr.POINTS)
-        return cached(("items", ds, src, pt), lambda: build_items(ds, src, pt))
+        rt = versions.check_router((q.get("router") or [versions.DEFAULT_ROUTER])[0])  # 400 for unknown or unavailable (v4)
+        if rt == "v3":
+            src = one("source", SOURCES)
+            pt = one("point", rr.POINTS)
+            return cached(("items", ds, src, pt), lambda: build_items(ds, src, pt))
+        for name, allowed in (("source", SOURCES), ("point", rr.POINTS)):  # unused by this version, but still whitelisted if sent
+            if name in q:
+                one(name, allowed)
+        return cached(("items", ds, rt), lambda: build_items(ds, "gold", "L50", rt))
     return None
 
 
@@ -248,47 +258,98 @@ def _heldout_rows(ds: str) -> dict:
     return cached(("rows", ds), lambda: {r["id"]: r for r in rr.evalsets.load(f"heldout_{ds}")})
 
 
+def _live_label(router: str, ds: str, prompt: str, rule) -> dict:
+    """Classify the full prompt with the local Decider and the criteria file of this version.
+
+    Raises live.Refused when the Decider is down or answers with a category outside the version's policy. v3 keeps
+    its default criteria file (the same file as v2's), so custom and item mode make the identical call.
+    """
+    c = live.classify(ds, prompt) if router == "v3" else live.classify(ds, prompt, versions.criteria_path(router, ds))
+    if c["category"] not in rule.categories:
+        raise live.Refused(f"The Decider returned the category {c['category']!r}, which is not in the {versions.BY_ID[router]['label']} policy for this dataset. Nothing was run.")
+    return c
+
+
 def _resolve(body: dict) -> dict:
-    """Decide which model a request goes to. Free: uses recorded decisions, the local Decider, or a chosen category."""
+    """Decide which model a request goes to. Free: uses recorded decisions, the local Decider, or a chosen category.
+
+    `router` is static, v1, v2 or v3 (default v3). source and point apply to v3 only. In item mode `live_decider: true`
+    (v1, v2, v3) classifies the full held-out prompt with the local Decider now and routes on that label; the recorded
+    label is returned next to it. A Decider failure is a 409, never a silent fallback to the recorded label.
+    """
+    router = body.get("router", versions.DEFAULT_ROUTER)
+    if not isinstance(router, str):
+        raise ValueError("bad router")
+    versions.check_router(router)
     ds = _enum(body, "ds", LABELS)
-    source = _enum(body, "source", SOURCES)
-    point = _enum(body, "point", rr.POINTS)
+    if router == "v3":
+        source, point = _enum(body, "source", SOURCES), _enum(body, "point", rr.POINTS)
+    else:
+        source = _enum(body, "source", SOURCES) if "source" in body else "gold"
+        point = _enum(body, "point", rr.POINTS) if "point" in body else "L50"
     mode = _enum(body, "mode", ("item", "custom"))
-    rule = Rule(ds, source, point)
+    live_decider = body.get("live_decider", False)
+    if not isinstance(live_decider, bool):
+        raise ValueError("bad live_decider")
+    rule = versions.rule_for(router, ds, source, point)
     row, confidence = None, None
+    recorded = live_view = None
     if mode == "item":
         rid = body.get("id")
         rows = _heldout_rows(ds)
         if not isinstance(rid, str) or rid not in rows:
             raise ValueError("bad id")
         row, prompt = rows[rid], rows[rid]["prompt"]
-        d = rr.decisions(ds, rr.criteria_round(ds))[rid]
-        category, confidence, how = d["pred"], d.get("conf"), "recorded"
+        rec = versions.route_items(router, ds, source, point).get(rid)
+        if rec is not None:
+            category, confidence, how = rec["pred"], rec["conf"], "recorded"
+        elif router == "v3":  # an item outside the scorable held-out set (BigCodeBench): same decision as before
+            d = rr.decisions(ds, rr.criteria_round(ds))[rid]
+            category, confidence, how = d["pred"], d.get("conf"), "recorded"
+        else:
+            raise ValueError("bad id")
+        if live_decider and router != "static":  # static has no classification: the flag changes nothing
+            rec_arm = rec["arm"] if rec is not None else rule.pick(category)[0]
+            recorded = {"category": category, "confidence": confidence, "chosen": rec_arm}
+            c = _live_label(router, ds, prompt, rule)  # raises live.Refused -> 409; nothing is run
+            live_arm = rule.pick(c["category"])[0]
+            live_view = {"category": c["category"], "confidence": c["confidence"], "latency_ms": c["latency_ms"], "chosen": live_arm,
+                         "agree": c["category"] == category, "same_model": live_arm == rec_arm}
+            category, confidence, how = c["category"], c["confidence"], "decider"
     else:
         prompt = body.get("prompt")
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > live.MAX_PROMPT_CHARS:
             raise ValueError(f"the request must be 1 to {live.MAX_PROMPT_CHARS} characters")
         prompt = prompt.strip()
         category = body.get("category") or None
-        if category:
-            if category not in rule.evidence:
+        if router == "static":  # one model per dataset: nothing to classify
+            if category:
+                raise ValueError("bad category")
+            how = "static"
+        elif category:
+            if category not in rule.categories:
                 raise ValueError("bad category")
             how = "manual"
         else:
             try:
-                c = live.classify(ds, prompt)
+                c = _live_label(router, ds, prompt, rule)
             except live.Refused as e:
-                return {"need_category": True, "categories": list(rule.evidence), "reason": str(e)}
+                return {"need_category": True, "categories": rule.categories, "reason": str(e)}
             category, confidence, how = c["category"], c["confidence"], "decider"
     arm, why, scores, dev_n = rule.pick(category)
-    return {"ds": ds, "source": source, "point": point, "mode": mode, "prompt": prompt, "row": row, "rule": rule,
+    return {"router": router, "ds": ds, "source": source, "point": point, "mode": mode, "prompt": prompt, "row": row,
+            "lam": rule.lam, "categories": rule.categories, "policy_info": rule.info(category),
             "category": category, "confidence": confidence, "how": how, "chosen": arm, "why": why, "scores": scores,
-            "dev_n": dev_n}
+            "dev_n": dev_n, "recorded": recorded, "live_decider": live_view}
 
 
 def _decision_view(r: dict) -> dict:
-    return {k: r[k] for k in ("category", "confidence", "how", "chosen", "why", "scores", "dev_n")} | {
-        "lambda": r["rule"].lam, "categories": list(r["rule"].evidence)}
+    out = {k: r[k] for k in ("router", "category", "confidence", "how", "chosen", "why", "scores", "dev_n", "categories", "policy_info")} | {
+        "lambda": r["lam"], "router_label": versions.BY_ID[r["router"]]["label"],
+        "source": r["source"] if r["router"] == "v3" else None, "point": r["point"] if r["router"] == "v3" else None}
+    if r.get("live_decider"):  # only when the live Decider was asked for: recorded vs live label side by side
+        out["recorded"], out["live_decider"] = r["recorded"], r["live_decider"]
+    return out
 
 
 def live_api(path: str, body: dict):
@@ -413,17 +474,29 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8780)
     ap.add_argument("--no-open", action="store_true", help="do not open a browser tab")
     ap.add_argument("--verbose", action="store_true")
+    launch.add_flags(ap)
     a = ap.parse_args(argv)
+    launch.narrate_python()
+    start = launch.resolve(a)  # flags, or questions on a terminal; never arms live mode
+    if start["mode"] == "live":
+        launch.narrate_aws()
+    else:
+        launch.step(print, "aws", "skip", "not needed in Recorded mode (no credentials are read)")
     # Build and verify everything before serving, so a broken checkout fails here and not in the browser.
+    launch.step(print, "data", "run", "recomputing static, v1, v2 and v3 from the per-request records and checking them against the committed result files")
     cached(("overview",), build_overview)
     for s in SOURCES:
         cached(("curve", s), lambda s=s: build_curve(s))
+        cached(("compare", s), lambda s=s: build_compare(s))  # verifies static, v1, v2 and the v3 engine too
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     srv.verbose = a.verbose  # type: ignore[attr-defined]
     url = f"http://127.0.0.1:{a.port}/"
-    print(f"Routing demo at {url}\nRecorded mode costs $0 and makes no model calls. Live mode stays off until you arm it in the browser.\nCtrl-C to stop.", flush=True)
+    open_url = url + launch.start_hash(start)
+    launch.step(print, "data", "ok", "all aggregates match the committed results")
+    launch.narrate_server(url, a.port, start["mode"])
+    launch.step(print, "page", "ok", f"start page {open_url}" + (" (not opened: --no-open)" if a.no_open else ""))
     if not a.no_open:
-        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.4, lambda: webbrowser.open(open_url)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

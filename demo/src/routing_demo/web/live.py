@@ -15,16 +15,10 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 import threading
 from functools import cache
-from pathlib import Path
 
-DEMO = Path(__file__).resolve().parent.parent
-if str(DEMO) not in sys.path:
-    sys.path.insert(0, str(DEMO))
-
-import router_replay as rr  # noqa: E402
+from routing_demo.routers import router_replay as rr
 
 MAX_CAP_USD = 25.0
 MAX_PROMPT_CHARS = 8000
@@ -41,7 +35,7 @@ class Refused(Exception):
 
 def _models():
     try:
-        import models
+        from routing_demo.core import models
     except ImportError as e:  # boto3 missing
         raise Refused(f"Live mode needs the AWS SDK for Python ({e.name}). Start the UI with ./demo/launch-web.sh, which provides it.") from e
     return models
@@ -61,7 +55,7 @@ def _guard(fn):
 # ----------------------------------------------------------------------------- status and arming
 def decider_up() -> bool:
     try:
-        import router
+        from routing_demo.core import router
         return bool(router.decider_up())
     except Exception:  # noqa: BLE001 - httpx missing or server down: both mean "not available"
         return False
@@ -147,8 +141,8 @@ def disarm() -> dict:
 @_guard
 def arm_cell(ds: str, arm_name: str):
     """(cell name, model dict, level, request shape) exactly as the recorded run for this dataset sent it."""
-    import ds_common as C
-    import heldout_plan as hp
+    from routing_demo.harness import ds_common as C
+    from routing_demo.harness import heldout_plan as hp
     cells = C.cells(ds if ds in C.DATASETS else None)
     cell = C.ARM_CELL[arm_name]
     m, lv = hp._cellmap()[cell]
@@ -157,7 +151,7 @@ def arm_cell(ds: str, arm_name: str):
 
 @_guard
 def worst_usd(ds: str, arm_name: str, prompt: str) -> float:
-    import generic_matrix as gm
+    from routing_demo.harness import generic_matrix as gm
     _, m, _, shape = arm_cell(ds, arm_name)
     tokens_in = (len(gm.G["system_prompt"]) + len(prompt)) / CHARS_PER_TOKEN_WORST + 50
     return (tokens_in * m["in"] + shape[0]["maxTokens"] * m["out"]) / 1e6
@@ -167,7 +161,7 @@ def _score(row: dict | None, text: str) -> dict:
     if row is None:
         return {"pass": None, "scored": False, "score_note": "Your own text has no reference answer, so it is not scored."}
     try:
-        import scorers_ds as sc
+        from routing_demo.core import scorers_ds as sc
         bcb = sc.bcb_python() if row.get("metric") == "bcb_unit_tests_pass@1" else None
         return {"pass": bool(sc.score_row(row, text, bcb)["pass"]), "scored": True}
     except BaseException as e:  # noqa: BLE001 - a missing optional scorer must not lose a paid answer
@@ -176,16 +170,19 @@ def _score(row: dict | None, text: str) -> dict:
 
 # ----------------------------------------------------------------------------- classify (free) and run (paid)
 @_guard
-def classify(ds: str, prompt: str) -> dict:
-    """Local Decider call against the dataset's frozen criteria. Free, but the Decider server must be running."""
+def classify(ds: str, prompt: str, criteria_file=None) -> dict:
+    """Local Decider call against the dataset's frozen criteria. Free, but the Decider server must be running.
+
+    criteria_file is the criteria of the router version in use (v1 has its own); the default is the v3/v2 criteria.
+    """
     try:
         import httpx
-        import router
+        from routing_demo.core import router
     except ImportError as e:
         raise Refused(f"The local Decider client needs {e.name or 'httpx'}. Start the UI with ./demo/launch-web.sh, or pick a category by hand.") from e
     if not router.decider_up():
         raise Refused("The Decider server is not running on 127.0.0.1:8765. Start it with ./demo/decider.sh start, or pick a category by hand.")
-    spec = rr.load_json(rr.DATA / f"criteria.{ds}.v3.r{rr.criteria_round(ds)}.json")
+    spec = rr.load_json(criteria_file or rr.DATA / f"criteria.{ds}.v3.r{rr.criteria_round(ds)}.json")
     with httpx.Client(timeout=120) as http:
         d = router.classify(prompt, http, spec["criteria"], spec["question"])
     if d.slice not in spec["criteria"]:
@@ -209,7 +206,7 @@ def run(ds: str, arms: list[str], prompt: str, row: dict | None = None) -> dict:
             m.check_budget(worst, "web live")
         except SystemExit as e:
             raise Refused(str(e)) from e
-        import generic_matrix as gm
+        from routing_demo.harness import generic_matrix as gm
         os.environ["DEMO_STEP"] = "web.live"
         client = m.client()
         results = []
