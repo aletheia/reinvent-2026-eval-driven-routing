@@ -480,8 +480,11 @@ rows = [["mixed held-out, 1,350", "quality", "answers $", "p50"],
 table(s, X0, 2.05, 8.2, rows, [4.6, 1.2, 1.2, 1.2], size=14, row_h=0.5, highlight=1)
 stat(s, 9.0, 2.0, 3.9, "−51%", "answer cost vs Opus", color=ORANGE)
 stat(s, 9.0, 3.6, 3.9, "+1.26 pp", "[−0.15, +2.59]: a tie", color=WHITE, size=40)
-text(s, X0, 4.4, 8.2, 1.6, [[("A classifier picks the type first. ", {"bold": True}),
-                            ("Its errors are part of the result: that is the first thing to unfold.", {})]], size=16)
+text(s, X0, 4.4, 8.2, 1.9, [[("Routing pays where it is targeted: ", {"bold": True, "color": GREEN}),
+                             ("vs always Sonnet, +1.4 pp [0.00, +2.89] for +36% answer cost, all from extraction (+9.0 pp). "
+                              "254 of 1,350 requests went to Opus.", {})],
+                            [("A classifier picks the type first. ", {"bold": True}),
+                             ("Its errors are part of the result: that is the first thing to unfold.", {})]], size=15)
 
 board_slide("Plan D (mixed traffic)", [("Decider", "type + confidence"), ("policy table", "type → model")], ["Sonnet", "Opus"],
             [("dev 360 (mixed)", "4 request types"), ("answers + Opus judge", "per type"),
@@ -509,11 +512,17 @@ TERMS = [
     ("L50 · L80", "frozen λ: smallest λ whose dev cost reaches 50% / 80% of always-Opus (L86 = ∞ = L80)"),
     ("pp · cost saved · L / S / O", "points given up vs always-Opus · % of answer cost saved · share of requests sent to each model"),
 ]
+box(s, X0, 1.85, W, 1.12, CARD2)
+label(s, X0 + 0.2, 1.93, 6.0, "The method · the same for every version", color=ORANGE)
+METHOD = ["Public, labelled task sets, pinned to a version", "Same generic prompt for every model, no per-task tuning",
+          "Measure quality, cost and latency on every answer", "Every routing decision and every call is logged"]
+for i, m in enumerate(METHOD):
+    text(s, X0 + 0.2 + (i % 2) * 6.3, 2.25 + (i // 2) * 0.34, 6.1, 0.32, "•  " + m, size=13, color=WHITE)
 for i, (term, meaning) in enumerate(TERMS):
-    y = 2.0 + i * 0.56
-    box(s, X0, y, W, 0.5, CARD if i % 2 == 0 else CARD2)
-    text(s, X0 + 0.2, y + 0.1, 3.3, 0.35, term, size=15, bold=True, color=ORANGE)
-    text(s, X0 + 3.6, y + 0.11, 8.8, 0.35, meaning, size=13, color=WHITE)
+    y = 3.1 + i * 0.47
+    box(s, X0, y, W, 0.43, CARD if i % 2 == 0 else CARD2)
+    text(s, X0 + 0.2, y + 0.07, 3.3, 0.33, term, size=14, bold=True, color=ORANGE)
+    text(s, X0 + 3.6, y + 0.08, 8.8, 0.33, meaning, size=13, color=WHITE)
 
 VERS = [
     ("Router v1: Luna or Opus, from 40 dev items", 4, "86.3%", "$13.20", "6.8 pp", "50.2%", "42.8%", "53.5 / 0 / 46.5",
@@ -524,7 +533,7 @@ VERS = [
     ("Router v2: same question, 150 dev items", 5, "91.4%", "$22.84", "1.7 pp", "13.8%", "17.7%", "24.0 / 0 / 76.0",
      ["Opus if it beats Luna by more than max(1, 5% of the category).",
       "More evidence: Opus wins almost everywhere."],
-     "Close to Opus quality, but only 13.8% cheaper. ARC: all to Luna, 97.3% vs 99.7%, ~135× cheaper.",
+     "Close to Opus quality, but only 13.8% cheaper. ARC: all to Luna, 97.3% vs 99.7%, ~135× cheaper, ~4× faster (p50 0.55 s vs 2.2 s).",
      "Board bv2-router and b4-arc (ARC, gives up 2.33 pp [0.67, 4.33]). Freeze a9d5b8e, held-out 87c66e6. Demo: cli.py run --router v2."),
 ]
 for title, step, acc, usd, gave, saved, p50, mix, rule, take, note in VERS:
