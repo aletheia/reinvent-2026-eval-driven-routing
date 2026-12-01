@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-01T01:21:59-0800",
+ "generated": "2026-12-01T09:43:42-0800",
  "routers": {
   "cascade": {
    "complete": true,
@@ -333,17 +333,17 @@
    "usd": 10.118018020000001
   },
   "cascade_online": {
-   "complete": false,
-   "mean_pass_rate_unweighted": 0.67,
+   "complete": true,
+   "mean_pass_rate_unweighted": 0.8503254769921437,
    "mix": {
-    "luna": 659,
-    "opus": 152,
-    "sonnet": 187
+    "luna": 1680,
+    "opus": 422,
+    "sonnet": 595
    },
-   "n": 998,
-   "opus_recorded_mean_pass_rate": 0.9235544217687075,
-   "opus_recorded_usd_same_items": 12.208429200000001,
-   "p50_ms_pooled": 2644.1,
+   "n": 2697,
+   "opus_recorded_mean_pass_rate": 0.9310325476992144,
+   "opus_recorded_usd_same_items": 26.5028808,
+   "p50_ms_pooled": 2571.0,
    "per_dataset": {
     "arc": {
      "check_usd": 0.054540620000000005,
@@ -380,39 +380,179 @@
       0.9965934432372819
      ]
     },
-    "bcb": {
-     "check_usd": 0.053128339999999996,
-     "escalated": 31,
-     "label": "BigCodeBench",
+    "banking77": {
+     "check_usd": 0.1485984,
+     "escalated": 55,
+     "label": "Banking77",
      "mix": {
-      "luna": 67,
-      "opus": 25,
-      "sonnet": 6
+      "luna": 245,
+      "opus": 32,
+      "sonnet": 23
      },
-     "n": 98,
-     "n_heldout": 297,
-     "p50_ms": 4322.3,
-     "p95_ms": 22136.7,
-     "pass": 0,
-     "pass_rate": 0.0,
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 1414.9,
+     "p95_ms": 6896.5,
+     "pass": 240,
+     "pass_rate": 0.8,
      "recorded_baselines_same_items": {
       "luna": {
-       "pass_rate": 0.35714285714285715,
-       "usd": 0.0180689
+       "pass_rate": 0.7633333333333333,
+       "usd": 0.0187392
       },
       "opus": {
-       "pass_rate": 0.8775510204081632,
-       "usd": 2.5571964
+       "pass_rate": 0.86,
+       "usd": 2.1228856
       },
       "sonnet": {
-       "pass_rate": 0.5612244897959183,
-       "usd": 0.610242
+       "pass_rate": 0.81,
+       "usd": 0.786718
       }
      },
-     "usd": 3.27165444,
+     "usd": 3.7264982,
      "wilson95": [
-      0.0,
-      0.037721324095458045
+      0.7510701139033205,
+      0.8413438280980382
+     ]
+    },
+    "bbh": {
+     "check_usd": 0.08909178,
+     "escalated": 146,
+     "label": "BBH",
+     "mix": {
+      "luna": 154,
+      "opus": 29,
+      "sonnet": 117
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 3111.8,
+     "p95_ms": 7804.2,
+     "pass": 278,
+     "pass_rate": 0.9266666666666666,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.7633333333333333,
+       "usd": 0.014686600000000001
+      },
+      "opus": {
+       "pass_rate": 0.9833333333333333,
+       "usd": 1.8084
+      },
+      "sonnet": {
+       "pass_rate": 0.9633333333333334,
+       "usd": 0.6608
+      }
+     },
+     "usd": 2.57838238,
+     "wilson95": [
+      0.8914679042010734,
+      0.9510763688675256
+     ]
+    },
+    "bcb": {
+     "check_usd": 0.14434497999999998,
+     "escalated": 95,
+     "label": "BigCodeBench",
+     "mix": {
+      "luna": 202,
+      "opus": 69,
+      "sonnet": 26
+     },
+     "n": 297,
+     "n_heldout": 297,
+     "p50_ms": 4039.9,
+     "p95_ms": 19577.9,
+     "pass": 186,
+     "pass_rate": 0.6262626262626263,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.49158249158249157,
+       "usd": 0.0444718
+      },
+      "opus": {
+       "pass_rate": 0.9292929292929293,
+       "usd": 6.4803772
+      },
+      "sonnet": {
+       "pass_rate": 0.6666666666666666,
+       "usd": 1.6397059999999999
+      }
+     },
+     "usd": 8.61151968,
+     "wilson95": [
+      0.5699565993296549,
+      0.6793440293068104
+     ]
+    },
+    "clinc": {
+     "check_usd": 0.1904802,
+     "escalated": 98,
+     "label": "CLINC150",
+     "mix": {
+      "luna": 202,
+      "opus": 44,
+      "sonnet": 54
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 1811.3,
+     "p95_ms": 6219.6,
+     "pass": 280,
+     "pass_rate": 0.9333333333333333,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.8466666666666667,
+       "usd": 0.0215955
+      },
+      "opus": {
+       "pass_rate": 0.9666666666666667,
+       "usd": 1.9086672
+      },
+      "sonnet": {
+       "pass_rate": 0.9166666666666666,
+       "usd": 0.8209960000000001
+      }
+     },
+     "usd": 3.7591657,
+     "wilson95": [
+      0.8992762041322797,
+      0.9564328232030161
+     ]
+    },
+    "drop": {
+     "check_usd": 0.16229449999999998,
+     "escalated": 199,
+     "label": "DROP",
+     "mix": {
+      "luna": 101,
+      "opus": 86,
+      "sonnet": 113
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 3497.8,
+     "p95_ms": 7689.9,
+     "pass": 241,
+     "pass_rate": 0.8033333333333333,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.5066666666666667,
+       "usd": 0.016898800000000002
+      },
+      "opus": {
+       "pass_rate": 0.8966666666666666,
+       "usd": 1.7705204
+      },
+      "sonnet": {
+       "pass_rate": 0.8933333333333333,
+       "usd": 0.680842
+      }
+     },
+     "usd": 3.6423336,
+     "wilson95": [
+      0.7546402726922236,
+      0.8443560464424835
      ]
     },
     "ifeval": {
@@ -448,6 +588,41 @@
      "wilson95": [
       0.8235273610289742,
       0.900534123639353
+     ]
+    },
+    "mmlupro": {
+     "check_usd": 0.11165459999999999,
+     "escalated": 116,
+     "label": "MMLU-Pro",
+     "mix": {
+      "luna": 184,
+      "opus": 35,
+      "sonnet": 81
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 2219.6,
+     "p95_ms": 10938.4,
+     "pass": 265,
+     "pass_rate": 0.8833333333333333,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.7833333333333333,
+       "usd": 0.0168909
+      },
+      "opus": {
+       "pass_rate": 0.9266666666666666,
+       "usd": 2.7607976
+      },
+      "sonnet": {
+       "pass_rate": 0.8733333333333333,
+       "usd": 0.955288
+      }
+     },
+     "usd": 3.9309069,
+     "wilson95": [
+      0.8420660083343473,
+      0.9149073620007219
      ]
     },
     "squad": {
@@ -486,7 +661,7 @@
      ]
     }
    },
-   "usd": 12.56660221
+   "usd": 35.54375423
   },
   "static": {
    "complete": true,
@@ -2142,8 +2317,339 @@
     }
    },
    "usd": 22.9438603
+  },
+  "v3_online": {
+   "complete": true,
+   "mean_pass_rate_unweighted": 0.9061503928170594,
+   "mix": {
+    "luna": 611,
+    "opus": 1124,
+    "sonnet": 962
+   },
+   "n": 2697,
+   "opus_recorded_mean_pass_rate": 0.9310325476992144,
+   "opus_recorded_usd_same_items": 26.5028808,
+   "p50_ms_pooled": 1633.6,
+   "per_dataset": {
+    "arc": {
+     "check_usd": 0.0,
+     "escalated": 0,
+     "label": "ARC",
+     "mix": {
+      "luna": 272,
+      "opus": 3,
+      "sonnet": 25
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 696.0,
+     "p95_ms": 1638.4,
+     "pass": 292,
+     "pass_rate": 0.9733333333333334,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.9733333333333334,
+       "usd": 0.009354900000000001
+      },
+      "opus": {
+       "pass_rate": 0.9966666666666667,
+       "usd": 1.2526976
+      },
+      "sonnet": {
+       "pass_rate": 1.0,
+       "usd": 0.523878
+      }
+     },
+     "usd": 1.0324517,
+     "wilson95": [
+      0.9482704597024538,
+      0.9864270932330232
+     ]
+    },
+    "banking77": {
+     "check_usd": 0.0,
+     "escalated": 0,
+     "label": "Banking77",
+     "mix": {
+      "luna": 0,
+      "opus": 104,
+      "sonnet": 196
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 1247.6,
+     "p95_ms": 3117.9,
+     "pass": 253,
+     "pass_rate": 0.8433333333333334,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.7633333333333333,
+       "usd": 0.0187392
+      },
+      "opus": {
+       "pass_rate": 0.86,
+       "usd": 2.1228856
+      },
+      "sonnet": {
+       "pass_rate": 0.81,
+       "usd": 0.786718
+      }
+     },
+     "usd": 4.4296968,
+     "wilson95": [
+      0.7978910650197152,
+      0.8800937797151731
+     ]
+    },
+    "bbh": {
+     "check_usd": 0.0,
+     "escalated": 0,
+     "label": "BBH",
+     "mix": {
+      "luna": 0,
+      "opus": 123,
+      "sonnet": 177
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 1791.1,
+     "p95_ms": 3654.1,
+     "pass": 294,
+     "pass_rate": 0.98,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.7633333333333333,
+       "usd": 0.014686600000000001
+      },
+      "opus": {
+       "pass_rate": 0.9833333333333333,
+       "usd": 1.8084
+      },
+      "sonnet": {
+       "pass_rate": 0.9633333333333334,
+       "usd": 0.6608
+      }
+     },
+     "usd": 3.0352796,
+     "wilson95": [
+      0.9570598132699448,
+      0.9908024939322287
+     ]
+    },
+    "bcb": {
+     "check_usd": 0.0,
+     "escalated": 0,
+     "label": "BigCodeBench",
+     "mix": {
+      "luna": 0,
+      "opus": 219,
+      "sonnet": 78
+     },
+     "n": 297,
+     "n_heldout": 297,
+     "p50_ms": 6373.6,
+     "p95_ms": 12329.6,
+     "pass": 258,
+     "pass_rate": 0.8686868686868687,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.49158249158249157,
+       "usd": 0.0444718
+      },
+      "opus": {
+       "pass_rate": 0.9292929292929293,
+       "usd": 6.4803772
+      },
+      "sonnet": {
+       "pass_rate": 0.6666666666666666,
+       "usd": 1.6397059999999999
+      }
+     },
+     "usd": 11.4905652,
+     "wilson95": [
+      0.8255239729469613,
+      0.902433862671517
+     ]
+    },
+    "clinc": {
+     "check_usd": 0.0,
+     "escalated": 0,
+     "label": "CLINC150",
+     "mix": {
+      "luna": 206,
+      "opus": 88,
+      "sonnet": 6
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 727.2,
+     "p95_ms": 2276.0,
+     "pass": 272,
+     "pass_rate": 0.9066666666666666,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.8466666666666667,
+       "usd": 0.0215955
+      },
+      "opus": {
+       "pass_rate": 0.9666666666666667,
+       "usd": 1.9086672
+      },
+      "sonnet": {
+       "pass_rate": 0.9166666666666666,
+       "usd": 0.8209960000000001
+      }
+     },
+     "usd": 3.5590264,
+     "wilson95": [
+      0.8684138011961097,
+      0.9346362090723985
+     ]
+    },
+    "drop": {
+     "check_usd": 0.0,
+     "escalated": 0,
+     "label": "DROP",
+     "mix": {
+      "luna": 0,
+      "opus": 44,
+      "sonnet": 256
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 1162.7,
+     "p95_ms": 2556.5,
+     "pass": 270,
+     "pass_rate": 0.9,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.5066666666666667,
+       "usd": 0.016898800000000002
+      },
+      "opus": {
+       "pass_rate": 0.8966666666666666,
+       "usd": 1.7705204
+      },
+      "sonnet": {
+       "pass_rate": 0.8933333333333333,
+       "usd": 0.680842
+      }
+     },
+     "usd": 3.2290832000000003,
+     "wilson95": [
+      0.8608327216490345,
+      0.9290525343527771
+     ]
+    },
+    "ifeval": {
+     "check_usd": 0.0,
+     "escalated": 0,
+     "label": "IFEval",
+     "mix": {
+      "luna": 100,
+      "opus": 101,
+      "sonnet": 99
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 4357.6,
+     "p95_ms": 17929.8,
+     "pass": 267,
+     "pass_rate": 0.89,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.85,
+       "usd": 0.0352283
+      },
+      "opus": {
+       "pass_rate": 0.94,
+       "usd": 6.8069936
+      },
+      "sonnet": {
+       "pass_rate": 0.8766666666666667,
+       "usd": 2.166028
+      }
+     },
+     "usd": 6.1549625,
+     "wilson95": [
+      0.8495429318702987,
+      0.9205951927314675
+     ]
+    },
+    "mmlupro": {
+     "check_usd": 0.0,
+     "escalated": 0,
+     "label": "MMLU-Pro",
+     "mix": {
+      "luna": 33,
+      "opus": 147,
+      "sonnet": 120
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 2421.4,
+     "p95_ms": 5233.5,
+     "pass": 271,
+     "pass_rate": 0.9033333333333333,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.7833333333333333,
+       "usd": 0.0168909
+      },
+      "opus": {
+       "pass_rate": 0.9266666666666666,
+       "usd": 2.7607976
+      },
+      "sonnet": {
+       "pass_rate": 0.8733333333333333,
+       "usd": 0.955288
+      }
+     },
+     "usd": 4.4774834,
+     "wilson95": [
+      0.864617489059097,
+      0.9318501440760628
+     ]
+    },
+    "squad": {
+     "check_usd": 0.0,
+     "escalated": 0,
+     "label": "SQuAD 2.0",
+     "mix": {
+      "luna": 0,
+      "opus": 295,
+      "sonnet": 5
+     },
+     "n": 300,
+     "n_heldout": 300,
+     "p50_ms": 1844.8,
+     "p95_ms": 3486.4,
+     "pass": 267,
+     "pass_rate": 0.89,
+     "recorded_baselines_same_items": {
+      "luna": {
+       "pass_rate": 0.67,
+       "usd": 0.0134456
+      },
+      "opus": {
+       "pass_rate": 0.88,
+       "usd": 1.5915416
+      },
+      "sonnet": {
+       "pass_rate": 0.77,
+       "usd": 0.574708
+      }
+     },
+     "usd": 3.8743792,
+     "wilson95": [
+      0.8495429318702987,
+      0.9205951927314675
+     ]
+    }
+   },
+   "usd": 41.282928
   }
  },
  "run_id": "heldout-2026-11-30",
- "spent_usd": 121.79050352000003
+ "spent_usd": 186.05058354000002
 }
