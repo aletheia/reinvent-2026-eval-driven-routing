@@ -15,3 +15,7 @@ bundles/
 .env
 .env.*
 !.env.example
+
+# Office lock files and local cleanup
+~$*
+talk/_to_delete/
