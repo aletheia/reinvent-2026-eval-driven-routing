@@ -1225,7 +1225,7 @@ async function loadTalk() {
   const hs = new URLSearchParams(location.hash.replace(/^#/, "")).get("step");
   if (hs && T.data.steps.some((s) => s.id === hs)) T.step = hs;
   $("talkmenu").replaceChildren(...T.data.steps.map((s) => h("li", {}, h("a", { href: "#view=talk&step=" + s.id, "data-step": s.id, onclick: (e) => { e.preventDefault(); goTalk(s.id); } },
-    h("span", { class: "n" }, s.n ?? ""), h("span", {}, s.title.split(":")[0], STEP_OF[s.id] ? h("span", { class: "sub" }, VDESC[s.id][1]) : null)))));
+    h("span", { class: "n" }, s.n ?? ""), h("span", {}, s.menu || s.title.split(":")[0], STEP_OF[s.id] ? h("span", { class: "sub" }, VDESC[s.id][1]) : null)))));
   renderTalk(); setView(S.view, false);
 }
 async function goTalk(id) {

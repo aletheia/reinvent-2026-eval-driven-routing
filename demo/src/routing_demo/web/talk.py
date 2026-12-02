@@ -54,7 +54,7 @@ STEPS = [  # n is the "DEMO · STEP n" on the slide and slide is the deck's slid
      "parts": [["Decider", "As v2: same question, same definitions, same inputs and outputs."], ["Rule", "Per category, the cheapest model unless a pricier one buys accuracy at no more than λ per point. Fewer than 5 dev items in a category: the dataset-level choice."],
                ["Against v2", "L50 is 1.5 pp lower at 35% less cost. L80 is 0.7 pp higher at the same cost."], ["What happened", "Neither is better. They are two points, and you pick one."]],
      "sim": "Test v3 on one request or a whole dataset; set the dial position in the Results tab."},
-    {"id": "cascade", "n": 7, "slide": "32", "title": "Keep deciding: the cascade", "boards": ["a7-cascade", "b9-cascade"], "router": None, "live": ["cascade"],
+    {"id": "cascade", "n": 7, "slide": "32", "title": "Router v4: cascade", "menu": "Router v4: cascade", "boards": ["a7-cascade", "b9-cascade"], "router": None, "live": ["cascade"],
      "tolerance": "Lowest dev cost with dev accuracy at least that of always-Sonnet.",
      "say": "Luna answers first. A check releases the answer when it is confident (≥ τ), otherwise the request escalates to Sonnet, then to Opus. Upward only.",
      "parts": [["Check", "DeepSeek V3.2, another model family, chosen on dev150. It sees the request and the answer, never the gold. An empty or truncated answer escalates without a check."],
