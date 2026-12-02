@@ -251,6 +251,10 @@ const flowSteps = () => (S.router === "static" ? ["arrive", "fixed", "answer"] :
 const isCascade = () => S.view === "cascade";
 const wSteps = () => (isCascade() ? cSteps(K.data && K.data.items[K.k]) : flowSteps());
 const wRender = () => (isCascade() ? renderCascade() : renderFlow());
+function syncNext(n) {  // the step button says what its next click does
+  const end = F.step >= n - 1, b = $("fnext");
+  b.textContent = end ? "Next request ▶" : "Step ▶"; b.setAttribute("aria-label", end ? "Next request" : "Next step");
+}
 const wReady = () => (isCascade() ? !!(K.data && K.data.items && K.data.items.length) : !!S.seq.length);
 function flowStop() { if (F.timer) clearInterval(F.timer); F.timer = null; const b = $("fplay"); if (b) b.textContent = F.step >= wSteps().length - 1 ? "▶ Replay" : "▶ Play"; }
 function flowGo(i) { F.step = Math.max(0, Math.min(wSteps().length - 1, i)); F.moved = true; wRender(); }
@@ -277,7 +281,12 @@ function setRouteMode(mode) {  // "one": a single request step by step; "all": t
 }
 function wireFlow() {
   $("fback").addEventListener("click", () => { flowStop(); flowGo(F.step - 1); });
-  $("fnext").addEventListener("click", () => { flowStop(); flowGo(F.step + 1); });
+  $("fnext").addEventListener("click", () => {  // past the last step, the same button moves to the next request
+    flowStop();
+    if (F.step < wSteps().length - 1) return flowGo(F.step + 1);
+    if (isCascade()) { if (K.data && K.data.items && K.k < K.data.items.length - 1) { K.k++; F.step = 0; renderCascade(); } }
+    else if (S.k < S.seq.length - 1) { F.step = 0; step(1); }
+  });
   $("fplay").addEventListener("click", () => (F.timer ? flowStop() : flowPlay()));
   $("fmsg").addEventListener("click", () => { flowStop(); step(1); });
   $("oneprev").addEventListener("click", () => { flowStop(); step(-1); });
@@ -458,6 +467,7 @@ function renderFlow() {
     if (el) { const r = el.getBoundingClientRect(); if (r.top < 120 || r.bottom > innerHeight - 130) el.scrollIntoView({ block: "nearest", behavior: mq("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   }
   if (!F.timer) $("fplay").textContent = F.step >= steps.length - 1 ? "▶ Replay" : "▶ Play";
+  syncNext(steps.length);
 }
 
 /* ---------------------------------------------------------------- the cascade, request by request (recorded run) */
@@ -558,6 +568,7 @@ function renderCascade() {
   box.replaceChildren(grid);
   if (F.moved) { F.moved = false; const el = grid.querySelector(".sp.cur"); if (el) { const r = el.getBoundingClientRect(); if (r.top < 120 || r.bottom > innerHeight - 130) el.scrollIntoView({ block: "nearest", behavior: mq("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }
   if (!F.timer) $("fplay").textContent = F.step >= steps.length - 1 ? "▶ Replay" : "▶ Play";
+  syncNext(steps.length);
 }
 
 /* ---------------------------------------------------------------- dial */
