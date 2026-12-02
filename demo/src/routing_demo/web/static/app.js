@@ -72,7 +72,7 @@ function readHash() {
   S.router = ok("router", RTS.filter((r) => ver(r).available)) || "v3";
   S.source = ok("source", ["gold", "judge"]) || "gold";
   S.point = ok("point", POINTS) || "L50";
-  S.ds = ok("ds", dsIds) || "mmlupro";  // a plain question; Banking77 and CLINC150 wrap their message in a classification task
+  S.ds = ok("ds", dsIds) || "ifeval";  // IFEval: plain writing instructions that read well, and v3 sends them to all three models; Banking77 and CLINC150 wrap their message in a classification task
   S.cmpds = ok("cmpds", ["pooled", ...dsIds]) || "pooled";
   if (!S.hashRead) {  // startup choices from the launcher (routing-demo web): the page opens configured, everything stays changeable
     S.hashRead = true;
