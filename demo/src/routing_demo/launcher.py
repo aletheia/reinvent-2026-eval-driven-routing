@@ -17,20 +17,26 @@ from pathlib import Path
 from routing_demo import paths
 
 DEMO = paths.DEMO_ROOT
-COMMANDS = ("web", "stage", "decider", "setup", "preflight", "doctor")
+COMMANDS = ("web", "stage", "decider", "setup", "preflight", "doctor", "ask")
 
 OVERVIEW = """\
+two entry points:
+  ./demo/app                the web app: every option (data source, version, dial, Decider, Live arming) is set in the page.
+                            Opens in Recorded mode ($0); Live is chosen and armed in the page, and is PAID.
+  ./demo/cli                the terminal: with no arguments it asks what to run and with which settings;
+                            with arguments it runs `routing-demo <subcommand> ...` (below).
+
 configurations (cost, what each needs, command):
-  1 web, recorded answers   free   no AWS, no Decider   routing-demo web            (./demo/launch-web.sh)
-  2 web, live Bedrock       PAID   AWS credentials; Decider optional   routing-demo web --app    (./demo/app)
-  3 stage, offline replay   free   no AWS, no Decider   routing-demo stage act2 --offline   (./demo/launch-stage-offline.sh)
-  4 stage, live             PAID   AWS credentials + Decider   routing-demo stage act1|act2 --yes   (./demo/launch-stage-live.sh)
+  1 web, recorded answers   free   no AWS, no Decider   routing-demo web            (./demo/app)
+  2 web, live Bedrock       PAID   AWS credentials; Decider optional   routing-demo web --mode live   (./demo/app, then Live in the page)
+  3 stage, offline replay   free   no AWS, no Decider   routing-demo stage act2 --offline
+  4 stage, live             PAID   AWS credentials + Decider   routing-demo stage act1|act2 --yes   (checks both first)
   5 Decider server          free   local model (setup downloads it)   routing-demo decider start|stop|status
   6 router replay CLI       free   no AWS, no Decider   routing-demo run | list
   7 setup and preflight     PAID (cents)   AWS credentials   routing-demo setup | preflight
   check this machine        free, read-only   routing-demo doctor [--aws]
 
-`./demo/run <subcommand>` does the same and picks the lightest environment for you."""
+`./demo/cli <subcommand>` (or ./demo/run, which it calls) picks the lightest environment for you."""
 
 COST = {
     "web_live": "Live mode is paid: each request calls Amazon Bedrock. Nothing is armed from here; you arm it in the browser with a session spend cap (max $25) and the ledger budget in demo/config.json applies.",
@@ -65,6 +71,10 @@ def add_subparsers(sub) -> None:
     for name, text in (("setup", "one-time setup: environment, Decider download (4.5 GB), AWS check (PAID, under $0.01); wraps setup.sh"),
                        ("preflight", "check before a rehearsal or the talk (PAID, about $0.17); wraps preflight.sh")):
         sub.add_parser(name, help=text, description=text + ". Extra arguments (for example preflight --rebench) go to the script unchanged.")
+
+    sub.add_parser("ask", help="asks what to run and with which settings, then runs it (what ./demo/cli does with no arguments)",
+                   description="Questions on a terminal: what to run (router replay, stage replay, stage live, web app, doctor) and its settings. "
+                               "Prints the equivalent command, then runs it through ./demo/run. Paid choices need a typed 'yes'.")
 
     c = sub.add_parser("doctor", help="what can run on this machine now (free, read-only)",
                        description="Read-only. Checks Python, uv, packages, data, the Decider, the BigCodeBench sandbox and disk, then lists which configuration can run. "
@@ -111,10 +121,22 @@ def stage_cmd(a) -> list[str]:
     return cmd + (["--offline"] if a.offline else [])
 
 
+def stage_live_ready() -> bool:
+    """Before a paid stage run: AWS credentials (one free STS call) and the local Decider. Says what failed."""
+    print("== checks (read-only; the AWS check is one free STS call)", flush=True)
+    c = doctor(aws=True)["checks"]
+    for k in ("aws", "decider_server"):
+        print(f"  {k}: {c[k]['detail']}", flush=True)
+    if all(c[k]["ok"] for k in ("aws", "decider_server")):
+        return True
+    print("A required check failed. Fix it (./demo/cli decider start; aws sso login or set a profile), then run again.", file=sys.stderr)
+    return False
+
+
 def dispatch(a) -> int:
     if a.cmd == "web":
         argv = web_argv(a)
-        if a.live or a.app or a.mode == "live":
+        if a.live or a.mode == "live":
             _warn(COST["web_live"])
         from routing_demo.web import server
         server.main(argv)
@@ -125,12 +147,17 @@ def dispatch(a) -> int:
             if not a.yes:
                 print("Refused: add --yes to run the paid stage demo, or --offline for the free replay.", file=sys.stderr)
                 return 2
+            if not stage_live_ready():
+                return 1
         return run_cmd(stage_cmd(a))
     if a.cmd == "decider":
         return run_cmd([str(DEMO / "decider.sh"), a.action])
     if a.cmd in ("setup", "preflight"):
         _warn(COST[a.cmd])
         return run_cmd([str(DEMO / f"{a.cmd}.sh"), *a.args])
+    if a.cmd == "ask":
+        from routing_demo import ask
+        return ask.main()
     if a.cmd == "doctor":
         rep = doctor(aws=a.aws)
         print(json.dumps(rep, indent=2) if a.json else format_doctor(rep))

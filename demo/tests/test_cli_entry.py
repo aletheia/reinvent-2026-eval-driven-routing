@@ -43,6 +43,7 @@ def test_unknown_subcommand_exits_2(capsys):
 def calls(monkeypatch):
     got = []
     monkeypatch.setattr(launcher, "run_cmd", lambda cmd: got.append(cmd) or 0)
+    monkeypatch.setattr(launcher, "stage_live_ready", lambda: True)  # the real check makes an STS call
     return got
 
 
@@ -67,6 +68,17 @@ def test_stage_live_with_yes_warns_once_then_delegates_without_the_yes_flag(call
     (cmd,) = calls
     assert "--offline" not in cmd and "--yes" not in cmd and cmd[-4:-2] == ["--router", "labels"] or "labels" in cmd
     assert capsys.readouterr().err.count("WARNING") == 1
+
+
+def test_stage_live_stops_when_aws_or_the_decider_is_not_ready(monkeypatch, capsys):
+    ran = []
+    monkeypatch.setattr(launcher, "run_cmd", lambda cmd: ran.append(cmd) or 0)
+    ok = {"ok": True, "detail": "fine"}
+    monkeypatch.setattr(launcher, "doctor", lambda aws=False: {"checks": {"aws": ok, "decider_server": {"ok": False, "detail": "not running"}}})
+    with pytest.raises(SystemExit) as e:
+        cli.main(["stage", "act2", "--yes"])
+    assert e.value.code == 1 and ran == []
+    assert "decider_server: not running" in capsys.readouterr().out
 
 
 def test_decider_setup_preflight_delegate_to_the_scripts_and_pass_args_through(calls, capsys):
@@ -108,8 +120,7 @@ def test_web_recorded_has_no_warning_and_live_conflicts_with_recorded(monkeypatc
 
 
 def test_delegate_targets_exist():
-    for script in ("decider.sh", "setup.sh", "preflight.sh", "run", "launch-web.sh", "app", "launch-stage-offline.sh",
-                   "launch-stage-live.sh", "launch-offline.sh"):
+    for script in ("decider.sh", "setup.sh", "preflight.sh", "run", "app", "cli"):
         f = paths.DEMO_ROOT / script
         assert f.is_file() and f.stat().st_mode & stat.S_IXUSR, script
     import importlib
@@ -173,19 +184,86 @@ def test_app_is_the_renamed_live_launcher_and_calls_the_one_entry_point():
     assert not (paths.DEMO_ROOT / ("launch-web-" + "live.sh")).exists()
 
 
+OLD = ("launch-web", "launch-offline", "launch-stage-offline", "launch-stage-live")
+
+
+def test_two_entry_points_and_the_old_launchers_are_gone():
+    for name in OLD:
+        assert not (paths.DEMO_ROOT / (name + ".sh")).exists(), name
+    root = paths.REPO_ROOT
+    for rel in ("README.md", "AGENTS.md", "demo/README.md", "demo/DEMO.md", "demo/RUNBOOK.md", ".cursor/rules/shell.mdc",
+                "demo/src/routing_demo/launcher.py", "demo/src/routing_demo/web/live.py", "demo/src/routing_demo/web/server.py",
+                "demo/src/routing_demo/stage/demo.py"):
+        text = (root / rel).read_text()
+        for name in OLD:
+            assert name + ".sh" not in text, (rel, name)
+
+
 def test_no_stale_mention_of_the_old_launcher_name():
     root = paths.REPO_ROOT
-    for rel in ("README.md", "AGENTS.md", "demo/README.md", "demo/DEMO.md", "demo/RUNBOOK.md", ".cursor/rules/shell.mdc", "demo/launch-web.sh",
+    for rel in ("README.md", "AGENTS.md", "demo/README.md", "demo/DEMO.md", "demo/RUNBOOK.md", ".cursor/rules/shell.mdc",
                 "demo/run", "demo/app", "demo/src/routing_demo/launcher.py", "demo/src/routing_demo/web/launch.py", "demo/tests/test_cli_entry.py"):
         text = (root / rel).read_text()
         assert "launch-web-" + "live" not in text, rel
 
 
-def test_web_app_flag_goes_through_the_cli_and_warns_that_live_is_paid(monkeypatch, capsys):
+def test_web_app_flag_goes_through_the_cli_and_warns_only_when_it_opens_live(monkeypatch, capsys):
     from routing_demo.web import live, server
     seen = {}
     monkeypatch.setattr(server, "main", lambda argv: seen.setdefault("argv", argv))
     monkeypatch.setattr(live, "arm", lambda *a, **k: pytest.fail("launching must not arm live mode"))
     cli.main(["web", "--app", "--no-decider", "--yes"])
     assert "--app" in seen["argv"] and "--no-decider" in seen["argv"] and "--yes" in seen["argv"]
+    assert "Live mode is paid" not in capsys.readouterr().err  # the app opens on Recorded; Live is chosen in the page
+    cli.main(["web", "--app", "--mode", "live", "--no-decider"])
     assert "Live mode is paid" in capsys.readouterr().err
+
+
+def test_cli_is_the_terminal_entry_point():
+    s = (paths.DEMO_ROOT / "cli").read_text()
+    assert s.startswith("#!/usr/bin/env bash") and "set -euo pipefail" in s
+    assert 'if [ "$#" -eq 0 ]; then exec ./run ask; fi' in s and 'exec ./run "$@"' in s
+
+
+def _ask(*answers):
+    from routing_demo import ask
+    it, out, ran = iter(answers), [], []
+    code = ask.main(input_fn=lambda p: next(it), out=out.append, execv=lambda f, argv: ran.append(argv[1:]), is_tty=True)
+    return code, ran, "\n".join(out)
+
+
+def test_ask_defaults_to_the_v3_replay_at_the_talk_points():
+    code, ran, text = _ask("", "", "", "")
+    assert code == 0 and ran == [["run", "--router", "v3", "--source", "gold", "--point", "L50,L80"]]
+    assert "Same as: ./demo/cli run --router v3 --source gold --point L50,L80" in text
+
+
+def test_ask_maps_each_choice_to_a_command():
+    assert _ask("1", "2")[1] == [["run", "--router", "v2"]]
+    assert _ask("1", "1", "judge", "L70")[1] == [["run", "--router", "v3", "--source", "judge", "--point", "L70"]]
+    assert _ask("2")[1] == [["stage", "act2", "--offline"]]
+    assert _ask("app")[1] == [["web", "--app"]]
+    assert _ask("doctor")[1] == [["doctor"]]
+
+
+def test_ask_paid_stage_needs_a_typed_yes():
+    code, ran, text = _ask("stage-live", "", "")
+    assert code == 1 and ran == [] and "Nothing was called" in text
+    assert _ask("4", "act1", "yes")[1] == [["stage", "act1", "--yes"]]
+
+
+def test_ask_stops_cleanly_on_end_of_input():
+    from routing_demo import ask
+
+    def eof(prompt):
+        raise EOFError
+    out = []
+    assert ask.main(input_fn=eof, out=out.append, execv=lambda *a: pytest.fail("no run"), is_tty=True) == 130
+    assert "Nothing was run" in out[-1]
+
+
+def test_ask_without_a_terminal_points_to_the_flags():
+    from routing_demo import ask
+    out = []
+    assert ask.main(input_fn=lambda p: pytest.fail("no prompt"), out=out.append, execv=lambda *a: pytest.fail("no run"), is_tty=False) == 2
+    assert "--help" in out[0]

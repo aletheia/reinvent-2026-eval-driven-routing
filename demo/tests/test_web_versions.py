@@ -28,7 +28,7 @@ def test_versions_endpoint_lists_all_five_with_availability():
     assert ids == ["static", "v1", "v2", "v3", "v4"]
     by = {v["id"]: v for v in reg["versions"]}
     assert by["v4"]["label"] == "v4 (cascade)" and by["v4"]["available"] is False
-    assert "LIVE-RUNS.md" in by["v4"]["reason"] and "paid tuning" in by["v4"]["reason"]
+    assert "LIVE-RUNS.md" in by["v4"]["reason"] and "escalates at run time" in by["v4"]["reason"]
     assert all(by[i]["available"] and by[i]["reason"] is None for i in ("static", "v1", "v2", "v3"))
     assert by["static"]["verified"] is False and by["static"]["basis"] == "computed from cached answers"
     assert all(by[i]["verified"] for i in ("v1", "v2", "v3"))
@@ -159,7 +159,7 @@ def test_route_rejects_unknown_and_unavailable_input():
         web.route("/api/compare", {"source": ["x"]})
     with pytest.raises(ValueError):
         web.route("/api/compare", {})
-    with pytest.raises(ValueError, match="paid tuning"):
+    with pytest.raises(ValueError, match="escalates at run time"):
         V.check_router("v4")
     assert web.route("/api/items", {"ds": ["arc"], "source": ["gold"], "point": ["L50"]})["router"] == "v3"  # default router
 

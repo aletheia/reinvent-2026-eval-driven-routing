@@ -4,14 +4,14 @@ A projector-friendly terminal demo of eval-driven routing.
 
 ## Configurations
 
-One entry point, `routing-demo` (run it as `./demo/run <subcommand>`; `./demo/run --help` prints this map). Each configuration also has a launcher script that calls `./demo/run`.
+Two entry points. `./demo/app` opens the web app: data source (Recorded $0 or Live Bedrock), dataset, version, dial and the Decider switch are all set in the page, and Live is armed there with a spend cap. It opens in Recorded mode and asks nothing. `./demo/cli` is the terminal: with no arguments it asks what to run and with which settings, prints the equivalent command and runs it; with arguments it runs `routing-demo <subcommand>` (the same as `./demo/run <subcommand>`; `./demo/cli --help` prints this map). Each configuration also keeps its launcher script, which calls `./demo/run`.
 
 | # | Configuration | Cost | Needs | Command | Launcher |
 |---|---|---|---|---|---|
-| 1 | Web UI, Recorded answers | $0 | Python 3.10+ or uv. No AWS, no Decider, no torch | `./demo/run web` | `./demo/launch-web.sh` |
-| 2 | Web UI, Live Bedrock | paid, only after you arm it in the browser (cap up to $25) | uv, AWS credentials with Bedrock access. Optional: the local Decider, for live classification | `./demo/run web --app` (or `web --live`) | `./demo/app` |
-| 3 | Stage demo, offline replay | $0 | uv. No AWS, no Decider | `./demo/run stage act2 --offline` | `./demo/launch-stage-offline.sh` (`launch-offline.sh` is the old name) |
-| 4 | Stage demo, live | paid (act2 about $0.17) | uv, AWS credentials, the Decider running | `./demo/run stage act2 --yes` (or `act1`) | `./demo/launch-stage-live.sh --yes` |
+| 1 | Web UI, Recorded answers | $0 | Python 3.10+ or uv. No AWS, no Decider, no torch | `./demo/cli web` | `./demo/app` |
+| 2 | Web UI, Live Bedrock | paid, only after you arm it in the browser (cap up to $25) | uv, AWS credentials with Bedrock access. Optional: the local Decider, for live classification | `./demo/cli web --mode live` (or `web --live`) | `./demo/app`, then Live in the page |
+| 3 | Stage demo, offline replay | $0 | uv. No AWS, no Decider | `./demo/cli stage act2 --offline` | `./demo/cli`, choice 2 |
+| 4 | Stage demo, live | paid (act2 about $0.17) | uv, AWS credentials, the Decider running | `./demo/cli stage act2 --yes` (or `act1`; checks AWS and the Decider first) | `./demo/cli`, choice 4 |
 | 5 | Decider server | $0 | the model from `setup` (about 4.5 GB) | `./demo/run decider start\|stop\|status` | `./demo/decider.sh` |
 | 6 | Router replay CLI | $0 | Python 3.10+ or uv | `./demo/run run`, `./demo/run list` | none |
 | 7 | Setup and preflight | paid, cents (setup under $0.01, preflight about $0.17) | uv, AWS CLI and credentials | `./demo/run setup`, `./demo/run preflight [--rebench]` | `./demo/setup.sh`, `./demo/preflight.sh` |
@@ -23,18 +23,18 @@ Paid commands print a one-line cost warning. `stage` without `--offline` refuses
 
 ### Startup choices for the web UI
 
-`./demo/launch-web.sh` and `routing-demo web` ask four questions when stdin is a terminal and you gave no flags (`./demo/app` asks only the last two, see below): data source (Recorded or Live), classification (recorded Decider labels or the live local Decider; if the Decider is not running and is installed it offers to start it, if it is not installed it falls back to recorded labels after you confirm), router version (static, v1, v2, v3; v4 is listed as unavailable), and the version parameter (v3: the dial position L50 to L86, listed with its pooled accuracy and cost; v1 and v2: their frozen tier map, shown but not selectable, because changing it would be a different router). The answers become the URL hash the page opens with, and everything stays changeable in the page. Flags skip the questions: `--mode recorded|live`, `--decider recorded|live`, `--version static|v1|v2|v3`, `--point L50..L86`, `--mapping frozen`, `--source gold|judge`, `--yes` (defaults for the rest), `--no-prompt`. A non-terminal stdin never prompts. Launching Live mode does not arm it.
+`./demo/cli web` (`routing-demo web`) asks four questions when stdin is a terminal and you gave no flags (`./demo/app` asks nothing, see below): data source (Recorded or Live), classification (recorded Decider labels or the live local Decider; if the Decider is not running and is installed it offers to start it, if it is not installed it falls back to recorded labels after you confirm), router version (static, v1, v2, v3; v4 is listed as unavailable), and the version parameter (v3: the dial position L50 to L86, listed with its pooled accuracy and cost; v1 and v2: their frozen tier map, shown but not selectable, because changing it would be a different router). The answers become the URL hash the page opens with, and everything stays changeable in the page. Flags skip the questions: `--mode recorded|live`, `--decider recorded|live`, `--version static|v1|v2|v3`, `--point L50..L86`, `--mapping frozen`, `--source gold|judge`, `--yes` (defaults for the rest), `--no-prompt`. A non-terminal stdin never prompts. Launching Live mode does not arm it.
 
-`./demo/app` is the live web app. It always starts the local Decider when it is installed and not running (`--no-decider` skips that), never asks about the Decider (the page has the per-run switch, default ON when the Decider is up, disabled with the reason when it is not or not installed), and asks only for version and parameter (flags or `--yes` skip those). `launch-web.sh`, `app` and `routing-demo web` print one line per step with a status (`ok`, `run`, `wait`, `skip`, `warn`, `FAIL`): Python and uv, environment, AWS check (Live only; one free STS call, account suffix or the reason), the Decider (the command run, the wait, the port, ready or failed), the chosen configuration, data verification, the server URL and how its API is protected, the cost reminder (arming and the cap happen in the browser) and how to stop.
+`./demo/app` is the web app. It asks nothing: it opens in Recorded mode ($0) and every option is set in the page, including the switch to Live Bedrock and arming it (`--mode live` opens on Live, still not armed; `--version`, `--point`, `--source` set the start page). It starts the local Decider when it is installed and not running (`--no-decider` skips that), so the page's Live mode can use it (the per-run switch is ON when the Decider is up, disabled with the reason when it is not or not installed). `app` and `cli web` (`routing-demo web`) print one line per step with a status (`ok`, `run`, `wait`, `skip`, `warn`, `FAIL`): Python and uv, environment, AWS check (Live only; one free STS call, account suffix or the reason), the Decider (the command run, the wait, the port, ready or failed), the chosen configuration, data verification, the server URL and how its API is protected, the cost reminder (arming and the cap happen in the browser) and how to stop.
 
 ## Web UI (router versions static, v1, v2, v3; recorded $0, or live Bedrock)
 
 A browser version of the same replay, with the reasoning written next to each step. Recorded mode is read-only and calls no model. Live mode calls Amazon Bedrock and costs real money. The router version is a parameter: pick one, and every number, step and live action below follows it.
 
 ```bash
-./demo/launch-web.sh              # opens http://127.0.0.1:8780 (recorded, $0)
-./demo/launch-web.sh --port 9000 --no-open
-./demo/app                        # live app: starts the Decider if installed, opens the page in Live mode, unarmed
+./demo/app                        # opens http://127.0.0.1:8780 in Recorded ($0); switch to Live Bedrock in the page
+./demo/app --port 9000 --no-open
+./demo/app --mode live            # opens on Live, unarmed; starts the Decider if installed
 ```
 
 It needs `uv` or Python 3.10+. The launcher installs `boto3` and `httpx` into a throwaway environment for Live mode; nothing is added to the project. The server binds to `127.0.0.1`. At startup it recomputes every version from the per-request records and checks it against the committed result files (see "Versions and what is verified"); if one disagrees, it refuses to start.
@@ -83,12 +83,12 @@ Same text as the "Status of this version" panel in the web UI (it is served from
 
 **v4 (cascade)**
 
-- What it is: A cascade: Luna answers first and a check decides whether to escalate to Sonnet, then Opus.
-- What is frozen: Nothing: it has no frozen held-out run.
-- Where its numbers come from: None recorded. It needs paid tuning (see demo/LIVE-RUNS.md).
-- What you can select: Not selectable.
-- What a live run does: Not available.
-- Status: Listed so the gap is visible; not part of the results.
+- What it is: A cascade: Luna answers first and a check (DeepSeek V3.2) decides whether to escalate to Sonnet, then Opus.
+- What is frozen: Thresholds tau1 = 0.90 and tau2 = 0.95 plus the checker choice (DeepSeek V3.2, tuned on dev150 only), in data/live/cascade.frozen.json with its hash.
+- Where its numbers come from: Recorded live held-out run in data/live/heldout-2026-11-30/summary.json (shown in 'The talk, in order', step 7; see demo/LIVE-RUNS.md). Not replayed over cached always-arm answers.
+- What you can select: Not selectable in the per-item replay: escalation happens at run time.
+- What a live run does: Not available in this page's single-item live runner (see demo/LIVE-RUNS.md).
+- Status: Shown in the talk (step 7) and scoreboard (step 9); listed here so the replay scope is clear.
 
 **Versions and what is verified.**
 
@@ -98,7 +98,7 @@ Same text as the "Status of this version" panel in the web UI (it is served from
 | v1 | Criteria from 40 dev prompts per dataset; frozen tier map per category, Luna or Opus (category outside the policy: Opus) | the recorded v1 routed run (`routed.json`, ARC `routed.arc_v2.json`), which really happened | `heldout_<ds>.result.json` (ARC `heldout_arc.result.arc_v2.json`): accuracy, cost, n, mix, p50, Wilson interval; each recorded cell must also match the frozen policy |
 | v2 | 150 dev items per dataset, criteria v3 derived from dev outcomes; same Luna-or-Opus tier map | cached always-arm answers, $0 | `router_replay.check_v2` against `heldout_<ds>.result.v2.json`, plus stored p50 and Wilson interval |
 | v3 | Decider as judge, lambda rule over Luna, Sonnet and Opus; five dial points L50 to L86, tuned on gold labels or on the judge | cached always-arm answers, $0 | `router_replay.check_v3` against `heldout_<ds>.result.v3.json` for every dataset, source and point |
-| v4 (cascade) | Luna answers first, a check decides whether to escalate to Sonnet and then Opus. Shown disabled: no recorded held-out run, it needs paid tuning (see `LIVE-RUNS.md`) | none | not applicable |
+| v4 (cascade) | Luna answers first, a checker (DeepSeek V3.2) decides whether to escalate to Sonnet and then Opus. Shown disabled in the per-item cached-answer replay because escalation happens at run time; its recorded live held-out run (`tau1 = 0.90, tau2 = 0.95`) is shown in "The talk, in order" (step 7) and `data/live/heldout-2026-11-30/` (see `LIVE-RUNS.md`) | recorded live run (step 7), not replayed here | not applicable |
 
 Every version is evaluated on the same held-out items (`router_replay.heldout_ids`; BigCodeBench has 297 scorable items, so 2,697 in all). Pooled accuracy is the mean of the nine per-dataset accuracies and pooled cost is the sum, exactly as for v3. The v1 numbers can differ slightly from what the same policy would give on the cached always-arm answers, because the recorded routed run is a separate sample.
 

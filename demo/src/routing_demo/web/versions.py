@@ -8,7 +8,8 @@ Nothing here imports boto3 or calls a model.
   v1      frozen v1 tier map. The held-out answers are the recorded routed run (routed.json), which really happened.
   v2      frozen v2 policy over the recorded Decider labels, answered from the cached always-arm answers.
   v3      frozen lambda rule (gold or judge source, five dial points), same labels and answers as v2.
-  v4      the cascade (internal id "cascade"). No recorded held-out run; listed, not available.
+  v4      the cascade (internal id "cascade"). Recorded live held-out run shown in "The talk, in order" (step 7);
+          listed here, not selectable in the per-item cached-answer replay because it escalates at run time.
 
 Verification (raises SystemExit on any disagreement, so the server refuses to start):
   v1      accuracy, cost, n, mix, p50 and Wilson interval against data/<ds>/heldout_<ds>.result.json
@@ -32,7 +33,8 @@ LABELS = dict(rr.DATASETS)
 DEFAULT_ROUTER = "v3"
 INTERNAL_ID = {"v4": "cascade"}  # the web layer says v4; the rest of the repo keeps "cascade"
 
-CASCADE_REASON = ("No recorded held-out run exists for the cascade. It needs paid tuning; see demo/LIVE-RUNS.md.")
+CASCADE_REASON = ("Not wired into the per-item cached-answer replay: the cascade escalates at run time with a checker. "
+                  "Its recorded live held-out run (tau1 = 0.90, tau2 = 0.95) is shown in 'The talk, in order' (step 7) and demo/data/live/heldout-2026-11-30/ (see demo/LIVE-RUNS.md).")
 
 # Status of each version, in one place. The page renders these strings from /api/versions, and demo/DEMO.md and demo/README.md
 # carry the same wording (tests/test_web_live_decider.py checks that they do). Facts come from the frozen files and
@@ -76,12 +78,12 @@ STATUS = {
         "role": "The current router and the one behind the headline results in the README and BENCHMARK.md.",
     },
     "v4": {
-        "what": "A cascade: Luna answers first and a check decides whether to escalate to Sonnet, then Opus.",
-        "frozen": "Nothing: it has no frozen held-out run.",
-        "numbers": "None recorded. It needs paid tuning (see demo/LIVE-RUNS.md).",
-        "selectable": "Not selectable.",
-        "live": "Not available.",
-        "role": "Listed so the gap is visible; not part of the results.",
+        "what": "A cascade: Luna answers first and a check (DeepSeek V3.2) decides whether to escalate to Sonnet, then Opus.",
+        "frozen": "Thresholds tau1 = 0.90 and tau2 = 0.95 plus the checker choice (DeepSeek V3.2, tuned on dev150 only), in data/live/cascade.frozen.json with its hash.",
+        "numbers": "Recorded live held-out run in data/live/heldout-2026-11-30/summary.json (shown in 'The talk, in order', step 7; see demo/LIVE-RUNS.md). Not replayed over cached always-arm answers.",
+        "selectable": "Not selectable in the per-item replay: escalation happens at run time.",
+        "live": "Not available in this page's single-item live runner (see demo/LIVE-RUNS.md).",
+        "role": "Shown in the talk (step 7) and scoreboard (step 9); listed here so the replay scope is clear.",
     },
 }
 
@@ -139,12 +141,13 @@ REGISTRY = (
     },
     {
         "id": "v4", "label": "v4 (cascade)", "short": "v4",
-        "what": ("Cascade: Luna answers first, a check decides whether to escalate to Sonnet and then Opus, so the model is chosen per item "
-                 "at run time. It is not a frozen-policy router, and it has no recorded held-out results yet."),
-        "how": "Luna, then a check, then Sonnet, then a check, then Opus.",
-        "scope": "None recorded.",
-        "artefacts": [], "params": [], "available": False, "reason": CASCADE_REASON,
-        "verified": False, "basis": "no recorded run", "verification": CASCADE_REASON,
+        "what": ("Cascade: Luna answers first, a checker (DeepSeek V3.2) decides whether to escalate to Sonnet and then Opus, so the model is chosen per item "
+                 "at run time. It is not a frozen-policy cached-answer replay; its recorded live held-out run is shown in 'The talk, in order' (step 7)."),
+        "how": "Luna, then a check (tau1 = 0.90), then Sonnet, then a check (tau2 = 0.95), then Opus.",
+        "scope": "Nine datasets, 2,697 held-out requests (recorded live run in data/live/heldout-2026-11-30/).",
+        "artefacts": ["data/live/cascade.frozen.json", "data/live/heldout-2026-11-30/summary.json"],
+        "params": [], "available": False, "reason": CASCADE_REASON,
+        "verified": False, "basis": "recorded live run (step 7), not replayed here", "verification": CASCADE_REASON,
     },
 )
 BY_ID = {v["id"]: v for v in REGISTRY}
@@ -392,19 +395,19 @@ def _route_items(router: str, ds: str, source: str, point: str) -> dict:
             pick = rule.pick(r["pred"])
             if pick[0] != arm:
                 raise SystemExit(f"{ds} {i}: recorded v1 cell {r['cell']} disagrees with the frozen v1 policy for {r['pred']}")
-            out[i] = {"arm": arm, "pred": r["pred"], "conf": r.get("conf"), "why": pick[1], "scores": None, "dev_n": pick[3],
-                      "info": rule.info(r["pred"]), "used": r}
+            out[i] = {"arm": arm, "pred": r["pred"], "conf": r.get("conf"), "probs": None, "why": pick[1], "scores": None, "dev_n": pick[3],
+                      "info": rule.info(r["pred"]), "used": r}  # v1 recorded only the label and its confidence, no per-category scores
         return out
     dec = _decisions(ds) if router != "static" else None
     for i in ids:
         if dec is not None:
             if i not in dec:
                 raise SystemExit(f"{ds}: no v2 decision for {i}")
-            pred, conf = dec[i]["pred"], dec[i].get("conf")
+            pred, conf, probs = dec[i]["pred"], dec[i].get("conf"), dec[i].get("probs")
         else:
-            pred = conf = None
+            pred = conf = probs = None
         arm, why, scores, dev_n = rule.pick(pred)
-        out[i] = {"arm": arm, "pred": pred, "conf": conf, "why": why, "scores": scores, "dev_n": dev_n,
+        out[i] = {"arm": arm, "pred": pred, "conf": conf, "probs": probs, "why": why, "scores": scores, "dev_n": dev_n,
                   "info": rule.info(pred), "used": ans[arm][i]}
     return out
 

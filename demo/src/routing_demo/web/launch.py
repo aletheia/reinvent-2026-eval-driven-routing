@@ -22,7 +22,7 @@ from routing_demo.web import versions
 
 DECIDER_HOST, DECIDER_PORT = "127.0.0.1", 8765
 DECIDER_MODEL = "StrandsAgents/strands-decider-2B-qwen3.5-v1-2610"  # same model as demo/decider.sh
-DEFAULTS = {"mode": "recorded", "decider": "recorded", "router": versions.DEFAULT_ROUTER, "source": "gold", "point": "L50"}
+DEFAULTS = {"mode": "recorded", "decider": "recorded", "router": versions.DEFAULT_ROUTER, "source": "gold", "point": "L50", "view": "talk"}
 FLAG_NAMES = ("mode", "decider", "version", "point", "mapping", "source")
 
 
@@ -34,7 +34,7 @@ def add_flags(ap) -> None:
     ap.add_argument("--point", choices=list(rr.POINTS), help="v3 dial position")
     ap.add_argument("--mapping", choices=["frozen"], help="v1 and v2 have one frozen tier map per dataset; nothing else is selectable")
     ap.add_argument("--source", choices=list(versions.SOURCES), help="v3 tuning source (default gold)")
-    ap.add_argument("--app", action="store_true", help="the live web app (demo/app): Live mode, starts the Decider if it is installed, asks only for version and parameter")
+    ap.add_argument("--app", action="store_true", help="the web app (demo/app): no questions, every option is set in the page; starts the Decider if it is installed. Opens in Recorded mode ($0) unless --mode live")
     ap.add_argument("--no-decider", action="store_true", help="with --app: do not start the Decider; held-out items default to the recorded labels")
     ap.add_argument("--yes", action="store_true", help="no questions: use the flags given and the defaults for the rest")
     ap.add_argument("--no-prompt", action="store_true", help="never ask questions (implied when stdin is not a terminal)")
@@ -77,6 +77,8 @@ def narrate_config(st: dict, out=print) -> None:
     router = st["router"]
     detail = {"v3": f"v3, dial {st['point']}, tuned on {st['source']}", "v1": "v1, frozen tier map", "v2": "v2, frozen tier map", "static": "static, one fixed model per dataset"}[router]
     label = {"recorded": "recorded labels", "live": "live local Decider"}[st["decider"]] if router != "static" else "none (static does not classify)"
+    if st["mode"] == "recorded" and router != "static":
+        label = "recorded labels (the Decider switch applies when you choose Live in the page)"
     step(out, "config", "ok", f"data source {st['mode']}, version {detail}, classification {label}")
 
 
@@ -158,22 +160,22 @@ def resolve(args, *, input_fn=input, is_tty=None, out=print, probe=decider_up, i
             points=point_options, mapping=mapping_summary) -> dict:
     """Turn flags (and, on a terminal with no flags, answers) into the startup state. Raises SystemExit on a bad combination.
 
-    With --app (demo/app) the mode is live, the Decider is never asked about (it is started when installed, unless
-    --no-decider) and only the version and parameter questions are asked.
+    With --app (demo/app) nothing is asked: the page is where the data source, version, parameter and Decider switch are
+    set. It opens in Recorded mode ($0) unless --mode live, and the Decider is started when installed (unless
+    --no-decider) so the page's Live mode can use it.
     """
     g = lambda n: getattr(args, n, None)  # noqa: E731
     app, no_decider = bool(g("app")), bool(g("no_decider"))
     if no_decider and not app:
         raise SystemExit("--no-decider belongs to the live web app: use it with `routing-demo web --app` (demo/app).")
-    if app and g("mode") == "recorded":
-        raise SystemExit("--app is the Live web app; for recorded answers use ./demo/launch-web.sh.")
-    flags = ("version", "point", "mapping", "source") if app else FLAG_NAMES
-    explicit = any(g(n) not in (None, False) for n in flags)
+    explicit = any(g(n) not in (None, False) for n in FLAG_NAMES)
     tty = sys.stdin.isatty() if is_tty is None else is_tty
-    ask = tty and not explicit and not g("yes") and not g("no_prompt")
+    ask = tty and not app and not explicit and not g("yes") and not g("no_prompt")
     st = dict(DEFAULTS)
     if g("source"):
         st["source"] = g("source")
+    if g("version") or g("point"):
+        st["view"] = "route"  # a chosen version opens on its Test tab; otherwise the page starts at step 1 of the talk
     if g("version"):
         st["router"] = g("version")
     elif g("point"):
@@ -186,9 +188,7 @@ def resolve(args, *, input_fn=input, is_tty=None, out=print, probe=decider_up, i
         raise SystemExit("--mapping applies to v1 and v2 only.")
     if g("source") and st["router"] != "v3":
         raise SystemExit("--source is the v3 tuning source; use --version v3.")
-    if app:
-        st["mode"] = "live"
-    elif g("mode"):
+    if g("mode"):
         st["mode"] = g("mode")
     if g("decider"):
         st["decider"] = g("decider")
@@ -198,17 +198,14 @@ def resolve(args, *, input_fn=input, is_tty=None, out=print, probe=decider_up, i
         st["decider"] = "live"  # live mode defaults to the live Decider (the page disables the switch if it is down)
     if ask:
         out("Routing demo web UI. Press Enter to accept the default in brackets.\n")
-        if not app:
-            out("1) Data source\n   [1] Recorded answers ($0, no AWS)\n   [2] Live LLM calls (paid Bedrock; you still arm it with a spend cap in the browser)")
-            st["mode"] = _ask(input_fn, out, "   choice [1]: ", {"1": "recorded", "recorded": "recorded", "2": "live", "live": "live"}, "recorded")
-            if st["mode"] == "live":
-                out("\n2) Classification of held-out requests\n   [1] Recorded Decider labels\n   [2] Live local Decider (free, 127.0.0.1:8765)")
-                st["decider"] = _ask(input_fn, out, "   choice [2]: ", {"1": "recorded", "recorded": "recorded", "2": "live", "live": "live"}, "live")
-            else:
-                out("\n2) Classification: recorded Decider labels (the live Decider only applies in Live mode)")
-                st["decider"] = "recorded"
+        out("1) Data source\n   [1] Recorded answers ($0, no AWS)\n   [2] Live LLM calls (paid Bedrock; you still arm it with a spend cap in the browser)")
+        st["mode"] = _ask(input_fn, out, "   choice [1]: ", {"1": "recorded", "recorded": "recorded", "2": "live", "live": "live"}, "recorded")
+        if st["mode"] == "live":
+            out("\n2) Classification of held-out requests\n   [1] Recorded Decider labels\n   [2] Live local Decider (free, 127.0.0.1:8765)")
+            st["decider"] = _ask(input_fn, out, "   choice [2]: ", {"1": "recorded", "recorded": "recorded", "2": "live", "live": "live"}, "live")
         else:
-            out("Live web app. The Decider is not asked about: the page has a per-run switch for it.")
+            out("\n2) Classification: recorded Decider labels (the live Decider only applies in Live mode)")
+            st["decider"] = "recorded"
         out("\n3) Router version")
         opts = version_options()
         valid = {}
@@ -217,6 +214,7 @@ def resolve(args, *, input_fn=input, is_tty=None, out=print, probe=decider_up, i
             if not why:
                 valid[str(i)] = valid[vid] = vid
         st["router"] = _ask(input_fn, out, f"   choice [{[o[0] for o in opts].index(DEFAULTS['router']) + 1}]: ", valid, DEFAULTS["router"])
+        st["view"] = "route"
         out(f"\n4) Parameter of {st['router']}")
         if st["router"] == "v3":
             pts = points(st["source"])
@@ -239,7 +237,7 @@ def _decider_step(st, app, no_decider, ask, input_fn, out, probe, installed, sta
     if app and no_decider:
         step(out, "decider", "skip", "--no-decider: not started. Held-out items default to the recorded labels; the page switch works if you start it yourself")
         return
-    if not (st["mode"] == "live" and st["decider"] == "live"):
+    if not app and not (st["mode"] == "live" and st["decider"] == "live"):
         step(out, "decider", "skip", "not needed: held-out items use the recorded labels")
         return
     where = f"{DECIDER_HOST}:{DECIDER_PORT}"
@@ -266,7 +264,7 @@ def _decider_step(st, app, no_decider, ask, input_fn, out, probe, installed, sta
 
 
 def start_hash(st: dict) -> str:
-    q = {"tab": "router", "router": st["router"]}
+    q = {"view": st.get("view", "talk"), "router": st["router"]}
     if st["router"] == "v3":
         q.update(source=st["source"], point=st["point"])
     q.update(mode=st["mode"], decider=st["decider"])

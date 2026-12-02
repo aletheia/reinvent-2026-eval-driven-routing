@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Entry point 2 of 2: the terminal.
+#   ./demo/cli                 asks what to run (router replay, stage replay, web app, stage live, doctor) and its settings,
+#                              prints the equivalent command, then runs it. Paid choices need a typed "yes".
+#   ./demo/cli <subcommand> …  runs it directly, for example:
+#                                ./demo/cli run --router v3 --point L50,L80 --source gold     router replay, $0
+#                                ./demo/cli stage act2 --offline                               stage replay, $0
+#                                ./demo/cli stage act2 --yes                                   stage live, PAID (about $0.17)
+#                                ./demo/cli doctor                                             what can run here
+#   ./demo/cli --help          every subcommand and flag.
+# Same as ./demo/run (which this calls). The web entry point is ./demo/app.
+set -euo pipefail
+CDPATH= cd "$(dirname "$0")"
+if [ "$#" -eq 0 ]; then exec ./run ask; fi
+exec ./run "$@"

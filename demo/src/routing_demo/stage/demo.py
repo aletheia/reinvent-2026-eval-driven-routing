@@ -2,7 +2,7 @@
 
 From a clean checkout, one command at the repo root:
 
-  ./demo/launch-offline.sh
+  ./demo/cli stage act2 --offline
 
 That syncs this directory and runs the offline replay below. It reads no
 environment variables, does not call Bedrock, and does not start Decider.
@@ -224,7 +224,7 @@ def act2(router_mode: str, offline: bool, workers: int) -> None:
     console.print(f"[dim]recorded to {RECORD.name} — replay with: uv run python -m routing_demo.stage.demo act2 --offline[/dim]")
 
 
-# ./launch-offline.sh is the clean-checkout entry: uv sync, then act2 --offline.
+# ./demo/cli stage act2 --offline is the clean-checkout entry: uv sync, then act2 --offline.
 # That path reads no env vars. act2 without --offline is paid and needs AWS
 # credentials (config.json aws_profile, or DEMO_AWS_PROFILE). act1 needs Decider.
 if __name__ == "__main__":

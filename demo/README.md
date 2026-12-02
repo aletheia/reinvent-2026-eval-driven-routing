@@ -13,7 +13,7 @@ demo/
   artifacts/                  recorded terminal output of the stage demo
   tests/                      pytest; imports the package, no sys.path edits
   run                         the one bootstrap: picks the lightest environment, then runs `routing-demo <subcommand>`
-  *.sh                        launchers per configuration: launch-web.sh, app (the live web app), launch-stage-offline.sh (launch-offline.sh is the old name), launch-stage-live.sh; scripts: decider.sh, setup.sh, preflight.sh, live_all.sh
+  *.sh                        the two entry points: app (the web app; Live is switched on in the page) and cli (the terminal: asks, or takes arguments), both through run; scripts: decider.sh, setup.sh, preflight.sh, live_all.sh
   *.md                        DEMO, RUNBOOK, DATASETS, DYNAMIC_ROUTER, PRICING, LIVE-RUNS
   src/routing_demo/
     paths.py                  the one place that resolves DEMO_ROOT, DATA_DIR, CONFIG_PATH ... from __file__, never from cwd
@@ -47,7 +47,7 @@ demo/
 | `routers/v2` | 150 dev items, criteria v3 derived from dev outcomes. `docs/routers/ROUTER-V2.md` | nine datasets | `frozen_router.<ds>.router_v2.json`, `criteria.<ds>.v3.r*.json` |
 | `routers/v3` | Decider as judge, lambda rule over three models. `docs/routers/ROUTER-V3.md` | nine datasets (2,697 items) | `frozen_router.<ds>.router_v3.json`, `judge_rubric.v3.json` |
 | `routers/live_routers.py` (static) | One fixed model per dataset from `data/live/static.frozen.json`; no category. Shown in the web UI as Static, computed (no committed held-out result) | nine datasets | `data/live/static.frozen.json` |
-| `routers/live_cascade.py` (v4 in the web UI) | Cascade: Luna answers first, a check decides whether to escalate to Sonnet and then Opus, per item at run time. Not a frozen-policy router; no recorded held-out results yet (`LIVE-RUNS.md`) | none recorded | `data/live/cascade/` |
+| `routers/live_cascade.py` (v4 in the web UI) | Cascade: Luna answers first, a check (DeepSeek V3.2) decides whether to escalate to Sonnet and then Opus, per item at run time. Recorded live held-out run shown in "The talk, in order" (step 7); not replayed over cached always-arm answers (`LIVE-RUNS.md`) | nine datasets (2,697 items, live run) | `data/live/cascade.frozen.json`, `data/live/heldout-2026-11-30/` |
 
 ## Running things
 
@@ -64,11 +64,11 @@ uv sync --frozen
 uv run routing-demo run                                       # router v3 replay, $0
 uv run python -m routing_demo.stage.demo act2 --offline       # the Act 2 replay, $0
 uv run python -m routing_demo.routers.v3.ds_v3 sweep          # any module with a main(): python -m routing_demo.<package>.<module>
-./launch-web.sh                                               # web UI, recorded mode $0
+./app                                                         # web UI, opens Recorded ($0)
 uv run pytest -q tests
 ```
 
-Without installing anything: `PYTHONPATH=src python -m routing_demo.<package>.<module>`. `launch-web.sh` does this and needs only Python 3.10+ in recorded mode.
+Without installing anything: `PYTHONPATH=src python -m routing_demo.<package>.<module>`. `./app` does this and needs only Python 3.10+ in recorded mode.
 
 The configuration matrix (cost, what each needs, command, launcher) is the first section of `DEMO.md`. `./run` uses `uv run --no-project` with boto3, httpx and rich for `web`, `stage`, `run` and `list`, so those do not install torch; only `decider.sh`, `setup.sh` and `preflight.sh` use the full project environment.
 
@@ -116,12 +116,12 @@ Same text as the "Status of this version" panel in the web UI (it is served from
 
 **v4 (cascade)**
 
-- What it is: A cascade: Luna answers first and a check decides whether to escalate to Sonnet, then Opus.
-- What is frozen: Nothing: it has no frozen held-out run.
-- Where its numbers come from: None recorded. It needs paid tuning (see demo/LIVE-RUNS.md).
-- What you can select: Not selectable.
-- What a live run does: Not available.
-- Status: Listed so the gap is visible; not part of the results.
+- What it is: A cascade: Luna answers first and a check (DeepSeek V3.2) decides whether to escalate to Sonnet, then Opus.
+- What is frozen: Thresholds tau1 = 0.90 and tau2 = 0.95 plus the checker choice (DeepSeek V3.2, tuned on dev150 only), in data/live/cascade.frozen.json with its hash.
+- Where its numbers come from: Recorded live held-out run in data/live/heldout-2026-11-30/summary.json (shown in 'The talk, in order', step 7; see demo/LIVE-RUNS.md). Not replayed over cached always-arm answers.
+- What you can select: Not selectable in the per-item replay: escalation happens at run time.
+- What a live run does: Not available in this page's single-item live runner (see demo/LIVE-RUNS.md).
+- Status: Shown in the talk (step 7) and scoreboard (step 9); listed here so the replay scope is clear.
 
 ## Where the old top-level scripts went
 

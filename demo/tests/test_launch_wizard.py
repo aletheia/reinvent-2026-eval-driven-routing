@@ -68,13 +68,13 @@ def test_live_flag_defaults_to_the_live_decider_but_falls_back_when_not_installe
 
 def test_wizard_defaults_with_enter_everywhere():
     st, out = resolve(_args(), inp=_inputs("", "", "", ""))
-    assert st == launch.DEFAULTS and "Recorded answers ($0, no AWS)" in out and "not available" in out  # v4 listed as unavailable
+    assert st == {**launch.DEFAULTS, "view": "route"} and "Recorded answers ($0, no AWS)" in out and "not available" in out  # v4 listed as unavailable
 
 
 def test_wizard_live_decider_v3_point():
     inp = _inputs("2", "2", "v3", "4")
     st, out = resolve(_args(), inp=inp)
-    assert st == {"mode": "live", "decider": "live", "router": "v3", "source": "gold", "point": "L80"}
+    assert st == {"mode": "live", "decider": "live", "router": "v3", "source": "gold", "point": "L80", "view": "route"}
     assert "line L50" in out and "line L86" in out  # the real dial positions, one line each
 
 
@@ -115,9 +115,9 @@ def test_decider_not_installed_falls_back_after_confirmation_or_stops():
 
 
 def test_start_hash_is_what_the_page_reads():
-    h = launch.start_hash({"mode": "live", "decider": "live", "router": "v3", "source": "judge", "point": "L80"})
-    assert h == "#tab=router&router=v3&source=judge&point=L80&mode=live&decider=live"
-    assert launch.start_hash({"mode": "recorded", "decider": "recorded", "router": "v1", "source": "gold", "point": "L50"}) == "#tab=router&router=v1&mode=recorded&decider=recorded"
+    h = launch.start_hash({"mode": "live", "decider": "live", "router": "v3", "source": "judge", "point": "L80", "view": "route"})
+    assert h == "#view=route&router=v3&source=judge&point=L80&mode=live&decider=live"
+    assert launch.start_hash({"mode": "recorded", "decider": "recorded", "router": "v1", "source": "gold", "point": "L50"}) == "#view=talk&router=v1&mode=recorded&decider=recorded"
 
 
 def test_real_option_lists_come_from_the_registry_and_the_replay():
@@ -136,60 +136,53 @@ def test_server_main_wires_the_wizard_flags(monkeypatch):
     assert got["served"]
 
 
-# ----------------------------------------------------------------------------- demo/app: the live web app
+# ----------------------------------------------------------------------------- demo/app: the web app, options set in the page
 def _app(**kw):
     return _args(app=True, **kw)
 
 
-def test_app_never_asks_about_the_decider_or_the_data_source_and_starts_it_without_a_prompt():
-    answers = iter(["", ""])  # version, parameter only
-    asked = []
-
-    def inp(prompt):
-        asked.append(prompt)
-        return next(answers)
-    started = []
-    out = []
-    st = launch.resolve(_app(), input_fn=inp, is_tty=True, out=out.append, probe=lambda: False, installed=lambda: True,
-                        start=lambda: started.append(1) or True, **KW)
+def test_app_asks_nothing_opens_recorded_and_starts_the_decider():
+    started, out = [], []
+    st = launch.resolve(_app(), input_fn=lambda p: pytest.fail("the app asks nothing"), is_tty=True, out=out.append,
+                        probe=lambda: False, installed=lambda: True, start=lambda: started.append(1) or True, **KW)
     text = "\n".join(out)
-    assert started == [1] and len(asked) == 2  # no "Start it now?" question
-    assert (st["mode"], st["decider"], st["router"]) == ("live", "live", "v3")
-    assert "1) Data source" not in text and "2) Classification" not in text and "3) Router version" in text and "4) Parameter" in text
+    assert started == [1]
+    assert (st["mode"], st["decider"], st["router"]) == ("recorded", "live", "v3")  # Live is chosen in the page; the Decider is ready for it
+    assert "1) Data source" not in text and "3) Router version" not in text
     assert "./demo/decider.sh start" in text and "ready on 127.0.0.1:8765" in text
+    assert "applies when you choose Live in the page" in text
 
 
 def test_app_decider_not_installed_continues_without_a_prompt():
     out = []
-    st = launch.resolve(_app(yes=True), input_fn=lambda p: pytest.fail("no prompt"), is_tty=True, out=out.append,
+    st = launch.resolve(_app(), input_fn=lambda p: pytest.fail("no prompt"), is_tty=True, out=out.append,
                         probe=lambda: False, installed=lambda: False, start=lambda: pytest.fail("not installed"), **KW)
     text = "\n".join(out)
-    assert st["mode"] == "live" and st["decider"] == "live"  # the page keeps the switch, disabled because the Decider is down
+    assert st["mode"] == "recorded" and st["decider"] == "live"  # the page keeps the switch, disabled because the Decider is down
     assert "not installed" in text and "switch will be disabled" in text
 
 
 def test_app_no_decider_skips_the_start_and_defaults_to_recorded_labels():
     out = []
-    st = launch.resolve(_app(no_decider=True, yes=True), input_fn=lambda p: pytest.fail("no prompt"), is_tty=True, out=out.append,
+    st = launch.resolve(_app(no_decider=True), input_fn=lambda p: pytest.fail("no prompt"), is_tty=True, out=out.append,
                         probe=lambda: pytest.fail("not probed"), installed=lambda: pytest.fail("not checked"), start=lambda: pytest.fail("not started"), **KW)
     assert st["decider"] == "recorded" and "--no-decider" in "\n".join(out)
 
 
 def test_app_decider_already_up_and_start_failure():
     out = []
-    st = launch.resolve(_app(yes=True), is_tty=False, out=out.append, probe=lambda: True, **KW)
+    st = launch.resolve(_app(), is_tty=False, out=out.append, probe=lambda: True, **KW)
     assert st["decider"] == "live" and "running on 127.0.0.1:8765" in "\n".join(out)
     out.clear()
-    st = launch.resolve(_app(yes=True), is_tty=False, out=out.append, probe=lambda: False, installed=lambda: True, start=lambda: False, **KW)
+    st = launch.resolve(_app(), is_tty=False, out=out.append, probe=lambda: False, installed=lambda: True, start=lambda: False, **KW)
     assert "FAIL" in "\n".join(out) and st["decider"] == "live"  # the page shows the switch disabled
 
 
-def test_app_flags_skip_the_version_questions_and_recorded_mode_is_refused():
-    st = launch.resolve(_app(version="v2"), input_fn=lambda p: pytest.fail("flags skip prompts"), is_tty=True, out=lambda s: None,
-                        probe=lambda: True, **KW)
-    assert st["router"] == "v2" and st["mode"] == "live"
-    with pytest.raises(SystemExit):
-        launch.resolve(_app(mode="recorded"), is_tty=False, out=lambda s: None, **KW)
+def test_app_flags_set_the_start_page_and_live_is_opt_in():
+    st = launch.resolve(_app(version="v2"), input_fn=lambda p: pytest.fail("no prompt"), is_tty=True, out=lambda s: None, probe=lambda: True, **KW)
+    assert st["router"] == "v2" and st["mode"] == "recorded"
+    st = launch.resolve(_app(mode="live"), is_tty=False, out=lambda s: None, probe=lambda: True, **KW)
+    assert st["mode"] == "live"  # opens on Live, still not armed
     with pytest.raises(SystemExit):
         launch.resolve(_args(no_decider=True), is_tty=False, out=lambda s: None, **KW)  # --no-decider belongs to the app
 
@@ -230,7 +223,7 @@ def test_server_main_narrates_every_step_without_aws_in_recorded_mode(monkeypatc
     out = capsys.readouterr().out
     for name in ("python", "uv", "config", "aws", "data", "server", "cost", "stop", "page"):
         assert f"] {name}" in out, name
-    assert "not needed in Recorded mode" in out and "http://127.0.0.1:8123/" in out and "#tab=router&router=v3" in out
+    assert "not needed in Recorded mode" in out and "http://127.0.0.1:8123/" in out and "#view=talk&router=v3" in out
 
 
 def test_server_main_live_checks_aws_once_with_the_free_call(monkeypatch, capsys):
@@ -241,6 +234,6 @@ def test_server_main_live_checks_aws_once_with_the_free_call(monkeypatch, capsys
     monkeypatch.setattr(server, "ThreadingHTTPServer", lambda *a, **k: type("S", (), {"serve_forever": lambda self: None})())
     monkeypatch.setattr(launch, "decider_up", lambda: True)
     monkeypatch.setattr(live, "check_credentials", lambda: n.append(1) or {"account_suffix": "9876", "profile": "prof", "region": "us-east-1"})
-    server.main(["--no-open", "--app", "--yes"])
+    server.main(["--no-open", "--app", "--mode", "live"])
     out = capsys.readouterr().out
     assert n == [1] and "account ending 9876" in out and "PAID" in out

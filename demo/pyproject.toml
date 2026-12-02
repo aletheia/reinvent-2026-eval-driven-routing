@@ -37,4 +37,5 @@ drop = ["numpy>=1.26", "scipy>=1.11"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # src: the package. data: standalone builder scripts (data/build_*.py) that the dataset tests import by name.
-pythonpath = ["src", "data"]
+# ".": core/scorers_v2 imports them as data.build_datasets_v2.
+pythonpath = ["src", "data", "."]

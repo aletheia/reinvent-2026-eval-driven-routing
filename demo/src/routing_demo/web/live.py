@@ -37,7 +37,7 @@ def _models():
     try:
         from routing_demo.core import models
     except ImportError as e:  # boto3 missing
-        raise Refused(f"Live mode needs the AWS SDK for Python ({e.name}). Start the UI with ./demo/launch-web.sh, which provides it.") from e
+        raise Refused(f"Live mode needs the AWS SDK for Python ({e.name}). Start the UI with ./demo/app, which provides it.") from e
     return models
 
 
@@ -179,7 +179,7 @@ def classify(ds: str, prompt: str, criteria_file=None) -> dict:
         import httpx
         from routing_demo.core import router
     except ImportError as e:
-        raise Refused(f"The local Decider client needs {e.name or 'httpx'}. Start the UI with ./demo/launch-web.sh, or pick a category by hand.") from e
+        raise Refused(f"The local Decider client needs {e.name or 'httpx'}. Start the UI with ./demo/app, or pick a category by hand.") from e
     if not router.decider_up():
         raise Refused("The Decider server is not running on 127.0.0.1:8765. Start it with ./demo/decider.sh start, or pick a category by hand.")
     spec = rr.load_json(criteria_file or rr.DATA / f"criteria.{ds}.v3.r{rr.criteria_round(ds)}.json")
