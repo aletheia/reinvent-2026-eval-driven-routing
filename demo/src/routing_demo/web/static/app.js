@@ -244,7 +244,7 @@ function wireBoards() {
   $("boarddlg").addEventListener("click", (e) => { if (e.target === $("boarddlg")) $("boarddlg").close(); });
 }
 const flowSteps = () => (S.router === "static" ? ["arrive", "fixed", "answer"] : ["arrive", "defs", "question", "decider", "scores", "output", "policy", "answer"]);
-function flowStop() { if (F.timer) clearInterval(F.timer); F.timer = null; const b = $("fplay"); if (b) b.textContent = F.step > 0 ? "▶ Send it again" : "▶ Send through the router"; }
+function flowStop() { if (F.timer) clearInterval(F.timer); F.timer = null; const b = $("fplay"); if (b) b.textContent = F.step >= flowSteps().length - 1 ? "▶ Replay" : "▶ Play"; }
 function flowGo(i) { F.step = Math.max(0, Math.min(flowSteps().length - 1, i)); F.moved = true; renderFlow(); }
 function flowPlay() {
   flowStop(); if (!S.seq.length) return;
@@ -266,7 +266,7 @@ function wireFlow() {
     for (const x of $("routemode").children) x.setAttribute("aria-pressed", String(x === b));
     $("mode-one").classList.toggle("hide", !one); $("mode-all").classList.toggle("hide", one);
     $("routehint").innerHTML = one
-      ? "Pick a request, press <b>Send through the router</b>, and watch each step: what the router reads, what it decides, which model answers and whether the answer is right."
+      ? "Pick a request, press <b>Play</b> under What happens, and watch each step: what the router reads, what it decides, which model answers and whether the answer is right."
       : "Press <b>Play</b> to send every held-out request of the dataset through the router, one after the other. The totals add up as it goes; the card below shows the current request.";
     if (one) stop(); else flowStop();
   });
@@ -428,7 +428,7 @@ function renderFlow() {
     const el = [...grid.querySelectorAll(".sp.cur")].find((x) => x.dataset.p !== "dec") || grid.querySelector(".sp.cur");
     if (el) { const r = el.getBoundingClientRect(); if (r.top < 200 || r.bottom > innerHeight) el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   }
-  if (!F.timer) $("fplay").textContent = F.step > 0 ? "▶ Send it again" : "▶ Send through the router";
+  if (!F.timer) $("fplay").textContent = F.step >= steps.length - 1 ? "▶ Replay" : "▶ Play";
 }
 
 /* ---------------------------------------------------------------- dial */

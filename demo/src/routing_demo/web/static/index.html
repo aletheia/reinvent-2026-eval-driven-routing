@@ -43,7 +43,7 @@
     <div class="seg routemode" id="routemode" role="group" aria-label="What to run">
       <button type="button" data-v="one" aria-pressed="true">One request, step by step</button><button type="button" data-v="all" aria-pressed="false">A whole dataset</button>
     </div>
-    <p class="small" id="routehint">Pick a request, press <b>Send through the router</b>, and watch each step: what the router reads, what it decides, which model answers and whether the answer is right.</p>
+    <p class="small" id="routehint">Pick a request, press <b>Play</b> under What happens, and watch each step: what the router reads, what it decides, which model answers and whether the answer is right.</p>
     <div class="controls">
       <div><label class="lbl" for="dssel">Dataset</label><select id="dssel"></select></div>
       <div><label class="lbl" for="filt">Requests</label><select id="filt">
@@ -59,7 +59,6 @@
         <div class="flowbar">
           <button class="btn" id="oneprev" type="button">◀ Previous request</button>
           <button class="btn" id="fmsg" type="button">Next request ▶</button>
-          <button class="btn primary" id="fplay" type="button">▶ Send through the router</button>
           <a href="#" id="onewrite">or write your own request</a>
         </div>
       </div>
@@ -67,6 +66,7 @@
         <h3>What happens</h3>
         <div class="flowbar tight">
           <button class="btn" id="fback" type="button" aria-label="Previous step">◀ Step</button>
+          <button class="btn primary" id="fplay" type="button">▶ Play</button>
           <button class="btn" id="fnext" type="button" aria-label="Next step">Step ▶</button>
           <button class="btn" type="button" id="boardbtn" aria-haspopup="dialog">Show the board drawing</button>
         </div>
