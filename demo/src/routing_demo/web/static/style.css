@@ -395,3 +395,4 @@ dl.evalrows{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px
 .decision{font-weight:600;margin:6px 0 0} .decision.rel{color:var(--good)} .decision.esc{color:var(--warn)}
 @media (max-width:1250px){.pipeline5{grid-template-columns:1fr}}
 .rgrid .decgroup{border-left:2px solid var(--line);padding-left:10px}
+details.why-model{margin-top:10px} details.why-model summary{font-size:14px;font-weight:600;color:var(--routed)}
