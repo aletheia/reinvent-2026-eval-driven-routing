@@ -260,7 +260,7 @@ dialog.boards::backdrop{background:rgba(20,22,26,.55)}
 details.about-router{margin-top:4px} details.about-router summary{margin:0;font-weight:600}
 details.about-router[open] summary{margin-bottom:10px} details.about-router h4{margin:16px 0 4px;font-size:15px}
 
-/* walk a request */
+/* test tab */
 .routemode{margin:4px 0 8px} .routemode button{min-height:42px;font-size:15px;padding:0 18px}
 #routehint{margin:0 0 16px;max-width:80ch}
 .pick{margin-bottom:8px} .pick-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}

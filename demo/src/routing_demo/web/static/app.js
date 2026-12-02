@@ -12,7 +12,7 @@ const RTS = ["static", "v1", "v2", "v3", "v4"];
 const VIEWS = ["talk", "route", "results", "custom", "compare", "v3plus"];
 const STEP_OF = { static: "static", v1: "v1", v2: "v2", v3: "v3" };  // router version -> its talk step
 const SUBTABS = {  // the tabs a step offers; "talk" is its overview
-  router: [["talk", "Overview"], ["route", "Walk a request"], ["results", "Results"], ["custom", "Your own request"]],
+  router: [["talk", "Overview"], ["route", "Test"], ["results", "Results"], ["custom", "Your own request"]],
   loop: [["talk", "Overview"], ["v3plus", "v3+ simulation"]],
   scoreboard: [["talk", "Overview"], ["compare", "All versions"]],
 };
@@ -208,7 +208,7 @@ async function setRouter(id) {
 }
 function applyVersion() {
   const v = ver(S.router);
-  $("route-h").textContent = "Walk a request through " + v.label;
+  $("route-h").textContent = "Test " + v.label;
   $("dialctl").classList.toggle("hide", !isV3());
   $("dialtitle").textContent = isV3() ? "Turn the dial" : "The operating point";
   $("diallede").textContent = isV3() ? "Each position is a frozen routing rule. Moving right spends more to stay closer to Opus. Pick a position and compare the routed result with the baselines."
@@ -216,20 +216,15 @@ function applyVersion() {
   $("dstitle").textContent = isV3() ? "Same dial, nine datasets" : `${v.label}, nine datasets`;
   $("routedleg").textContent = isV3() ? "Routed (the five dial positions)" : `${v.label} (one operating point)`;
   $("routedleg").style.setProperty("--c", VCOLOR[S.router]);
-  fillCustomCats(); renderDial(); renderBoard(); flowStop(); F.step = 0;
+  fillCustomCats(); renderDial(); flowStop(); F.step = 0;
 }
 
 /* ---------------------------------------------------------------- schema: board drawing and message walkthrough */
-const BOARD = { static: "a2-static", v1: "a4-v1", v2: "a5-v2", v3: "a6-v3" };
 const NEVER = ["dataset name", "gold label or reference answer", "session data", "any model's answer"];
 const FLOW_TITLE = {
   arrive: "The request arrives at the router", inputs: "The Decider reads the request", output: "The Decider names a category",
   policy: "The frozen rule picks a model for that category", fixed: "The fixed model for this dataset is picked", answer: "The model answers, and the answer is scored",
 };
-function renderBoard() {
-  const id = BOARD[S.router];
-  $("boardbtn").classList.toggle("hide", !id);
-}
 function openBoards(ids, title) {
   const body = $("boardbody");
   body.replaceChildren(...ids.map((b, i) => h("img", { id: i ? null : "boardimg", src: "/board/" + b + ".svg", alt: "Whiteboard drawing " + b + ": the request enters on the left, the models are on the right." })));
@@ -239,7 +234,6 @@ function openBoards(ids, title) {
   $("boarddlg").showModal();
 }
 function wireBoards() {
-  $("boardbtn").addEventListener("click", () => openBoards([BOARD[S.router]], "Board drawing: " + ver(S.router).label));
   $("boardclose").addEventListener("click", () => $("boarddlg").close());
   $("boarddlg").addEventListener("click", (e) => { if (e.target === $("boarddlg")) $("boarddlg").close(); });
 }
@@ -392,7 +386,7 @@ function renderFlow() {
   const dots = h("div", { class: "dots", "aria-hidden": "true" }, ...steps.map((_, i) => h("span", { class: i < F.step ? "done" : i === F.step ? "cur" : "" })));
   const cap = h("div", { class: "stagecap" }, h("div", { class: "stagecap-top" }, h("span", { class: "eyebrow" }, `Step ${F.step + 1} of ${steps.length}`), dots), h("p", {}, h("b", {}, st.t(it, d) + ". "), st.d(it, d)));
   const req = panel("req", "1 · Request text", h("p", { class: "quote" }, "“" + keyText(it.prompt) + "”"),
-    h("details", {}, h("summary", {}, "Full prompt as sent"), h("pre", { class: "txt" }, it.prompt)));
+    h("details", { open: "" }, h("summary", {}, "Full prompt as sent"), h("pre", { class: "txt short" }, it.prompt)));
   const result = panel("res", "Result",
     h("div", { class: "res-head" }, chip(it.chosen), " answered ", verdict(c.pass)),
     h("p", { class: "small" }, `Cost ${usd(c.usd)} · ${ms(c.ms)}` + (it.chosen === "opus" ? " · same as always-Opus" : ` · always-Opus: ${usd(o.usd)}, ${o.pass ? "correct" : "wrong"}`)),
@@ -419,7 +413,7 @@ function renderFlow() {
         panel("out", "Output", h("p", {}, h("span", { class: "chip" }, it.category), " ", h("span", { class: "chip" }, "conf " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "Routing uses the label. Confidence is logged only."))),
       h("div", { class: "row2" },
         panel("pol", "Policy table (fixed on dev)", h("table", { class: "cmp poltab" }, h("tbody", {}, ...pol.map(([k, m]) => h("tr", { class: k === it.category ? "sel" : "" }, h("td", {}, h("code", {}, k)), h("td", {}, chip(m)))))),
-          h("details", {}, h("summary", {}, "Why this model"), policyBody(it, d))),
+          h("details", { open: "" }, h("summary", {}, "Why this model"), policyBody(it, d))),
         result));
   }
   box.replaceChildren(h("div", { class: "stagehead" }, cap, reqState(key, it)), grid);

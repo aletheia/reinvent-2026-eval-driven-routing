@@ -133,9 +133,9 @@ def test_page_has_the_schema_section_for_every_selectable_version(web):
     html = (web.STATIC / "index.html").read_text()
     for el in ("boardimg", "flow", "fplay", "fmsg"):
         assert f'id="{el}"' in html
-    for name in ("a2-static", "a4-v1", "a5-v2", "a6-v3"):
-        assert name in (web.STATIC / "app.js").read_text()
-        assert f"{name}.svg" in web.BOARD_FILES or f"{name}.svg" in {f.name for f in web.BOARD.iterdir()}
+    boards = {s["router"]: s["boards"] for s in web.talk.STEPS if s["router"]}  # each router step opens its drawing from the Overview
+    for router, name in (("static", "a2-static"), ("v1", "a4-v1"), ("v2", "a5-v2"), ("v3", "a6-v3")):
+        assert name in boards[router] and f"{name}.svg" in web.BOARD_FILES
 
 
 # ---- live mode: no real Bedrock call is ever made here; `live.run` is replaced by a stub ----
