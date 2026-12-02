@@ -266,15 +266,6 @@ function wireFlow() {
   });
 }
 function clipText(t, n) { return t.length > n ? t.slice(0, n) + "…" : t; }
-function probBars(it, d) {
-  const cats = Object.keys(it.probs).sort((a, b) => it.probs[b] - it.probs[a]);
-  const bars = cats.map((c) => {
-    const row = h("div", { class: "pbar" + (c === it.category ? " top" : "") }, h("code", {}, c), h("span", { class: "t" }, h("i", { "data-w": 100 * it.probs[c] })), h("b", {}, it.probs[c].toFixed(2)));
-    return row;
-  });
-  requestAnimationFrame(() => document.querySelectorAll("#flow .pbar i").forEach((i) => { i.style.width = i.dataset.w + "%"; }));
-  return bars;
-}
 function policyBody(it, d) {
   if (it.why === "unknown_category") return h("p", { class: "why" }, "This label is not in the frozen policy, so the request goes to the strongest model (Opus).");
   if (S.router === "v1" || S.router === "v2") {
@@ -288,35 +279,6 @@ function policyBody(it, d) {
       ? "Score = accuracy points gained over Luna on dev. Cost is not counted at λ = ∞. Ties go to the cheaper model."
       : `Score = accuracy points gained over Luna on dev, minus extra cost converted to points at λ = ${lamText(d.lambda)} per 1,000 answers per point. The highest score wins; ties go to the cheaper model.`),
     sc ? h("div", { class: "scores" }, ...ARMS.map((a) => h("div", { class: it.chosen === a ? "win" : "" }, SHORT[a], h("b", {}, sgn(sc[a], 2)), a === "luna" ? "baseline" : "score"))) : null);
-}
-function flowBody(key, it, d) {
-  const dc = d.decider, c = usedAns(it), o = it.answers.opus;
-  if (key === "arrive") return h("p", { class: "why" }, `The request above (${it.id}) reaches the router. The router gets its text and nothing else: no dataset name, no reference answer. The reference answer is used only at the end, to score the model's answer.`);
-  if (key === "fixed") return h("div", {}, h("p", { class: "why" }, "Static does not read the request and has no Decider. The model was fixed per dataset on dev data only."), h("p", { class: "why" }, d.version_info.rule), h("div", {}, "Fixed model: ", chip(it.chosen)));
-  if (key === "inputs") {
-    const defs = Object.entries(dc.criteria).map(([k, v]) => h("details", k === it.category ? { open: "", class: "hit" } : {}, h("summary", {}, k), h("p", {}, v)));
-    return h("div", {}, h("p", { class: "why" }, "Three inputs, and nothing else. The category definitions were derived once from dev prompts and locked with a hash before any held-out item was labelled."),
-      h("div", { class: "fgrid" },
-        h("div", {}, h("h5", {}, "1 · The message"), h("pre", { class: "txt" }, clipText(it.prompt, 300))),
-        h("div", { class: "defs" }, h("h5", {}, "2 · Category definitions (frozen)"), ...defs),
-        h("div", {}, h("h5", {}, "3 · The question"), h("code", {}, dc.question || ""), h("p", { class: "small" }, `Definitions: ${dc.file}${dc.criteria_sha256 ? " · sha256 " + dc.criteria_sha256.slice(0, 12) + "…" : ""}`)),
-        h("div", { class: "never" }, h("h5", {}, "Never enters"), h("ul", {}, ...NEVER.map((x) => h("li", {}, x))))));
-  }
-  if (key === "output") {
-    const kids = [h("p", { class: "why" }, "The Decider ranks the categories and returns the top label with its confidence. It runs before any answer exists, so it cannot know whether an answer will be right.")];
-    if (it.probs) {
-      const ranked = Object.entries(it.probs).sort((a, b) => b[1] - a[1]);
-      kids.push(...probBars(it, d));
-      if (ranked.length > 1 && ranked[0][1] - ranked[1][1] < 0.15) kids.push(h("div", { class: "callout soft" }, `Close call: ${ranked[0][0]} (${ranked[0][1].toFixed(2)}) against ${ranked[1][0]} (${ranked[1][1].toFixed(2)}). Routing follows whichever label ranks first.`));
-    } else kids.push(h("div", {}, h("span", { class: "chip" }, it.category), h("span", { class: "small" }, "  confidence " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "The v1 routed run recorded only the label and its confidence, not a score for every category."));
-    const def = dc.criteria[it.category];
-    if (def) kids.push(h("p", { class: "small" }, h("b", {}, it.category + ": "), def));
-    kids.push(h("p", { class: "small" }, "v1, v2 and v3 route on the label only. The confidence is recorded and shown, but no rule reads it."));
-    return h("div", {}, ...kids);
-  }
-  if (key === "policy") return h("div", {}, policyBody(it, d), h("div", { style: "margin-top:8px" }, "Chosen: ", chip(it.chosen)));
-  return h("div", {}, h("p", { class: "why" }, `${NAME[it.chosen]} answered. Cost ${usd(c.usd)} · latency ${ms(c.ms)}. Scored against the reference: `, verdict(c.pass)),
-    h("p", { class: "small" }, it.chosen === "opus" ? "This went to Opus, the same as the always-Opus baseline." : `Always-Opus on this request: ${usd(o.usd)}, ${o.pass ? "correct" : "wrong"}.`));
 }
 /* The request as a person would read it: the customer message or the question, without the dataset's instructions. */
 function keyText(p) {
@@ -386,7 +348,7 @@ function renderFlow() {
   const dots = h("div", { class: "dots", "aria-hidden": "true" }, ...steps.map((_, i) => h("span", { class: i < F.step ? "done" : i === F.step ? "cur" : "" })));
   const cap = h("div", { class: "stagecap" }, h("div", { class: "stagecap-top" }, h("span", { class: "eyebrow" }, `Step ${F.step + 1} of ${steps.length}`), dots), h("p", {}, h("b", {}, st.t(it, d) + ". "), st.d(it, d)));
   const req = panel("req", "1 · Request text", h("p", { class: "quote" }, "“" + keyText(it.prompt) + "”"),
-    h("details", { open: "" }, h("summary", {}, "Full prompt as sent"), h("pre", { class: "txt short" }, it.prompt)));
+    h("h6", {}, "Full prompt as sent"), h("pre", { class: "txt short" }, it.prompt));
   const result = panel("res", "Result",
     h("div", { class: "res-head" }, chip(it.chosen), " answered ", verdict(c.pass)),
     h("p", { class: "small" }, `Cost ${usd(c.usd)} · ${ms(c.ms)}` + (it.chosen === "opus" ? " · same as always-Opus" : ` · always-Opus: ${usd(o.usd)}, ${o.pass ? "correct" : "wrong"}`)),
@@ -398,7 +360,7 @@ function renderFlow() {
       panel("dec", "Router", h("div", { class: "decbox" }, h("b", {}, "Static"), h("span", {}, "no Decider, no category")), subSteps(key, it, d)),
       panel("pol", "Fixed mapping (set on dev)", h("p", {}, `${d.label} → `, chip(it.chosen)), h("p", { class: "small" }, d.version_info.rule || "")), result);
   } else {
-    const defs = Object.entries(dc.criteria).map(([k, v]) => h("div", { class: "def" + ((seen.has("out") || cur.has("out")) && k === it.category ? " hit" : "") }, h("code", {}, k), " ", h("span", {}, clipText(v, 140))));
+    const defs = Object.entries(dc.criteria).map(([k, v]) => h("div", { class: "def" + ((seen.has("out") || cur.has("out")) && k === it.category ? " hit" : "") }, h("code", {}, k), " ", h("span", {}, v)));
     const probs = it.probs ? Object.entries(it.probs).sort((a, b) => b[1] - a[1]).map(([k, v]) => h("div", { class: "pbar" + (k === it.category ? " top" : "") }, h("code", {}, k), h("span", { class: "t" }, h("i", { style: "width:" + Math.round(v * 100) + "%" })), h("b", {}, v.toFixed(2))))
       : [h("p", { class: "small" }, "Not recorded for v1: only the label and its confidence.")];
     const pol = d.policy && typeof d.policy === "object" ? Object.entries(d.policy) : [];
@@ -413,7 +375,7 @@ function renderFlow() {
         panel("out", "Output", h("p", {}, h("span", { class: "chip" }, it.category), " ", h("span", { class: "chip" }, "conf " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "Routing uses the label. Confidence is logged only."))),
       h("div", { class: "row2" },
         panel("pol", "Policy table (fixed on dev)", h("table", { class: "cmp poltab" }, h("tbody", {}, ...pol.map(([k, m]) => h("tr", { class: k === it.category ? "sel" : "" }, h("td", {}, h("code", {}, k)), h("td", {}, chip(m)))))),
-          h("details", { open: "" }, h("summary", {}, "Why this model"), policyBody(it, d))),
+          h("h6", {}, "Why this model"), policyBody(it, d)),
         result));
   }
   box.replaceChildren(h("div", { class: "stagehead" }, cap, reqState(key, it)), grid);
@@ -634,7 +596,7 @@ function renderItem() {
     h("h4", {}, "Compare with always-Opus"),
     h("p", { class: "why" }, line),
     h("div", {}, "Opus: ", verdict(o.pass), ` ${usd(o.usd)} · ${ms(o.ms)}`),
-    h("details", {}, h("summary", {}, "Show all three models' cached answers"),
+    h("div", {}, h("h6", {}, "All three models' cached answers"),
       h("div", { class: "three" }, ...ARMS.map((a) => { const x = it.answers[a]; return h("div", { class: "card" }, chip(a), " ", verdict(x.pass), h("div", { class: "small" }, `${usd(x.usd)} · ${ms(x.ms)}`), h("pre", { class: "txt" }, x.text)); })))));
   $("pipe").replaceChildren(s1, s2, s3, s4);
   renderTally(); renderFlow();

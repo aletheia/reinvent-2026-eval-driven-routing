@@ -321,3 +321,4 @@ ul.never{margin:0;padding-left:18px;font-size:14px} ul.never li{color:var(--mute
 .stagehead .reqstate{margin-bottom:12px}
 .stage .sp{scroll-margin-top:230px;scroll-margin-bottom:16px}
 @media (max-width:620px){.stagehead{position:static}}
+h6{margin:12px 0 4px;font-size:13px;font-weight:600;color:var(--muted)}
