@@ -439,7 +439,7 @@ function renderFlow() {
       panel("q", "Question", h("code", {}, dc.question || "")),
       panel("scores", "Scores", ...probs),
       panel("out", "Output", h("p", {}, h("span", { class: "chip" }, it.category), " ", h("span", { class: "chip" }, "conf " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "Routing uses the label. Confidence is logged only.")),
-      panel("pol", S.router === "v1" ? "Task routing policy table (fixed on dev)" : "Policy table (fixed on dev)", h("table", { class: "cmp poltab" }, h("tbody", {}, ...pol.map(([k, m]) => h("tr", { class: k === it.category ? "sel" : "" }, h("td", {}, h("code", {}, k)), h("td", {}, chip(m)))))),
+      panel("pol", S.router === "v1" ? "Task routing policy table (fixed on dev)" : "Content routing policy table (fixed on dev)", h("table", { class: "cmp poltab" }, h("tbody", {}, ...pol.map(([k, m]) => h("tr", { class: k === it.category ? "sel" : "" }, h("td", {}, h("code", {}, k)), h("td", {}, chip(m)))))),
         h("details", { class: "why-model" }, h("summary", {}, "Why this model"), policyBody(it, d))));
   }
   const modelStage = stage("s-model", "Model", ["model"],
