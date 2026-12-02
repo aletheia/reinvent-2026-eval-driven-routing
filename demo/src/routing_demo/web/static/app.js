@@ -9,7 +9,23 @@ const POINTS = ["L50", "L60", "L70", "L80", "L86"];
 const TOKEN = (document.querySelector("meta[name=demo-token]") || {}).content || "";
 const VCOLOR = { static: "var(--c-static)", v1: "var(--c-v1)", v2: "var(--c-v2)", v3: "var(--routed)" };
 const RTS = ["static", "v1", "v2", "v3", "v4"];
-const S = { mode: "recorded", deciderPref: "live", keepId: null, live: null, liveRes: {}, ov: null, vers: [], cmp: {}, curve: {}, tab: "router", router: "v3", source: "gold", point: "L50", ds: "banking77", cmpds: "pooled", data: null, seq: [], k: 0, timer: null, filter: "all" };
+const VIEWS = ["talk", "route", "results", "custom", "compare", "v3plus"];
+const STEP_OF = { static: "static", v1: "v1", v2: "v2", v3: "v3" };  // router version -> its talk step
+const SUBTABS = {  // the tabs a step offers; "talk" is its overview
+  router: [["talk", "Overview"], ["route", "Walk a request"], ["results", "Results"], ["custom", "Your own request"]],
+  loop: [["talk", "Overview"], ["v3plus", "v3+ simulation"]],
+  scoreboard: [["talk", "Overview"], ["compare", "All versions"]],
+};
+const tabsFor = (id) => (STEP_OF[id] ? SUBTABS.router : SUBTABS[id] || null);
+const VDESC = {  // deck slide number, one line in the talk's words
+  static: ["17", "One model for everything. The replay uses the per-dataset pick (slide 20)."],
+  v1: ["25", "Luna or Opus per category, from 40 dev items. Never Sonnet."],
+  v2: ["27", "Same question, 150 dev items: Opus if it beats Luna by a margin."],
+  v3: ["29", "Sonnet joins. The cheapest model unless a pricier one is worth λ per point."],
+  v4: ["32", "Luna first; a check escalates to Sonnet, then Opus."],
+};
+const F = { step: 0, timer: null, auto: false, itemId: null, router: null };  // the message walkthrough
+const S = { mode: "recorded", deciderPref: "live", keepId: null, live: null, liveRes: {}, ov: null, vers: [], cmp: {}, curve: {}, view: "talk", router: "v3", source: "gold", point: "L50", ds: "banking77", cmpds: "pooled", data: null, seq: [], k: 0, timer: null, filter: "all" };
 const ver = (id) => S.vers.find((v) => v.id === id) || { id, label: id, what: "", how: "", scope: "", artefacts: [], available: true };
 const isV3 = () => S.router === "v3";
 const usedAns = (it) => it.routed_run || it.answers[it.chosen];  // v1: the answer from the recorded routed run
@@ -29,7 +45,7 @@ function h(tag, attrs, ...kids) {
   return e;
 }
 const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
-const usd = (x) => (x >= 0.995 ? "$" + x.toFixed(2) : x >= 0.01 ? "$" + x.toFixed(3) : "$" + x.toFixed(5));
+const usd = (x) => { const neg = x < 0 ? "−" : "", a = Math.abs(x); return neg + (a >= 0.995 ? "$" + a.toFixed(2) : a >= 0.01 ? "$" + a.toFixed(3) : "$" + a.toFixed(5)); };
 const ms = (x) => (x >= 1000 ? (x / 1000).toFixed(2) + " s" : Math.round(x) + " ms");
 const sgn = (x, d = 1) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(d);
 const lamText = (l) => (l == null ? "∞" : "$" + (+l).toFixed(2));
@@ -50,7 +66,7 @@ function readHash() {
   const p = new URLSearchParams(location.hash.replace(/^#/, ""));
   const ok = (k, allowed) => (p.has(k) && allowed.includes(p.get(k)) ? p.get(k) : null);
   const dsIds = S.ov.datasets.map((d) => d.id);
-  S.tab = ok("tab", ["router", "compare"]) || "router";
+  S.view = ok("view", VIEWS) || (ok("tab", ["compare"]) ? "compare" : "talk");
   S.router = ok("router", RTS.filter((r) => ver(r).available)) || "v3";
   S.source = ok("source", ["gold", "judge"]) || "gold";
   S.point = ok("point", POINTS) || "L50";
@@ -63,11 +79,12 @@ function readHash() {
   }
 }
 function writeHash() {
-  const p = new URLSearchParams({ tab: S.tab, router: S.router });
-  if (isV3() || S.tab === "compare") p.set("source", S.source);
+  const p = new URLSearchParams({ view: S.view, router: S.router });
+  if (isV3() || S.view === "compare") p.set("source", S.source);
   if (isV3()) p.set("point", S.point);
   p.set("ds", S.ds);
-  if (S.tab === "compare") p.set("cmpds", S.cmpds);
+  if (S.view === "compare") p.set("cmpds", S.cmpds);
+  if (S.view === "talk" && T.step) p.set("step", T.step);
   history.replaceState(null, "", "#" + p.toString());
 }
 async function boot() {
@@ -75,21 +92,20 @@ async function boot() {
     [S.ov, S.vers] = await Promise.all([api("/api/overview"), api("/api/versions").then((x) => x.versions)]);
     for (const s of ["gold", "judge"]) { S.cmp[s] = await api("/api/compare?source=" + s); S.curve[s] = S.cmp[s].versions.v3.points; }
   } catch (e) {
-    $("badges").replaceChildren(h("span", { class: "badge" }, "Could not load data: " + e.message));
+    $("tcard").replaceChildren(h("p", { class: "err" }, "Could not load data: " + e.message));
     return;
   }
-  const ov = S.ov;
   readHash();
-  $("badges").replaceChildren(
-    h("span", { class: "badge" }, h("b", {}, ov.n_items.toLocaleString()), " held-out requests, 9 datasets"),
-    h("span", { class: "badge" }, "Routers ", h("b", {}, "static · v1 · v2 · v3"), " · each frozen before its held-out read"),
-    h("span", { class: "badge" }, "v1, v2, v3 ", h("b", {}, "checked against committed result files"), " at startup; static is computed"),
-  );
-  renderModels(); renderTicks(); wireControls(); fillDatasetSelect(); wireLive(); wireCustom(); wireTabs(); renderVersionSeg(); wireCompare();
-  syncSegs(); applyVersion(); setTab(S.tab, false);
+  renderModels(); renderTicks(); wireControls(); fillDatasetSelect(); wireLive(); wireCustom(); wireFlow(); wireMenu(); wireBoards(); renderVersionSeg(); wireCompare(); wireV3plus(); loadTalk();
+  syncSegs(); applyVersion(); setView(S.view, false);
   for (const x of $("modeseg").children) x.setAttribute("aria-pressed", x.dataset.v === S.mode);
   await refreshLive(); await loadItems();
-  window.addEventListener("hashchange", async () => { readHash(); syncSegs(); applyVersion(); setTab(S.tab, false); await loadItems(); });
+  window.addEventListener("hashchange", async () => {
+    readHash();
+    const hs = new URLSearchParams(location.hash.replace(/^#/, "")).get("step");
+    if (T.data) { T.step = (hs && T.data.steps.some((s) => s.id === hs)) ? hs : "baseline"; renderTalk(); }
+    syncSegs(); applyVersion(); setView(S.view, false); await loadItems();
+  });
 }
 
 function renderModels() {
@@ -128,7 +144,7 @@ function wireControls() {
 function syncSegs() {
   for (const id of ["srcseg", "cmpsrc"]) for (const x of $(id).children) x.setAttribute("aria-pressed", x.dataset.v === S.source);
   $("dssel").value = S.ds; $("cmpds").value = S.cmpds; $("dialrange").value = POINTS.indexOf(S.point);
-  for (const x of $("verseg").children) x.setAttribute("aria-pressed", x.dataset.v === S.router);
+  for (const x of $("verseg").children) x.setAttribute("aria-checked", String(x.dataset.v === S.router));
 }
 function fillDatasetSelect() {
   $("dssel").replaceChildren(...S.ov.datasets.map((d) => h("option", { value: d.id }, d.label + " (" + d.n + ")")));
@@ -138,42 +154,53 @@ function fillDatasetSelect() {
 }
 
 /* ---------------------------------------------------------------- tabs and version selector */
-function wireTabs() {
-  const tabs = [$("tab-router"), $("tab-compare")];
-  for (const t of tabs) {
-    t.addEventListener("click", () => setTab(t.id === "tab-compare" ? "compare" : "router", true));
-    t.addEventListener("keydown", (e) => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-      e.preventDefault();
-      const i = e.key === "Home" ? 0 : e.key === "End" ? 1 : (tabs.indexOf(t) + (e.key === "ArrowRight" ? 1 : -1) + 2) % 2;
-      tabs[i].focus(); setTab(i ? "compare" : "router", true);
-    });
-  }
-  for (const a of $("sections").querySelectorAll("a[data-go]")) a.addEventListener("click", (e) => { e.preventDefault(); $(a.dataset.go).scrollIntoView(); });
+function wireMenu() {
+  $("menubtn").addEventListener("click", () => {
+    const open = !$("menu").classList.contains("open");
+    $("menu").classList.toggle("open", open); $("menubtn").setAttribute("aria-expanded", String(open));
+  });
 }
-function setTab(t, write = true) {
-  S.tab = t; stop();
-  const c = t === "compare";
-  $("tab-router").setAttribute("aria-selected", String(!c)); $("tab-compare").setAttribute("aria-selected", String(c));
-  $("tab-router").tabIndex = c ? -1 : 0; $("tab-compare").tabIndex = c ? 0 : -1;
-  $("panel-router").classList.toggle("hide", c); $("panel-compare").classList.toggle("hide", !c);
-  $("sections").classList.toggle("hide", c);
-  if (c) renderCompare();
+function setView(v, write = true) {
+  if (!VIEWS.includes(v)) v = "talk";
+  if (["route", "results", "custom"].includes(v) && !STEP_OF[T.step]) T.step = STEP_OF[S.router] || "v3";
+  if (v === "compare") T.step = "scoreboard";
+  if (v === "v3plus") T.step = "loop";
+  const changed = v !== S.view;
+  S.view = v; stop(); flowStop(); pStop();
+  for (const el of document.querySelectorAll("main .view")) el.classList.toggle("hide", el.dataset.view !== v);
+  for (const a of document.querySelectorAll(".menu a")) {
+    const on = a.dataset.step === T.step;
+    if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+  const tabs = tabsFor(T.step), st = $("subtabs");
+  st.classList.toggle("hide", !tabs);
+  st.replaceChildren(...(tabs || []).map(([id, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(id === v), onclick: () => setView(id) }, label)));
+  $("menu").classList.remove("open"); $("menubtn").setAttribute("aria-expanded", "false");
+  if (v === "compare") renderCompare();
   if (write) writeHash();
+  if (changed && write) { window.scrollTo(0, 0); $("main").focus({ preventScroll: true }); }
 }
 function renderVersionSeg() {
   $("verseg").replaceChildren(...RTS.map((id) => {
-    const v = ver(id), b = h("button", { type: "button", "data-v": id, "aria-pressed": String(id === S.router), title: v.available ? v.what : v.reason },
-      h("span", { class: "sw", style: "--c:" + (VCOLOR[id] || "var(--muted)") }), v.label);
-    if (!v.available) { b.disabled = true; b.setAttribute("aria-disabled", "true"); }
+    const v = ver(id), [slide, desc] = VDESC[id] || ["", v.what];
+    const b = h("button", { type: "button", class: "vopt", role: "radio", "data-v": id, "aria-checked": String(id === S.router), title: v.available ? "" : v.reason },
+      h("span", { class: "vname" }, h("span", { class: "sw", style: "--c:" + (VCOLOR[id] || "var(--muted)") }), v.label, h("span", { class: "vslide" }, "slide " + slide)),
+      h("span", { class: "vdesc" }, desc), v.available ? null : h("span", { class: "vdesc" }, "Recorded run only: no per-request replay."));
+    if (!v.available) b.disabled = true;
     return b;
   }));
   $("verseg").addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b || b.disabled) return;
     await setRouter(b.dataset.v);
   });
-  const un = S.vers.filter((v) => !v.available);
-  $("vernote").textContent = un.length ? un.map((v) => `${v.label} is not selectable: ${v.reason}`).join(" ") : "";
+  $("verseg").addEventListener("keydown", async (e) => {  // arrow keys move between the selectable versions
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+    e.preventDefault();
+    const opts = [...$("verseg").children].filter((x) => !x.disabled), i = opts.indexOf(document.activeElement);
+    const n = opts[(i + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : opts.length - 1)) % opts.length];
+    n.focus(); await setRouter(n.dataset.v);
+  });
+  $("vernote").textContent = "";
 }
 async function setRouter(id) {
   if (id === S.router || !ver(id).available) return;
@@ -181,12 +208,7 @@ async function setRouter(id) {
 }
 function applyVersion() {
   const v = ver(S.router);
-  const kv = (k, x) => (x ? [h("dt", {}, k), h("dd", {}, x)] : []);
-  const chk = v.verified ? h("span", { class: "badge-ok" }, "checked against committed files") : h("span", { class: "badge-calc" }, "computed from cached answers");
-  $("vercard").replaceChildren(h("h3", {}, v.label, " ", chk), h("p", {}, v.what), h("p", {}, v.how),
-    h("dl", {}, ...kv("Scope", v.scope), ...kv("Frozen artefacts", (v.artefacts || []).join("; ")), ...kv("Check", v.verification),
-      ...kv("Parameters", isV3() ? "Tuning source (gold labels or LLM judge) and dial position L50 to L86." : "None: one frozen operating point.")));
-  $("verstatus").replaceChildren(...(v.status || []).flatMap((x) => [h("dt", {}, x.title), h("dd", {}, x.text)]));
+  $("route-h").textContent = "Walk a request through " + v.label;
   $("dialctl").classList.toggle("hide", !isV3());
   $("dialtitle").textContent = isV3() ? "Turn the dial" : "The operating point";
   $("diallede").textContent = isV3() ? "Each position is a frozen routing rule. Moving right spends more to stay closer to Opus. Pick a position and compare the routed result with the baselines."
@@ -194,7 +216,219 @@ function applyVersion() {
   $("dstitle").textContent = isV3() ? "Same dial, nine datasets" : `${v.label}, nine datasets`;
   $("routedleg").textContent = isV3() ? "Routed (the five dial positions)" : `${v.label} (one operating point)`;
   $("routedleg").style.setProperty("--c", VCOLOR[S.router]);
-  fillCustomCats(); renderDial();
+  fillCustomCats(); renderDial(); renderBoard(); flowStop(); F.step = 0;
+}
+
+/* ---------------------------------------------------------------- schema: board drawing and message walkthrough */
+const BOARD = { static: "a2-static", v1: "a4-v1", v2: "a5-v2", v3: "a6-v3" };
+const NEVER = ["dataset name", "gold label or reference answer", "session data", "any model's answer"];
+const FLOW_TITLE = {
+  arrive: "The request arrives at the router", inputs: "The Decider reads the request", output: "The Decider names a category",
+  policy: "The frozen rule picks a model for that category", fixed: "The fixed model for this dataset is picked", answer: "The model answers, and the answer is scored",
+};
+function renderBoard() {
+  const id = BOARD[S.router];
+  $("boardbtn").classList.toggle("hide", !id);
+}
+function openBoards(ids, title) {
+  const body = $("boardbody");
+  body.replaceChildren(...ids.map((b, i) => h("img", { id: i ? null : "boardimg", src: "/board/" + b + ".svg", alt: "Whiteboard drawing " + b + ": the request enters on the left, the models are on the right." })));
+  for (const img of body.querySelectorAll("img")) img.onerror = () => img.replaceWith(h("p", { class: "small" }, "This drawing is not available here (board/svg is missing)."));
+  $("boardttl").textContent = title;
+  $("boardcap").textContent = "The numbered circles are the strokes added at this step of the talk. The dashed row at the bottom is how the version was decided before the held-out test.";
+  $("boarddlg").showModal();
+}
+function wireBoards() {
+  $("boardbtn").addEventListener("click", () => openBoards([BOARD[S.router]], "Board drawing: " + ver(S.router).label));
+  $("boardclose").addEventListener("click", () => $("boarddlg").close());
+  $("boarddlg").addEventListener("click", (e) => { if (e.target === $("boarddlg")) $("boarddlg").close(); });
+}
+const flowSteps = () => (S.router === "static" ? ["arrive", "fixed", "answer"] : ["arrive", "defs", "question", "decider", "scores", "output", "policy", "answer"]);
+function flowStop() { if (F.timer) clearInterval(F.timer); F.timer = null; const b = $("fplay"); if (b) b.textContent = F.step > 0 ? "▶ Send it again" : "▶ Send through the router"; }
+function flowGo(i) { F.step = Math.max(0, Math.min(flowSteps().length - 1, i)); F.moved = true; renderFlow(); }
+function flowPlay() {
+  flowStop(); if (!S.seq.length) return;
+  if (F.step >= flowSteps().length - 1) F.step = 0;
+  $("fplay").textContent = "❚❚ Pause";
+  F.timer = setInterval(() => { if (F.step >= flowSteps().length - 1) { flowStop(); return; } F.step++; F.moved = true; renderFlow(); }, 3200);
+  renderFlow();
+}
+function wireFlow() {
+  $("fback").addEventListener("click", () => { flowStop(); flowGo(F.step - 1); });
+  $("fnext").addEventListener("click", () => { flowStop(); flowGo(F.step + 1); });
+  $("fplay").addEventListener("click", () => (F.timer ? flowStop() : flowPlay()));
+  $("fmsg").addEventListener("click", () => { flowStop(); step(1); });
+  $("oneprev").addEventListener("click", () => { flowStop(); step(-1); });
+  $("onewrite").addEventListener("click", (e) => { e.preventDefault(); setView("custom"); });
+  $("routemode").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const one = b.dataset.v === "one";
+    for (const x of $("routemode").children) x.setAttribute("aria-pressed", String(x === b));
+    $("mode-one").classList.toggle("hide", !one); $("mode-all").classList.toggle("hide", one);
+    $("routehint").innerHTML = one
+      ? "Pick a request, press <b>Send through the router</b>, and watch each step: what the router reads, what it decides, which model answers and whether the answer is right."
+      : "Press <b>Play</b> to send every held-out request of the dataset through the router, one after the other. The totals add up as it goes; the card below shows the current request.";
+    if (one) stop(); else flowStop();
+  });
+}
+function clipText(t, n) { return t.length > n ? t.slice(0, n) + "…" : t; }
+function probBars(it, d) {
+  const cats = Object.keys(it.probs).sort((a, b) => it.probs[b] - it.probs[a]);
+  const bars = cats.map((c) => {
+    const row = h("div", { class: "pbar" + (c === it.category ? " top" : "") }, h("code", {}, c), h("span", { class: "t" }, h("i", { "data-w": 100 * it.probs[c] })), h("b", {}, it.probs[c].toFixed(2)));
+    return row;
+  });
+  requestAnimationFrame(() => document.querySelectorAll("#flow .pbar i").forEach((i) => { i.style.width = i.dataset.w + "%"; }));
+  return bars;
+}
+function policyBody(it, d) {
+  if (it.why === "unknown_category") return h("p", { class: "why" }, "This label is not in the frozen policy, so the request goes to the strongest model (Opus).");
+  if (S.router === "v1" || S.router === "v2") {
+    const pi = it.policy_info, tier = pi && TIER[pi.policy] || (pi && pi.policy);
+    return h("div", {}, h("p", { class: "why" }, `The tier map was fixed on dev data. For ${it.category} it says ${tier}.${pi && pi.reason ? " Reason recorded when it was frozen: " + pi.reason + "." : ""}${evidenceLine(pi)}`),
+      S.router === "v2" ? h("p", { class: "why" }, "v2 sends a category to Opus only if Opus beat Luna there by more than max(1, 5% of the category) on dev.") : null);
+  }
+  if (it.why === "thin_category") return h("p", { class: "why" }, `Fewer than 5 dev requests fell in ${it.category}, so the rule uses the dataset-level choice (${SHORT[d.dataset_level_choice]}).`);
+  const sc = it.scores;
+  return h("div", {}, h("p", { class: "why" }, d.lambda == null
+      ? "Score = accuracy points gained over Luna on dev. Cost is not counted at λ = ∞. Ties go to the cheaper model."
+      : `Score = accuracy points gained over Luna on dev, minus extra cost converted to points at λ = ${lamText(d.lambda)} per 1,000 answers per point. The highest score wins; ties go to the cheaper model.`),
+    sc ? h("div", { class: "scores" }, ...ARMS.map((a) => h("div", { class: it.chosen === a ? "win" : "" }, SHORT[a], h("b", {}, sgn(sc[a], 2)), a === "luna" ? "baseline" : "score"))) : null);
+}
+function flowBody(key, it, d) {
+  const dc = d.decider, c = usedAns(it), o = it.answers.opus;
+  if (key === "arrive") return h("p", { class: "why" }, `The request above (${it.id}) reaches the router. The router gets its text and nothing else: no dataset name, no reference answer. The reference answer is used only at the end, to score the model's answer.`);
+  if (key === "fixed") return h("div", {}, h("p", { class: "why" }, "Static does not read the request and has no Decider. The model was fixed per dataset on dev data only."), h("p", { class: "why" }, d.version_info.rule), h("div", {}, "Fixed model: ", chip(it.chosen)));
+  if (key === "inputs") {
+    const defs = Object.entries(dc.criteria).map(([k, v]) => h("details", k === it.category ? { open: "", class: "hit" } : {}, h("summary", {}, k), h("p", {}, v)));
+    return h("div", {}, h("p", { class: "why" }, "Three inputs, and nothing else. The category definitions were derived once from dev prompts and locked with a hash before any held-out item was labelled."),
+      h("div", { class: "fgrid" },
+        h("div", {}, h("h5", {}, "1 · The message"), h("pre", { class: "txt" }, clipText(it.prompt, 300))),
+        h("div", { class: "defs" }, h("h5", {}, "2 · Category definitions (frozen)"), ...defs),
+        h("div", {}, h("h5", {}, "3 · The question"), h("code", {}, dc.question || ""), h("p", { class: "small" }, `Definitions: ${dc.file}${dc.criteria_sha256 ? " · sha256 " + dc.criteria_sha256.slice(0, 12) + "…" : ""}`)),
+        h("div", { class: "never" }, h("h5", {}, "Never enters"), h("ul", {}, ...NEVER.map((x) => h("li", {}, x))))));
+  }
+  if (key === "output") {
+    const kids = [h("p", { class: "why" }, "The Decider ranks the categories and returns the top label with its confidence. It runs before any answer exists, so it cannot know whether an answer will be right.")];
+    if (it.probs) {
+      const ranked = Object.entries(it.probs).sort((a, b) => b[1] - a[1]);
+      kids.push(...probBars(it, d));
+      if (ranked.length > 1 && ranked[0][1] - ranked[1][1] < 0.15) kids.push(h("div", { class: "callout soft" }, `Close call: ${ranked[0][0]} (${ranked[0][1].toFixed(2)}) against ${ranked[1][0]} (${ranked[1][1].toFixed(2)}). Routing follows whichever label ranks first.`));
+    } else kids.push(h("div", {}, h("span", { class: "chip" }, it.category), h("span", { class: "small" }, "  confidence " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "The v1 routed run recorded only the label and its confidence, not a score for every category."));
+    const def = dc.criteria[it.category];
+    if (def) kids.push(h("p", { class: "small" }, h("b", {}, it.category + ": "), def));
+    kids.push(h("p", { class: "small" }, "v1, v2 and v3 route on the label only. The confidence is recorded and shown, but no rule reads it."));
+    return h("div", {}, ...kids);
+  }
+  if (key === "policy") return h("div", {}, policyBody(it, d), h("div", { style: "margin-top:8px" }, "Chosen: ", chip(it.chosen)));
+  return h("div", {}, h("p", { class: "why" }, `${NAME[it.chosen]} answered. Cost ${usd(c.usd)} · latency ${ms(c.ms)}. Scored against the reference: `, verdict(c.pass)),
+    h("p", { class: "small" }, it.chosen === "opus" ? "This went to Opus, the same as the always-Opus baseline." : `Always-Opus on this request: ${usd(o.usd)}, ${o.pass ? "correct" : "wrong"}.`));
+}
+/* The request as a person would read it: the customer message or the question, without the dataset's instructions. */
+function keyText(p) {
+  const m = p.match(/\nMessage: ([\s\S]*?)(\n\n|$)/) || p.match(/Question: ([\s\S]*?)(\n\n(End|Answer)|$)/);
+  return clipText((m ? m[1] : p).trim(), 420);
+}
+const STAGE = {  // what each step says, and which panels it lights up
+  arrive: { on: ["req"], t: () => "The request arrives", d: (it, d) => `A held-out request from ${d.label}. The router gets this text and nothing else.` },
+  defs: { on: ["defs", "dec"], t: () => "Frozen category definitions", d: (it, d) => `${Object.keys(d.decider.criteria).length} categories for ${d.label}, derived from dev prompts and locked with a hash before any held-out request was labelled.` },
+  question: { on: ["q", "dec"], t: () => "The same question every time", d: () => "The Decider gets the request text, the definitions and this fixed question." },
+  decider: { on: ["dec", "never"], t: () => "The Decider runs", d: () => "A small local model. It writes no text and never sees the items on the right." },
+  scores: { on: ["scores", "dec"], t: () => "It scores every category", d: (it) => it.probs ? "One probability per category, before any model has answered." : "The v1 run recorded only the winning label and its confidence." },
+  output: { on: ["out", "dec"], t: () => "It returns one label", d: (it) => `${it.category}, confidence ${it.confidence == null ? "n/a" : it.confidence.toFixed(2)}. The rule uses the label; the confidence is logged only.` },
+  policy: { on: ["pol"], t: () => "The frozen rule picks a model", d: (it) => `The rule was fixed on dev data. For ${it.category} it says ${SHORT[it.chosen]}.` },
+  fixed: { on: ["pol", "dec"], t: () => "The fixed model for this dataset", d: (it, d) => `Static reads nothing: every ${d.label} request goes to ${SHORT[it.chosen]}.` },
+  answer: { on: ["res"], t: () => "The model answers, and the answer is scored", d: (it) => { const c = usedAns(it); return `${SHORT[it.chosen]} answered: ${c.pass ? "correct" : "wrong"}, ${usd(c.usd)}.`; } },
+};
+/* What the Decider (or the static router) is doing at each step, shown inside its box. */
+function subSteps(key, it, d) {
+  const n = d.decider ? Object.keys(d.decider.criteria).length : 0;
+  const list = S.router === "static"
+    ? [["arrive", "Receive the request"], ["fixed", `Look up the model fixed for ${d.label}`], ["answer", `Send it to ${SHORT[it.chosen]}`]]
+    : [["arrive", "Receive the request text"], ["defs", `Load the ${n} frozen definitions`], ["question", "Ask the fixed question"],
+       ["decider", "Compare the text with each definition"], ["scores", "Score every category"], ["output", `Return the top label: ${it.category}`]];
+  const order = flowSteps(), here = order.indexOf(key);
+  const done = here >= order.indexOf("policy") && S.router !== "static";
+  const lis = list.map(([k, txt]) => {
+    const i = order.indexOf(k), state = done || i < here ? "done" : i === here ? "cur" : "todo";
+    return h("li", { class: state }, h("span", { class: "mk", "aria-hidden": "true" }, state === "done" ? "✓" : state === "cur" ? "▶" : "·"), txt);
+  });
+  if (done) lis.push(h("li", { class: "cur" }, h("span", { class: "mk", "aria-hidden": "true" }, "→"), "Label handed to the rule"));
+  return h("ol", { class: "substeps" }, ...lis);
+}
+/* The request as a record that fills in as it moves through the router. */
+function reqState(key, it) {
+  const order = flowSteps(), at = (k) => order.indexOf(k) >= 0 && order.indexOf(key) >= order.indexOf(k), stat = S.router === "static";
+  const status = stat ? { arrive: "received", fixed: "routed", answer: "answered and scored" }[key]
+    : { arrive: "received", defs: "classifying", question: "classifying", decider: "classifying", scores: "classifying", output: "classified", policy: "routed", answer: "answered and scored" }[key];
+  const c = usedAns(it);
+  const fields = [
+    ["Status", status, false],
+    ...(stat ? [] : [["Category", at("output") ? it.category + (it.confidence == null ? "" : ` (${it.confidence.toFixed(2)})`) : null, key === "output"]]),
+    ["Model", at(stat ? "fixed" : "policy") ? SHORT[it.chosen] : null, key === (stat ? "fixed" : "policy")],
+    ["Verdict", at("answer") ? (c.pass ? "correct" : "wrong") : null, key === "answer", at("answer") ? (c.pass ? "pass" : "fail") : ""],
+    ["Cost", at("answer") ? usd(c.usd) : null, key === "answer"],
+  ];
+  return h("dl", { class: "reqstate", "aria-label": "State of the request" }, ...fields.map(([k, v, hot, tone]) =>
+    h("div", { class: "rs" + (v == null ? " pending" : "") + (hot && v != null ? " hot" : "") + (tone ? " " + tone : "") }, h("dt", {}, k), h("dd", {}, v == null ? "—" : v))));
+}
+function renderFlow() {
+  const box = $("flow"), d = S.data;
+  if (!d || d.router !== S.router) { box.replaceChildren(h("p", { class: "small" }, "Loading…")); return; }
+  if (!S.seq.length) { box.replaceChildren(h("p", { class: "small" }, "No request matches this filter.")); $("fpos").textContent = ""; $("onetext").textContent = ""; return; }
+  const it = S.seq[S.k], steps = flowSteps();
+  const changed = F.itemId !== it.id || F.router !== S.router;
+  F.itemId = it.id; F.router = S.router;
+  $("onemeta").textContent = `A held-out request from ${d.label} (${it.id}), sent through ${ver(S.router).label}.`;
+  $("onetext").textContent = keyText(it.prompt);
+  $("fpos").textContent = `${S.k + 1} of ${S.seq.length}`;
+  if (F.auto) { F.auto = false; F.step = 0; flowPlay(); return; }
+  if (changed && !F.timer) F.step = 0;
+  F.step = Math.min(F.step, steps.length - 1);
+  const key = steps[F.step], st = STAGE[key];
+  const seen = new Set(steps.slice(0, F.step).flatMap((k) => STAGE[k].on)), cur = new Set(st.on);
+  const panel = (id, title, ...kids) => h("div", { class: "sp " + (cur.has(id) ? "cur" : seen.has(id) ? "done" : "todo"), "data-p": id }, h("h5", {}, title), ...kids);
+  const dc = d.decider, c = usedAns(it), o = it.answers.opus, isStatic = S.router === "static";
+  const dots = h("div", { class: "dots", "aria-hidden": "true" }, ...steps.map((_, i) => h("span", { class: i < F.step ? "done" : i === F.step ? "cur" : "" })));
+  const cap = h("div", { class: "stagecap" }, h("div", { class: "stagecap-top" }, h("span", { class: "eyebrow" }, `Step ${F.step + 1} of ${steps.length}`), dots), h("p", {}, h("b", {}, st.t(it, d) + ". "), st.d(it, d)));
+  const req = panel("req", "1 · Request text", h("p", { class: "quote" }, "“" + keyText(it.prompt) + "”"),
+    h("details", {}, h("summary", {}, "Full prompt as sent"), h("pre", { class: "txt" }, it.prompt)));
+  const result = panel("res", "Result",
+    h("div", { class: "res-head" }, chip(it.chosen), " answered ", verdict(c.pass)),
+    h("p", { class: "small" }, `Cost ${usd(c.usd)} · ${ms(c.ms)}` + (it.chosen === "opus" ? " · same as always-Opus" : ` · always-Opus: ${usd(o.usd)}, ${o.pass ? "correct" : "wrong"}`)),
+    c.text ? h("pre", { class: "txt short" }, clipText(c.text, 400)) : null,
+    it.reference ? h("p", { class: "small" }, "Reference answer: ", h("code", {}, clipText(String(it.reference), 120))) : null);
+  let grid;
+  if (isStatic) {
+    grid = h("div", { class: "stage stage-static" }, req,
+      panel("dec", "Router", h("div", { class: "decbox" }, h("b", {}, "Static"), h("span", {}, "no Decider, no category")), subSteps(key, it, d)),
+      panel("pol", "Fixed mapping (set on dev)", h("p", {}, `${d.label} → `, chip(it.chosen)), h("p", { class: "small" }, d.version_info.rule || "")), result);
+  } else {
+    const defs = Object.entries(dc.criteria).map(([k, v]) => h("div", { class: "def" + ((seen.has("out") || cur.has("out")) && k === it.category ? " hit" : "") }, h("code", {}, k), " ", h("span", {}, clipText(v, 140))));
+    const probs = it.probs ? Object.entries(it.probs).sort((a, b) => b[1] - a[1]).map(([k, v]) => h("div", { class: "pbar" + (k === it.category ? " top" : "") }, h("code", {}, k), h("span", { class: "t" }, h("i", { style: "width:" + Math.round(v * 100) + "%" })), h("b", {}, v.toFixed(2))))
+      : [h("p", { class: "small" }, "Not recorded for v1: only the label and its confidence.")];
+    const pol = d.policy && typeof d.policy === "object" ? Object.entries(d.policy) : [];
+    grid = h("div", { class: "stage" },
+      h("div", { class: "col" }, req,
+        panel("defs", "2 · Category definitions (frozen)", ...defs, h("p", { class: "small" }, dc.file + (dc.criteria_sha256 ? " · sha256 " + dc.criteria_sha256.slice(0, 12) + "…" : ""))),
+        panel("q", "3 · Question", h("code", {}, dc.question || ""))),
+      h("div", { class: "col mid" }, panel("dec", "", h("div", { class: "decbox" }, h("b", {}, "Decider"), h("span", {}, "small local model · writes no text")), subSteps(key, it, d))),
+      h("div", { class: "col" },
+        panel("never", "Never enters", h("ul", { class: "never" }, ...NEVER.map((x) => h("li", {}, x)))),
+        panel("scores", "Scores", ...probs),
+        panel("out", "Output", h("p", {}, h("span", { class: "chip" }, it.category), " ", h("span", { class: "chip" }, "conf " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "Routing uses the label. Confidence is logged only."))),
+      h("div", { class: "row2" },
+        panel("pol", "Policy table (fixed on dev)", h("table", { class: "cmp poltab" }, h("tbody", {}, ...pol.map(([k, m]) => h("tr", { class: k === it.category ? "sel" : "" }, h("td", {}, h("code", {}, k)), h("td", {}, chip(m)))))),
+          h("details", {}, h("summary", {}, "Why this model"), policyBody(it, d))),
+        result));
+  }
+  box.replaceChildren(h("div", { class: "stagehead" }, cap, reqState(key, it)), grid);
+  if (F.moved) {  // bring the lit panel into view when it is off screen; never on first render
+    F.moved = false;
+    const el = [...grid.querySelectorAll(".sp.cur")].find((x) => x.dataset.p !== "dec") || grid.querySelector(".sp.cur");
+    if (el) { const r = el.getBoundingClientRect(); if (r.top < 200 || r.bottom > innerHeight) el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+  }
+  if (!F.timer) $("fplay").textContent = F.step > 0 ? "▶ Send it again" : "▶ Send through the router";
 }
 
 /* ---------------------------------------------------------------- dial */
@@ -286,7 +520,7 @@ function renderTable() {
       h("td", {}, pct(r.arms.opus.accuracy)), h("td", {}, pct(r.arms.sonnet.accuracy)), h("td", {}, pct(r.arms.luna.accuracy)),
       h("td", { class: sv > 0 ? "pos" : sv < 0 ? "neg" : "" }, sv > 0 ? sv.toFixed(1) + "% saved" : sv < 0 ? Math.abs(sv).toFixed(1) + "% more" : "same"),
       h("td", {}, mixBar(r.mix), h("span", { class: "ci" }, `${r.mix.luna} / ${r.mix.sonnet} / ${r.mix.opus}`)));
-    tr.addEventListener("click", async () => { S.ds = r.dataset; $("dssel").value = r.dataset; writeHash(); renderTable(); await loadItems(); $("replay").scrollIntoView(); });
+    tr.addEventListener("click", async () => { S.ds = r.dataset; $("dssel").value = r.dataset; writeHash(); renderTable(); await loadItems(); setView("route"); requestAnimationFrame(() => $("replay").scrollIntoView()); });
     return tr;
   });
   const P = cur().pooled, ov = S.ov.pooled_arms;
@@ -299,7 +533,7 @@ function renderTable() {
 /* ---------------------------------------------------------------- replay */
 const curQuery = () => `/api/items?ds=${S.ds}&router=${S.router}` + (isV3() ? `&source=${S.source}&point=${S.point}` : "");
 async function loadItems() {
-  stop();
+  stop(); if (P.key !== pQuery()) pLoad();
   $("reqcard").replaceChildren(h("div", { class: "small" }, "Loading requests…"));
   const q = curQuery();
   let data;
@@ -375,11 +609,11 @@ function renderItem() {
   const fr = S.ov.datasets.find((x) => x.id === S.ds);
   const rl = d.router_label;
   $("setting").textContent = isV3()
-    ? `${d.label} · ${rl} · ${S.source === "gold" ? "gold-tuned" : "judge-tuned"} rule at ${S.point} (λ = ${lamText(d.lambda)}) · router hash ${fr.router_sha256.slice(0, 12)}… · change the setting in section 3`
+    ? `${d.label} · ${rl} · ${S.source === "gold" ? "gold-tuned" : "judge-tuned"} rule at ${S.point} (λ = ${lamText(d.lambda)}) · router hash ${fr.router_sha256.slice(0, 12)}… · change the dial in the Results tab`
     : `${d.label} · ${rl} · one frozen operating point · config hash ${(d.version_info.sha256 || "").slice(0, 12)}…`;
   if (!S.seq.length) {
     $("reqcard").replaceChildren(h("div", { class: "small" }, "No requests match this filter at this setting."));
-    $("pipe").replaceChildren(); $("tally").replaceChildren(); return;
+    $("pipe").replaceChildren(); $("tally").replaceChildren(); renderFlow(); return;
   }
   const it = S.seq[S.k], c = usedAns(it), o = it.answers.opus;
   $("reqcard").replaceChildren(
@@ -409,7 +643,7 @@ function renderItem() {
     h("details", {}, h("summary", {}, "Show all three models' cached answers"),
       h("div", { class: "three" }, ...ARMS.map((a) => { const x = it.answers[a]; return h("div", { class: "card" }, chip(a), " ", verdict(x.pass), h("div", { class: "small" }, `${usd(x.usd)} · ${ms(x.ms)}`), h("pre", { class: "txt" }, x.text)); })))));
   $("pipe").replaceChildren(s1, s2, s3, s4);
-  renderTally();
+  renderTally(); renderFlow();
 }
 
 function renderTally() {
@@ -433,6 +667,7 @@ async function refreshLive() { try { S.live = await api("/api/live/status"); } c
 function renderPill() {
   const p = $("modepill"), L = S.live || {};
   p.className = "pill" + (S.mode === "live" ? (L.armed ? " armed" : " live") : "");
+  p.classList.toggle("hide", S.mode !== "live"); $("modehelp").classList.toggle("hide", S.mode !== "live");  // the switch already says Recorded · $0
   p.textContent = S.mode !== "live" ? "RECORDED · $0" : L.armed ? `LIVE · ${money(L.spent)} of ${money(L.cap)} used` : "LIVE · not armed";
   $("modehelp").textContent = S.mode !== "live"
     ? "Replaying answers that Luna, Sonnet and Opus already gave. No AWS account needed and nothing is sent anywhere."
@@ -660,7 +895,7 @@ function niceStep(range, target = 5) {
 function jump(e) {
   if (!e.version) return;
   S.router = e.version; if (e.point) S.point = e.point;
-  syncSegs(); applyVersion(); setTab("router", true); loadItems(); window.scrollTo(0, 0);
+  T.step = STEP_OF[S.router] || T.step; syncSegs(); applyVersion(); setView("route"); renderTalk(); loadItems();
 }
 function renderCompare() {
   if (!S.ov) return;
@@ -747,7 +982,191 @@ function wireCompare() {
     const b = e.target.closest("button"); if (!b) return;
     S.source = b.dataset.v; syncSegs(); writeHash(); renderCompare();
     if (isV3()) { renderDial(); await loadItems(); }
+    else if (P.key !== pQuery()) pLoad();
   });
+}
+
+/* ---------------------------------------------------------------- v3+: the online feedback loop (a simulation) */
+const P = { scen: "shift", tol: "5", err: "0", data: null, k: 0, timer: null, key: "", error: null };
+const PCOL = { v3: "var(--routed)", plus: "var(--c-static)", opus: "var(--opus)" };
+const PLAB = { v3: "v3 (frozen)", plus: "v3+ (feedback loop)", opus: "Always Opus" };
+const pQuery = () => `/api/v3plus?ds=${S.ds}&source=${S.source}&point=${S.point}&scenario=${P.scen}&tol=${P.tol}&err=${P.err}`;
+function pStop() { if (P.timer) clearInterval(P.timer); P.timer = null; const b = $("pplay"); if (b) b.textContent = "▶ Play"; }
+function pStart() {
+  if (!P.data) return;
+  const last = P.data.windows.length;
+  if (P.k >= last) P.k = 1;
+  $("pplay").textContent = "❚❚ Pause"; renderV3plus();
+  P.timer = setInterval(() => { P.k = Math.min(last, P.k + 1); renderV3plus(); if (P.k >= last) pStop(); }, 700);
+}
+async function pLoad() {
+  pStop();
+  const q = pQuery(); P.key = q; P.error = null;
+  $("pout").replaceChildren(h("div", { class: "small" }, "Loading…"));
+  try { const d = await api(q); if (q !== P.key) return; P.data = d; P.k = d.windows.length; }
+  catch (e) { if (q !== P.key) return; P.data = null; P.error = e.message; }
+  renderV3plus();
+}
+function wireV3plus() {
+  $("pscen").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    P.scen = b.dataset.v; syncP(); pLoad();
+  });
+  $("ptol").addEventListener("change", (e) => { P.tol = e.target.value; pLoad(); });
+  $("perr").addEventListener("change", (e) => { P.err = e.target.value; pLoad(); });
+  $("pplay").addEventListener("click", () => { P.timer ? pStop() : pStart(); });
+  $("preset").addEventListener("click", () => { pStop(); if (P.data) P.k = 1; renderV3plus(); });
+  syncP();
+}
+function syncP() { for (const x of $("pscen").children) x.setAttribute("aria-pressed", x.dataset.v === P.scen); $("ptol").value = P.tol; $("perr").value = P.err; }
+function pChart(d, k, series, ylab, fmt, bounds) {
+  const NS = "http://www.w3.org/2000/svg", W = 520, H = 250, m = { l: 56, r: 14, t: 12, b: 38 };
+  const n = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const [kk, v] of Object.entries(a)) e.setAttribute(kk, v); if (txt != null) e.textContent = txt; return e; };
+  const all = d.windows.flatMap((w) => Object.keys(PCOL).map((s) => series(w)[s]));
+  let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < 1e-9) { lo -= .01; hi += .01; }
+  const pad = (hi - lo) * .08;
+  lo = bounds ? Math.max(bounds[0], lo - pad) : lo - pad;
+  hi = bounds ? Math.min(bounds[1], hi + pad) : hi + pad;
+  if (hi - lo < 1e-9) { hi = lo + .01; }
+  const X = (end) => m.l + (end / d.n) * (W - m.l - m.r), Y = (v) => H - m.b - ((v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const svg = n("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": ylab + " per window of " + d.window + " requests, " + Object.keys(PCOL).map((s) => PLAB[s] + " " + fmt(series(d.windows[k - 1])[s])).join(", ") + ", after " + d.windows[k - 1].end + " of " + d.n });
+  for (let i = 0; i <= 4; i++) { const v = lo + (i / 4) * (hi - lo); svg.append(n("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: "axis" }), n("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end" }, fmt(v))); }
+  svg.append(n("text", { x: (W + m.l) / 2, y: H - 6, "text-anchor": "middle" }, "Requests seen (window of " + d.window + ")"));
+  for (const mv of d.moves) if (mv.at <= d.windows[k - 1].end) svg.append(n("line", { x1: X(mv.at), x2: X(mv.at), y1: m.t, y2: H - m.b, stroke: "var(--sonnet)", "stroke-dasharray": "2 3" }));
+  const dash = { v3: "", plus: "", opus: "4 3" };
+  for (const s of Object.keys(PCOL)) {
+    const shown = d.windows.slice(0, k);
+    const pts = shown.map((w) => X(w.end) + "," + Y(series(w)[s])).join(" ");
+    svg.append(n("polyline", { points: pts, fill: "none", stroke: PCOL[s], "stroke-width": s === "plus" ? 2.6 : 1.8, "stroke-dasharray": dash[s], opacity: s === "plus" ? 1 : .85 }));
+    const tip = shown[shown.length - 1];
+    svg.append(n("circle", { cx: X(tip.end), cy: Y(series(tip)[s]), r: s === "plus" ? 4 : 3, fill: PCOL[s] }));
+  }
+  return svg;
+}
+function renderV3plus() {
+  const out = $("pout");
+  if (P.error) { out.replaceChildren(h("div", { class: "small" }, "Could not load: " + P.error)); $("pstatus").textContent = "v3+ simulation could not load."; return; }
+  const d = P.data; if (!d) return;
+  const k = Math.max(1, Math.min(d.windows.length, P.k)), w = d.windows[k - 1], seen = w.end, done = k === d.windows.length;
+  const moves = d.moves.filter((m) => m.at <= seen);
+  if (done) $("pstatus").textContent = `v3+ simulation, ${d.label}, ${d.scenario === "shift" ? "drifting" : "steady"} traffic: ${d.n} requests, ${d.moves.length} ladder move${d.moves.length === 1 ? "" : "s"}.`;  // announced once, not every frame
+  const accSoFar = (s) => d.windows.slice(0, k).reduce((a, x) => a + x.acc[s] * x.n, 0) / seen;
+  const stats = h("div", { class: "stats" },
+    ...Object.keys(PCOL).map((s) => stat(PLAB[s], pct(accSoFar(s)), "accuracy so far · cost " + usd(w.cum_usd[s]))),
+    stat("Ladder moves", String(moves.length), `after ${seen} of ${d.n} requests`));
+  const charts = h("div", { class: "grid g2" },
+    h("div", {}, h("h3", {}, "Accuracy per window"), pChart(d, k, (x) => x.acc, "Accuracy", (v) => (100 * v).toFixed(0) + "%", [0, 1])),
+    h("div", {}, h("h3", {}, "Cumulative answer cost"), pChart(d, k, (x) => x.cum_usd, "Cumulative cost", (v) => usd(v), [0, Infinity])));
+  const legend = h("div", { class: "legend small" }, ...Object.keys(PCOL).map((s) => h("span", { style: "--c:" + PCOL[s] }, PLAB[s])), h("span", { style: "--c:var(--sonnet)" }, "dotted line: a ladder move"));
+  const floorOf = (cat) => (d.floors[cat] != null ? pct(d.floors[cat]) : d.params && d.params.default_floor != null ? pct(d.params.default_floor) : "n/a");
+  const mvTable = moves.length ? h("table", { class: "cmp" }, h("thead", {}, h("tr", {}, ...["Category", "Move", "Why", "Judged quality", "Floor", "At request"].map((t) => h("th", {}, t)))),
+    h("tbody", {}, ...moves.map((m) => h("tr", {}, h("td", {}, m.category), h("td", {}, chip(m.from), " → ", chip(m.to)), h("td", {}, m.why), h("td", {}, pct(m.quality)), h("td", {}, floorOf(m.category)), h("td", {}, m.at))))) : h("p", { class: "small" }, "No category has moved yet.");
+  const t = d.totals, row = (s) => h("tr", {}, h("td", {}, PLAB[s]), h("td", {}, pct(t[s].acc)), h("td", {}, pct(t[s].acc_late)), h("td", {}, usd(t[s].usd)), h("td", {}, usd(t[s].usd_late)));
+  const totals = h("table", { class: "cmp" }, h("caption", { class: "small" }, "Whole stream of " + d.n + " requests" + (done ? "" : " (shown in full; the charts above are still playing)")),
+    h("thead", {}, h("tr", {}, ...["", "Accuracy", "Accuracy, last half", "Cost", "Cost, last half"].map((x) => h("th", {}, x)))), h("tbody", {}, ...Object.keys(PCOL).map(row)));
+  const cats = h("table", { class: "cmp" }, h("caption", { class: "small" }, "Per category, at the end of the stream"),
+    h("thead", {}, h("tr", {}, ...["Category", "Requests", "Judged", "Start", "End"].map((x) => h("th", {}, x)))),
+    h("tbody", {}, ...d.by_category.map((c) => h("tr", {}, h("td", {}, c.category), h("td", {}, c.requests), h("td", {}, c.judged), h("td", {}, chip(c.start)), h("td", {}, chip(c.final))))));
+  out.replaceChildren(
+    h("div", { class: "callout warn" }, h("b", {}, "Direction, not a held-out result. "), "Judge cost is not counted, and ", d.judge, ", which is an upper bound on a real judge. ",
+      `${d.judged} of ${d.n} requests were judged, ${d.explored} explored a cheaper model and ${d.bumped} were bumped up on low Decider confidence.`),
+    h("p", { class: "small" }, `${d.label}, ${d.source === "gold" ? "gold-tuned" : "judge-tuned"} v3 at ${d.point}. Floor: Opus's dev pass rate in each category minus ${d.tolerance_pp} points.`),
+    stats, charts, legend, h("h3", {}, "Ladder moves"), mvTable, h("h3", {}, "Totals"), totals, cats,
+    h("ul", { class: "small" }, ...d.notes.map((x) => h("li", {}, x))));
+}
+
+/* ---------------------------------------------------------------- the talk in order */
+const T = { data: null, step: "baseline", online: null };
+const LIVE_LABEL = { static: "Per-dataset static (hindsight)", v1: "v1", v2: "v2", v3_L50: "v3 at L50", v3_L80: "v3 at L80", cascade: "Cascade", cascade_online: "Cascade, online loop (B)", v3_online: "v3, online loop (B)" };
+const JUDGE_INCLUDED = new Set(["cascade_online", "v3_online"]);
+async function loadTalk() {
+  try { T.data = await api("/api/talk"); } catch (e) { $("tcard").replaceChildren(h("p", { class: "small" }, "Could not load: " + e.message)); return; }
+  const hs = new URLSearchParams(location.hash.replace(/^#/, "")).get("step");
+  if (hs && T.data.steps.some((s) => s.id === hs)) T.step = hs;
+  $("talkmenu").replaceChildren(...T.data.steps.map((s) => h("li", {}, h("a", { href: "#view=talk&step=" + s.id, "data-step": s.id, onclick: (e) => { e.preventDefault(); goTalk(s.id); } },
+    h("span", { class: "n" }, s.n ?? ""), h("span", {}, s.title.split(":")[0], STEP_OF[s.id] ? h("span", { class: "sub" }, VDESC[s.id][1]) : null)))));
+  renderTalk(); setView(S.view, false);
+}
+async function goTalk(id) {
+  const s = T.data.steps.find((x) => x.id === id); if (!s) return;
+  T.step = id; setView("talk"); renderTalk();
+  if (s.router && ver(s.router).available && s.router !== S.router) { S.router = s.router; syncSegs(); applyVersion(); writeHash(); await loadItems(); }
+}
+function figRows(d, keys, baselineOnly = false) {
+  const f = d.figures;
+  const fullRef = Object.values(f).find((r) => r && r.complete) || Object.values(f)[0];
+  if (baselineOnly) {
+    if (!fullRef) return null;
+    const rows = [h("tr", {}, h("td", {}, "Always Opus (recorded)"), h("td", {}, pct(fullRef.opus_acc)), h("td", {}, usd(fullRef.opus_usd)),
+      h("td", {}, "baseline"), h("td", {}, "baseline"), h("td", {}, mixBar({ luna: 0, sonnet: 0, opus: fullRef.n }), h("span", { class: "ci" }, `0 / 0 / ${fullRef.n}`)), h("td", {}, fullRef.n))];
+    return h("table", { class: "cmp" }, h("caption", { class: "small" }, d.figure_note),
+      h("thead", {}, h("tr", {}, ...["Router", "Accuracy", "Cost", "vs Opus", "Cost vs Opus", "Mix L / S / O", "Items"].map((x) => h("th", {}, x)))), h("tbody", {}, ...rows));
+  }
+  let base = null;
+  const rows = keys.filter((k) => f[k]).map((k) => {
+    const r = f[k], dp = 100 * (r.acc - r.opus_acc), cheap = 100 * (r.opus_usd - r.usd) / r.opus_usd;
+    if (!base || r.complete) base = r;
+    const inclJudges = JUDGE_INCLUDED.has(k);
+    const label = [LIVE_LABEL[k] || k, inclJudges ? h("span", { class: "tag", title: "Run total includes Opus + Sol judging cost on every answer" }, "incl. judges") : null];
+    const itemsCell = r.complete ? String(r.n) : `${r.n} (incomplete; vs Opus on same ${r.n})`;
+    return h("tr", {}, h("td", {}, ...label), h("td", {}, pct(r.acc)), h("td", {}, usd(r.usd)), h("td", {}, sgn(dp) + " pts"),
+      h("td", {}, cheap >= 0 ? cheap.toFixed(1) + "% cheaper" : Math.abs(cheap).toFixed(1) + "% dearer"), h("td", {}, mixBar(r.mix), h("span", { class: "ci" }, `${r.mix.luna} / ${r.mix.sonnet} / ${r.mix.opus}`)),
+      h("td", {}, itemsCell));
+  });
+  if (!rows.length) return null;
+  rows.unshift(h("tr", {}, h("td", {}, "Always Opus (recorded)"), h("td", {}, pct(base.opus_acc)), h("td", {}, usd(base.opus_usd)), h("td", {}, "baseline"), h("td", {}, "baseline"),
+    h("td", {}, mixBar({ luna: 0, sonnet: 0, opus: base.n }), h("span", { class: "ci" }, `0 / 0 / ${base.n}`)), h("td", {}, base.n)));
+  return h("table", { class: "cmp" }, h("caption", { class: "small" }, d.figure_note),
+    h("thead", {}, h("tr", {}, ...["Router", "Accuracy", "Cost", "vs Opus", "Cost vs Opus", "Mix L / S / O", "Items"].map((x) => h("th", {}, x)))), h("tbody", {}, ...rows));
+}
+function onlineCard(o) {
+  if (!o || !o.available) return h("p", { class: "small" }, (o && o.reason) || "The recorded online run is not available.");
+  return h("div", {}, h("h3", {}, "B, online: the recorded run (not a simulation)"),
+    ...o.routers.map((r) => h("div", { class: "card inner" },
+      h("b", {}, LIVE_LABEL[r.online]), h("p", { class: "small" }, "Rule: " + r.rule + "."),
+      h("div", { class: "stats" }, stat("Accuracy", pct(r.online_row.acc), "same items, offline: " + pct(r.offline_row.acc)),
+        stat("Cost, answers only", usd(r.answers_usd), "offline: " + usd(r.offline_row.usd)), stat("Cost, judges", usd(r.judge_usd), "the run total is " + usd(r.online_row.usd)),
+        stat("Policy changes", String(r.events), Object.entries(r.moves).slice(0, 3).map(([k, v]) => k + ": " + v).join(" · ")),
+        stat("Judges agree", pct(r.judges_agree), "agreed pass rate " + pct(r.agreed_pass) + " · gold " + pct(r.gold_pass))))),
+    h("ul", { class: "small" }, ...o.notes.map((x) => h("li", {}, x))));
+}
+async function renderTalk() {
+  const d = T.data; if (!d) return;
+  const i = d.steps.findIndex((x) => x.id === T.step), s = d.steps[i];
+  const lam = s.id === "v3" ? " L50 is λ = $" + d.lambdas.L50.toFixed(2) + ", L80 is λ = $" + d.lambdas.L80.toFixed(2) + " per 1,000 answers per accuracy point." : "";
+  const acts = [];
+  if (s.boards.length) acts.push(h("button", { class: "btn", type: "button", "aria-haspopup": "dialog", onclick: () => openBoards(s.boards, `Board drawing: step ${s.n}, ${s.title.split(":")[0]}`) }, "Show the board drawing"));
+  if (s.id === "loop") acts.push(h("button", { class: "btn", type: "button", onclick: () => setView("v3plus") }, "v3+ simulation (not B)"));
+  if (s.id === "scoreboard") acts.push(h("button", { class: "btn primary", type: "button", onclick: () => setView("compare") }, "All versions on one chart"));
+  const fig = s.id === "baseline" ? figRows(d, [], true) : figRows(d, s.live.filter((k) => s.id !== "loop" || (k !== "cascade_online" && k !== "v3_online")));
+  const figBlock = s.id === "loop" ? null : (fig || h("p", { class: "small" }, "No recorded figure for this step."));
+  const prev = d.steps[i - 1], next = d.steps[i + 1];
+  $("tcard").replaceChildren(
+    h("p", { class: "eyebrow" }, (s.n ? `Demo step ${s.n} · ` : "") + `slide ${s.slide}`),
+    h("h2", { id: "ttitle" }, s.title),
+    h("p", { class: "say" }, s.say),
+    h("div", { class: "callout" }, h("b", {}, "Set before any result. "), s.tolerance + lam),
+    h("div", { class: "actions" }, ...acts),
+    h("h3", {}, "Components"), h("dl", { class: "parts" }, ...s.parts.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+    s.id === "loop" ? null : h("h3", {}, "Recorded figures"), figBlock,
+    h("div", { id: "tonline" }, s.id === "loop" ? h("p", { class: "small" }, "Loading the recorded online run…") : null),
+    h("p", { class: "small" }, s.sim),
+    h("details", {}, h("summary", {}, "Read with care"), h("ul", { class: "care small" }, ...d.caveats.map((x) => h("li", {}, x)))),
+    h("div", { class: "actions stepnav" },
+      prev ? h("button", { class: "btn", type: "button", onclick: () => goTalk(prev.id) }, "◀ " + prev.title.split(":")[0]) : null,
+      next ? h("button", { class: "btn", type: "button", onclick: () => goTalk(next.id) }, next.title.split(":")[0] + " ▶") : null));
+  for (const a of document.querySelectorAll(".menu a[data-step]")) {
+    if (S.view === "talk" && a.dataset.step === T.step) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+  if (s.id === "loop") {
+    if (!T.online) { try { T.online = await api("/api/online"); } catch (e) { T.online = { available: false, reason: "Could not load: " + e.message }; } }
+    if (T.step === s.id && $("tonline")) $("tonline").replaceChildren(onlineCard(T.online));
+  }
+}
+async function goStep(s, where) {
+  if (s.router !== S.router) { S.router = s.router; syncSegs(); applyVersion(); }
+  if (where === "flowcard") F.auto = true;
+  setView("route"); loadItems(); requestAnimationFrame(() => $(where).scrollIntoView());
 }
 
 boot();

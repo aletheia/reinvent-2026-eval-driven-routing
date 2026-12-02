@@ -46,8 +46,8 @@ Start with [`WALKTHROUGH.md`](WALKTHROUGH.md). It lists prerequisites, commands 
 An interactive replay of the routers (static, v1, v2, v3; router version is a parameter), with explanations beside each step and a second tab that compares the versions on one accuracy-versus-cost chart. It has two data sources that you switch in the page. **Recorded** replays the committed run records: no model calls, no AWS credentials, $0. **Live** sends requests to Amazon Bedrock and costs real money, so it stays off until you arm it with a session spend cap.
 
 ```bash
-./demo/launch-web.sh        # recorded, $0
-./demo/app                  # live Bedrock app with the local Decider (paid once armed in the browser)
+./demo/app                  # web app: opens Recorded ($0); switch to Live Bedrock in the page (paid once armed there)
+./demo/cli                  # terminal: asks what to run and its settings, or takes them as arguments (./demo/cli --help)
 ```
 
 On a terminal, with no flags, the launcher asks four questions (data source, classification, router version, parameter); flags such as `--mode live --version v3 --point L80` skip them. It opens `http://127.0.0.1:8780`. Move the dial, switch between gold-tuned and judge-tuned rules, then step through real held-out requests and see why each one went to Luna, Sonnet or Opus. In Live mode you can re-run a request on Bedrock (optionally classifying it with the local Decider at that moment, with the recorded and live labels shown side by side), compare it with the recording, or route and run your own text. Live mode needs AWS credentials with Bedrock access to the three models: type your profile name in the page, set `DEMO_AWS_PROFILE`, or leave both empty to use your default AWS credentials; the repo's budget check and spend ledger still apply. Details are in [`demo/DEMO.md`](demo/DEMO.md).
@@ -59,7 +59,7 @@ The demo replays a recorded 50-request run. It makes no model calls and reads no
 ```bash
 git clone https://github.com/aletheia/reinvent-2026-eval-driven-routing.git
 cd reinvent-2026-eval-driven-routing
-./demo/launch-stage-offline.sh   # same as ./demo/launch-offline.sh
+./demo/cli stage act2 --offline  # or ./demo/cli, which asks what to run
 ```
 
 Expect it to exit 0 after about a minute. On the recorded run, all-large cost is $0.1196 against $0.0435 routed (64% lower), p50 latency 3.78 s against 0.90 s, and cached pass rate 90% against 88%. The recording routes between Nova Micro, Haiku and Opus and predates the Luna, Sonnet and Opus results above, which are the current ones.
@@ -68,7 +68,7 @@ A second offline CLI replays router v3: `./demo/run run`. All configurations (we
 
 ### Paid runs
 
-Anything that says `--confirm-paid`, `collect`, `act2` without `--offline`, `./demo/app` (once armed) or `./demo/launch-stage-live.sh` calls Amazon Bedrock and spends money. The profile is `DEMO_AWS_PROFILE` if set, else the `aws_profile` in `demo/config.json` (`hero-main`) if it exists on your machine, else your default AWS credentials (`AWS_PROFILE`, access keys, SSO default or an instance role). Set `DEMO_AWS_PROFILE=default-chain` to force the default credentials. The region is `us-east-1`; `DEMO_AWS_REGION` overrides it. `DEMO_AWS_ACCOUNT_ID` is optional and makes `preflight.sh` check the account. No account id is stored in the repo. Check model access and prices in `demo/config.json` and `demo/PRICING.md` before you run anything.
+Anything that says `--confirm-paid`, `collect`, `act2` without `--offline`, `./demo/app` (once armed) or `./demo/cli stage act1|act2 --yes` calls Amazon Bedrock and spends money. The profile is `DEMO_AWS_PROFILE` if set, else the `aws_profile` in `demo/config.json` (`hero-main`) if it exists on your machine, else your default AWS credentials (`AWS_PROFILE`, access keys, SSO default or an instance role). Set `DEMO_AWS_PROFILE=default-chain` to force the default credentials. The region is `us-east-1`; `DEMO_AWS_REGION` overrides it. `DEMO_AWS_ACCOUNT_ID` is optional and makes `preflight.sh` check the account. No account id is stored in the repo. Check model access and prices in `demo/config.json` and `demo/PRICING.md` before you run anything.
 
 ## Repository map
 

@@ -97,6 +97,47 @@ def test_frozen_policies_equal_the_rule_for_every_dataset_point_and_source(web):
     assert checked == 440
 
 
+def test_items_expose_what_the_decider_is_given_and_returns(web):
+    """The schema section explains the Decider from these fields: its inputs (criteria, question) and its per-category scores."""
+    for router in ("v1", "v2", "v3"):
+        d = web.build_items("banking77", "gold", "L50", router)
+        dec = d["decider"]
+        assert dec["question"] and dec["criteria"] and dec["criteria_sha256"]
+        for it in d["items"]:
+            assert it["category"] in dec["criteria"]                  # the label is one of the frozen categories
+            if router == "v1":
+                assert it["probs"] is None                            # the v1 routed run recorded only label and confidence
+            else:
+                assert set(it["probs"]) == set(dec["criteria"])
+                assert max(it["probs"], key=it["probs"].get) == it["category"]
+    assert web.build_items("banking77", "gold", "L50", "static")["decider"] is None   # static has no Decider
+
+
+def test_board_drawings_are_served_by_whitelisted_name_only(web):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+    srv.verbose = False
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        r = urllib.request.urlopen(base + "/board/a6-v3.svg")
+        assert r.headers["Content-Type"].startswith("image/svg+xml") and b"<svg" in r.read(2000)
+        for path in ("/board/board-plan.svg", "/board/../README.md", "/board/%2e%2e/README.md", "/board/"):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(base + path)
+            assert e.value.code == 404
+    finally:
+        srv.shutdown()
+
+
+def test_page_has_the_schema_section_for_every_selectable_version(web):
+    html = (web.STATIC / "index.html").read_text()
+    for el in ("boardimg", "flow", "fplay", "fmsg"):
+        assert f'id="{el}"' in html
+    for name in ("a2-static", "a4-v1", "a5-v2", "a6-v3"):
+        assert name in (web.STATIC / "app.js").read_text()
+        assert f"{name}.svg" in web.BOARD_FILES or f"{name}.svg" in {f.name for f in web.BOARD.iterdir()}
+
+
 # ---- live mode: no real Bedrock call is ever made here; `live.run` is replaced by a stub ----
 
 @pytest.fixture()
@@ -201,3 +242,63 @@ def test_profile_is_typed_validated_and_never_requires_the_authors_profile(web, 
     assert _post(base, "/api/live/profile", {"profile": "x" * 200}, token=web.TOKEN)[0] == 409
     assert _post(base, "/api/live/profile", {"profile": "team-dev.1"}, token=web.TOKEN)[1]["profile"] == "team-dev.1"
     assert _post(base, "/api/live/profile", {"profile": ""}, token=web.TOKEN)[1]["profile"] == m.DEFAULT_CHAIN
+
+
+def test_v3plus_api_shape_and_determinism(web):
+    q = {"ds": ["clinc"], "source": ["gold"], "point": ["L70"], "scenario": ["shift"], "tol": ["5"], "err": ["0"]}
+    a = web.route("/api/v3plus", q)
+    assert a["n"] > 0 and a["windows"][-1]["end"] == a["n"] and sum(w["n"] for w in a["windows"]) == a["n"]
+    assert set(a["totals"]) == {"v3", "plus", "opus"}
+    assert set(a["windows"][0]["acc"]) == {"v3", "plus", "opus"}
+    assert all(m["from"] != m["to"] for m in a["moves"])
+    assert {c["category"] for c in a["by_category"]} == set(a["start"])
+    assert any("Not a held-out result" in x for x in a["notes"])
+    b = web.v3plus_sim.simulate("clinc", "gold", "L70", "shift", 5, 0)  # not through the cache
+    assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+def test_v3plus_steady_stays_close_to_v3(web):
+    for ds in ("banking77", "clinc"):
+        a = web.v3plus_sim.simulate(ds, "gold", "L70", "steady", 5, 0)
+        assert abs(a["totals"]["plus"]["acc"] - a["totals"]["v3"]["acc"]) < 0.05
+
+
+@pytest.mark.parametrize("bad", [{"ds": ["nope"]}, {"scenario": ["x"]}, {"tol": ["4"]}, {"err": ["5"]}, {"tol": [""]}, {"source": ["x"]}, {"point": ["L99"]}])
+def test_v3plus_rejects_bad_parameters(web, bad):
+    q = {"ds": ["clinc"], "source": ["gold"], "point": ["L70"], "scenario": ["shift"], "tol": ["5"], "err": ["0"], **bad}
+    with pytest.raises(ValueError):
+        web.route("/api/v3plus", q)
+
+
+def test_v3plus_over_http_is_400_for_bad_input(web):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+    srv.verbose = False
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    good = "/api/v3plus?ds=clinc&source=gold&point=L70&scenario=steady&tol=5&err=0"
+    try:
+        assert json.load(urllib.request.urlopen(base + good))["scenario"] == "steady"
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(base + good.replace("tol=5", "tol=7"))
+        assert e.value.code == 400
+    finally:
+        srv.shutdown()
+
+
+def test_talk_steps_follow_the_talk_and_boards_are_served(web):
+    t = web.route("/api/talk", {})
+    assert [s["id"] for s in t["steps"]] == ["baseline", "static", "v1", "v2", "v3", "cascade", "loop", "scoreboard"]
+    served = {b + ".svg" for b in web.talk.BOARDS}
+    assert served == web.BOARD_FILES
+    for s in t["steps"]:
+        assert s["boards"] and all(b in web.talk.BOARDS for b in s["boards"]) and s["tolerance"] and s["parts"]
+        assert all(k in t["figures"] for k in s["live"]) or not t["figures"]
+    assert any("not a held-out result" in c or "never a held-out result" in c for c in t["caveats"])
+
+
+def test_online_run_is_the_recorded_run_and_says_what_it_is_not(web):
+    o = web.route("/api/online", {})
+    assert o["available"] and {r["online"] for r in o["routers"]} == {"cascade_online", "v3_online"}
+    for r in o["routers"]:
+        assert r["judge_usd"] > 0 and r["answers_usd"] + r["judge_usd"] == pytest.approx(r["online_row"]["usd"], rel=1e-3)
+    assert any("not the ladder simulation" in x for x in o["notes"])

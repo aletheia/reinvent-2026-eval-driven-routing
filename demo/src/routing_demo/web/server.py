@@ -1,6 +1,6 @@
 """Local web UI for the router replay: static, v1, v2, v3 (v4, the cascade, is listed but has no recorded run).
 
-    ./demo/launch-web.sh                   # opens http://127.0.0.1:8780 (python -m routing_demo.web.server)
+    ./demo/app                             # opens http://127.0.0.1:8780 (python -m routing_demo.web.server)
 
 Recorded mode (the default) replays a frozen router over the cached held-out Luna, Sonnet and Opus answers (v1: over
 its recorded routed run). versions.py holds the registry and the engine; every aggregate is checked against the
@@ -27,9 +27,11 @@ from urllib.parse import parse_qs, urlparse
 
 from routing_demo import paths
 from routing_demo.routers import router_replay as rr
-from routing_demo.web import launch, live, versions  # stdlib only at import time; boto3 is loaded lazily when live mode is used
+from routing_demo.web import launch, live, online_run, talk, v3plus_sim, versions  # stdlib only at import time; boto3 is loaded lazily when live mode is used
 
 STATIC = paths.WEB_STATIC_DIR
+BOARD = paths.REPO_ROOT / "board" / "svg"  # the whiteboard drawings of each router version, served read-only by name
+BOARD_FILES = {b + ".svg" for b in talk.BOARDS}
 
 DATA = rr.DATA
 LABELS = dict(rr.DATASETS)
@@ -162,6 +164,16 @@ def _version_info(router: str, rule) -> dict | None:
     return None
 
 
+def _decider_view(router: str, ds: str) -> dict | None:
+    """What the Decider is given besides the request text: the frozen category definitions and the fixed question.
+    Static has no Decider. Nothing else enters it: no dataset name, label, session data or model answer."""
+    if router == "static":
+        return None
+    path = versions.criteria_path(router, ds)
+    c = _load(path)
+    return {"question": c.get("question"), "criteria": c["criteria"], "criteria_sha256": c.get("criteria_sha256"), "file": path.name}
+
+
 def build_items(ds: str, source: str, point: str, router: str = "v3") -> dict:
     """Held-out items with the chosen model and the three recorded answers. source and point apply to v3 only."""
     rule = versions.rule_for(router, ds, source, point)
@@ -178,7 +190,7 @@ def build_items(ds: str, source: str, point: str, router: str = "v3") -> dict:
         ref, _ = _clip(row.get("expected"), CLIP_REF)
         item = {
             "id": i, "subset": row.get("subset") or row.get("label") or "", "prompt": prompt, "prompt_cut": p_cut,
-            "reference": ref, "metric": row.get("metric", ""), "category": d["pred"], "confidence": d["conf"],
+            "reference": ref, "metric": row.get("metric", ""), "category": d["pred"], "confidence": d["conf"], "probs": d["probs"],
             "chosen": d["arm"], "why": d["why"], "scores": d["scores"], "category_dev_n": d["dev_n"],
             "answers": {a: _answer_view(ans[a][i]) for a in ARMS}, "policy_info": d["info"],
         }
@@ -190,7 +202,7 @@ def build_items(ds: str, source: str, point: str, router: str = "v3") -> dict:
             "source": source if is3 else None, "point": point if is3 else None, "lambda": rule.lam if is3 else None,
             "dataset_level_choice": rule.dataset_choice if is3 else None,
             "policy": rule.policy if is3 else {c: rule.pick(c)[0] for c in rule.categories},
-            "version_info": _version_info(router, rule), "n": len(items), "items": items}
+            "version_info": _version_info(router, rule), "decider": _decider_view(router, ds), "n": len(items), "items": items}
 
 
 def build_compare(source: str) -> dict:
@@ -214,6 +226,19 @@ def cached(key, fn):
         return _cache[key]
 
 
+def build_talk():
+    """The talk's steps plus the recorded live figures for each (read from the committed run summary, not typed in)."""
+    p = rr.DATA / "live" / online_run.RUN / "summary.json"
+    live_rows = json.loads(p.read_text())["routers"] if p.is_file() else {}
+    rows = {}
+    for k, r in live_rows.items():
+        rows[k] = {"acc": r["mean_pass_rate_unweighted"], "usd": r["usd"], "n": r["n"], "complete": r["complete"], "mix": r["mix"],
+                   "opus_acc": r["opus_recorded_mean_pass_rate"], "opus_usd": r["opus_recorded_usd_same_items"]}
+    return {"run": online_run.RUN, "figures": rows, "caveats": talk.CAVEATS, "steps": talk.STEPS, "lambdas": build_overview()["lambdas"],
+            "figure_note": ("Figures: the live held-out run, fresh Bedrock answers, mean of the nine datasets' pass rates, recorded for offline replay. "
+                            "They can differ from the replay figures elsewhere on this page, which reuse the always-arm answers.")}
+
+
 def route(path: str, q: dict):
     def one(name, allowed):
         v = (q.get(name) or [""])[0]
@@ -233,6 +258,16 @@ def route(path: str, q: dict):
     if path == "/api/compare":
         src = one("source", SOURCES)
         return cached(("compare", src), lambda: build_compare(src))
+    if path == "/api/talk":
+        return cached(("talk",), build_talk)
+    if path == "/api/online":  # the recorded online loop (B): a real held-out run, read from disk, $0
+        return cached(("online",), online_run.build)
+    if path == "/api/v3plus":  # v3 plus an online feedback loop, replayed on cached answers: a simulation, not a held-out result
+        ds, src, pt = one("ds", LABELS), one("source", SOURCES), one("point", rr.POINTS)
+        sc = one("scenario", v3plus_sim.SCENARIOS)
+        tol = int(one("tol", [str(x) for x in v3plus_sim.TOLERANCE_PP]))
+        err = int(one("err", [str(x) for x in v3plus_sim.JUDGE_ERROR_PCT]))
+        return cached(("v3plus", ds, src, pt, sc, tol, err), lambda: v3plus_sim.simulate(ds, src, pt, sc, tol, err))
     if path == "/api/items":
         ds = one("ds", LABELS)
         rt = versions.check_router((q.get("router") or [versions.DEFAULT_ROUTER])[0])  # 400 for unknown or unavailable (v4)
@@ -424,6 +459,12 @@ class Handler(BaseHTTPRequestHandler):
             if payload is None:
                 return self._send(404, b'{"error":"not found"}', "application/json")
             return self._send(200, json.dumps(payload).encode(), "application/json")
+        if url.path.startswith("/board/"):  # a whitelist of names, not a directory: nothing else under board/ is reachable
+            bname = url.path[len("/board/"):]
+            bf = BOARD / bname
+            if bname not in BOARD_FILES or not bf.is_file():
+                return self._send(404, b"not found", "text/plain")
+            return self._send(200, bf.read_bytes(), "image/svg+xml")
         name = "index.html" if url.path in ("", "/") else url.path.lstrip("/")
         f = (STATIC / name).resolve()
         if STATIC not in f.parents or not f.is_file():

@@ -11,13 +11,13 @@ macOS, zsh, from a fresh clone. This is the offline replay. It does not call AWS
 ```bash
 git clone https://github.com/aletheia/reinvent-2026-eval-driven-routing.git
 cd reinvent-2026-eval-driven-routing
-./demo/launch-stage-offline.sh   # launch-offline.sh still works and calls it
+./demo/cli stage act2 --offline   # or ./demo/cli and pick 2
 ```
 
 From any current directory, the same script:
 
 ```bash
-"$HOME/reinvent-2026-eval-driven-routing/demo/launch-stage-offline.sh"
+"$HOME/reinvent-2026-eval-driven-routing/demo/cli" stage act2 --offline
 ```
 
 If `uv` is not installed, the script prints this and exits:
@@ -28,7 +28,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 Open a new terminal, then run the launch script again. The first run downloads Python and a small environment (boto3, httpx, rich; no torch). Expect exit 0 after about a minute and a table titled `OFFLINE REPLAY of run recorded 2026-10-27 08:11`.
 
-Paid rehearsal (`./preflight.sh`, `./launch-stage-live.sh --yes`, `demo.py act2` without `--offline`) needs AWS credentials for the profile name in `config.json` (`hero-main`, or `DEMO_AWS_PROFILE`). Set `DEMO_AWS_ACCOUNT_ID` to make preflight require that account. The id is not stored in the repo.
+Paid rehearsal (`./preflight.sh`, `./cli stage act2 --yes`, `demo.py act2` without `--offline`) needs AWS credentials for the profile name in `config.json` (`hero-main`, or `DEMO_AWS_PROFILE`). Set `DEMO_AWS_ACCOUNT_ID` to make preflight require that account. The id is not stored in the repo.
 
 ## What the demo shows
 
