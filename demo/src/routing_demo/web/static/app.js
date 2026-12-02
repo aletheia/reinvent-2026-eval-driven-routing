@@ -177,6 +177,7 @@ function setView(v, write = true) {
   st.replaceChildren(...(tabs || []).map(([id, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(id === v), onclick: () => setView(id) }, label)));
   $("menu").classList.remove("open"); $("menubtn").setAttribute("aria-expanded", "false");
   if (v === "compare") renderCompare();
+  syncDock();
   if (write) writeHash();
   if (changed && write) { window.scrollTo(0, 0); $("main").focus({ preventScroll: true }); }
 }
@@ -247,6 +248,10 @@ function flowPlay() {
   F.timer = setInterval(() => { if (F.step >= flowSteps().length - 1) { flowStop(); return; } F.step++; F.moved = true; renderFlow(); }, 3200);
   renderFlow();
 }
+function syncDock() {  // the bottom bar belongs to the one-request walkthrough only
+  const on = S.view === "route" && !$("mode-one").classList.contains("hide");
+  $("dock").classList.toggle("hide", !on); document.body.classList.toggle("has-dock", on);
+}
 function setRouteMode(mode) {  // "one": a single request step by step; "all": the whole dataset
   const one = mode === "one";
   for (const x of $("routemode").children) x.setAttribute("aria-pressed", String(x.dataset.v === mode));
@@ -255,6 +260,7 @@ function setRouteMode(mode) {  // "one": a single request step by step; "all": t
     ? "Pick a request, press <b>Play</b> under What happens, and watch each step: what the router reads, what it decides, which model answers and whether the answer is right."
     : "Press <b>Play</b> to send every held-out request of the dataset through the router, one after the other. The totals add up as it goes; the card below shows the current request.";
   if (one) stop(); else flowStop();
+  syncDock();
 }
 function wireFlow() {
   $("fback").addEventListener("click", () => { flowStop(); flowGo(F.step - 1); });
@@ -292,8 +298,8 @@ const STAGE = {  // what each step says, and which panels it lights up
   decider: { on: ["dec", "never"], t: () => "The Decider runs", d: () => "A small local model. It writes no text and never sees the items on the right." },
   scores: { on: ["scores", "dec"], t: () => "It scores every category", d: (it) => it.probs ? "One probability per category, before any model has answered." : "The v1 run recorded only the winning label and its confidence." },
   output: { on: ["out", "dec"], t: () => "It returns one label", d: (it) => `${it.category}, confidence ${it.confidence == null ? "n/a" : it.confidence.toFixed(2)}. The rule uses the label; the confidence is logged only.` },
-  policy: { on: ["pol"], t: () => "The frozen rule picks a model", d: (it) => `The rule was fixed on dev data. For ${it.category} it says ${SHORT[it.chosen]}.` },
-  fixed: { on: ["pol", "dec"], t: () => "The fixed model for this dataset", d: (it, d) => `Static reads nothing: every ${d.label} request goes to ${SHORT[it.chosen]}.` },
+  policy: { on: ["pol", "model"], t: () => "The frozen rule picks a model", d: (it) => `The rule was fixed on dev data. For ${it.category} it says ${SHORT[it.chosen]}.` },
+  fixed: { on: ["pol", "dec", "model"], t: () => "The fixed model for this dataset", d: (it, d) => `Static reads nothing: every ${d.label} request goes to ${SHORT[it.chosen]}.` },
   answer: { on: ["res"], t: () => "The model answers, and the answer is scored", d: (it) => { const c = usedAns(it); return `${SHORT[it.chosen]} answered: ${c.pass ? "correct" : "wrong"}, ${usd(c.usd)}.`; } },
 };
 /* What the Decider (or the static router) is doing at each step, shown inside its box. */
@@ -336,7 +342,7 @@ function renderFlow() {
   const changed = F.itemId !== it.id || F.router !== S.router;
   F.itemId = it.id; F.router = S.router;
   $("onemeta").textContent = `A held-out request from ${d.label} (${it.id}), sent through ${ver(S.router).label}.`;
-  $("onetext").textContent = keyText(it.prompt);
+  $("onetext").textContent = it.prompt;
   $("fpos").textContent = `${S.k + 1} of ${S.seq.length}`;
   if (F.auto) { F.auto = false; F.step = 0; flowPlay(); return; }
   if (changed && !F.timer) F.step = 0;
@@ -345,44 +351,54 @@ function renderFlow() {
   const seen = new Set(steps.slice(0, F.step).flatMap((k) => STAGE[k].on)), cur = new Set(st.on);
   const panel = (id, title, ...kids) => h("div", { class: "sp " + (cur.has(id) ? "cur" : seen.has(id) ? "done" : "todo"), "data-p": id }, h("h5", {}, title), ...kids);
   const dc = d.decider, c = usedAns(it), o = it.answers.opus, isStatic = S.router === "static";
-  const dots = h("div", { class: "dots", "aria-hidden": "true" }, ...steps.map((_, i) => h("span", { class: i < F.step ? "done" : i === F.step ? "cur" : "" })));
-  const cap = h("div", { class: "stagecap" }, h("div", { class: "stagecap-top" }, h("span", { class: "eyebrow" }, `Step ${F.step + 1} of ${steps.length}`), dots), h("p", {}, h("b", {}, st.t(it, d) + ". "), st.d(it, d)));
-  const req = panel("req", "1 · Request text", h("p", { class: "quote" }, "“" + keyText(it.prompt) + "”"),
-    h("h6", {}, "Full prompt as sent"), h("pre", { class: "txt short" }, it.prompt));
-  const result = panel("res", "Result",
-    h("div", { class: "res-head" }, chip(it.chosen), " answered ", verdict(c.pass)),
-    h("p", { class: "small" }, `Cost ${usd(c.usd)} · ${ms(c.ms)}` + (it.chosen === "opus" ? " · same as always-Opus" : ` · always-Opus: ${usd(o.usd)}, ${o.pass ? "correct" : "wrong"}`)),
-    c.text ? h("pre", { class: "txt short" }, clipText(c.text, 400)) : null,
-    it.reference ? h("p", { class: "small" }, "Reference answer: ", h("code", {}, clipText(String(it.reference), 120))) : null);
-  let grid;
+  const dots = h("span", { class: "dots", "aria-hidden": "true" }, ...steps.map((_, i) => h("span", { class: i < F.step ? "done" : i === F.step ? "cur" : "" })));
+  // bottom bar: where we are, what happens now, and the request's state, always on screen
+  $("dockcap").replaceChildren(h("span", { class: "eyebrow" }, `Step ${F.step + 1} of ${steps.length}`), dots, h("span", { class: "dockline" }, h("b", {}, st.t(it, d) + ". "), st.d(it, d)));
+  $("dockstate").replaceChildren(reqState(key, it));
+  // four stages in a row: Request → Router → Model → Answer
+  const stageOn = (ids) => ids.some((x) => cur.has(x)) ? "cur" : ids.some((x) => seen.has(x)) ? "done" : "todo";
+  const stage = (cls, title, ids, ...kids) => h("section", { class: "stg " + cls + " " + stageOn(ids), "aria-label": title }, h("h4", {}, title), ...kids);
+  const arrow = () => h("div", { class: "stg-arrow", "aria-hidden": "true" }, "→");
+  const reqStage = stage("s-req", "Request", ["req"],
+    panel("req", "The message", h("p", { class: "quote" }, "“" + keyText(it.prompt) + "”"), h("p", { class: "small" }, "The full prompt as sent is in the request card above.")));
+  const pol = d.policy && typeof d.policy === "object" ? Object.entries(d.policy) : [];
+  let router;
   if (isStatic) {
-    grid = h("div", { class: "stage stage-static" }, req,
-      panel("dec", "Router", h("div", { class: "decbox" }, h("b", {}, "Static"), h("span", {}, "no Decider, no category")), subSteps(key, it, d)),
-      panel("pol", "Fixed mapping (set on dev)", h("p", {}, `${d.label} → `, chip(it.chosen)), h("p", { class: "small" }, d.version_info.rule || "")), result);
+    router = stage("s-router", "Router · Static", ["dec", "pol"],
+      panel("dec", "", h("div", { class: "decbox" }, h("b", {}, "Static"), h("span", {}, "no Decider, no category")), subSteps(key, it, d)),
+      panel("pol", "Fixed mapping (set on dev)", h("p", {}, `${d.label} → `, chip(it.chosen)), h("p", { class: "small" }, d.version_info.rule || "")));
   } else {
-    const defs = Object.entries(dc.criteria).map(([k, v]) => h("div", { class: "def" + ((seen.has("out") || cur.has("out")) && k === it.category ? " hit" : "") }, h("code", {}, k), " ", h("span", {}, v)));
+    const picked = seen.has("out") || cur.has("out");  // once the label is out, its definition opens in full; the others stay at two lines
+    const defs = Object.entries(dc.criteria).map(([k, v]) => h("div", { class: "def" + (picked && k === it.category ? " hit" : " clamp") }, h("code", {}, k), " ", h("span", {}, v)));
     const probs = it.probs ? Object.entries(it.probs).sort((a, b) => b[1] - a[1]).map(([k, v]) => h("div", { class: "pbar" + (k === it.category ? " top" : "") }, h("code", {}, k), h("span", { class: "t" }, h("i", { style: "width:" + Math.round(v * 100) + "%" })), h("b", {}, v.toFixed(2))))
       : [h("p", { class: "small" }, "Not recorded for v1: only the label and its confidence.")];
-    const pol = d.policy && typeof d.policy === "object" ? Object.entries(d.policy) : [];
-    grid = h("div", { class: "stage" },
-      h("div", { class: "col" }, req,
-        panel("defs", "2 · Category definitions (frozen)", ...defs, h("p", { class: "small" }, dc.file + (dc.criteria_sha256 ? " · sha256 " + dc.criteria_sha256.slice(0, 12) + "…" : ""))),
-        panel("q", "3 · Question", h("code", {}, dc.question || ""))),
-      h("div", { class: "col mid" }, panel("dec", "", h("div", { class: "decbox" }, h("b", {}, "Decider"), h("span", {}, "small local model · writes no text")), subSteps(key, it, d))),
-      h("div", { class: "col" },
-        panel("never", "Never enters", h("ul", { class: "never" }, ...NEVER.map((x) => h("li", {}, x)))),
-        panel("scores", "Scores", ...probs),
-        panel("out", "Output", h("p", {}, h("span", { class: "chip" }, it.category), " ", h("span", { class: "chip" }, "conf " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "Routing uses the label. Confidence is logged only."))),
-      h("div", { class: "row2" },
-        panel("pol", "Policy table (fixed on dev)", h("table", { class: "cmp poltab" }, h("tbody", {}, ...pol.map(([k, m]) => h("tr", { class: k === it.category ? "sel" : "" }, h("td", {}, h("code", {}, k)), h("td", {}, chip(m)))))),
-          h("h6", {}, "Why this model"), policyBody(it, d)),
-        result));
+    router = stage("s-router", "Router · " + ver(S.router).label, ["defs", "q", "dec", "never", "scores", "out", "pol"],
+      h("div", { class: "rgrid" },
+        h("div", { class: "col" },
+          panel("defs", "Category definitions (frozen)", ...defs, h("p", { class: "small" }, dc.file + (dc.criteria_sha256 ? " · sha256 " + dc.criteria_sha256.slice(0, 12) + "…" : ""))),
+          panel("q", "Question", h("code", {}, dc.question || ""))),
+        h("div", { class: "col" },
+          panel("dec", "", h("div", { class: "decbox" }, h("b", {}, "Decider"), h("span", {}, "small local model · writes no text")), subSteps(key, it, d)),
+          panel("never", "Never enters", h("ul", { class: "never" }, ...NEVER.map((x) => h("li", {}, x)))),
+          panel("scores", "Scores", ...probs),
+          panel("out", "Output", h("p", {}, h("span", { class: "chip" }, it.category), " ", h("span", { class: "chip" }, "conf " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "Routing uses the label. Confidence is logged only.")))),
+      panel("pol", "Policy table (fixed on dev)", h("table", { class: "cmp poltab" }, h("tbody", {}, ...pol.map(([k, m]) => h("tr", { class: k === it.category ? "sel" : "" }, h("td", {}, h("code", {}, k)), h("td", {}, chip(m)))))),
+        h("h6", {}, "Why this model"), policyBody(it, d)));
   }
-  box.replaceChildren(h("div", { class: "stagehead" }, cap, reqState(key, it)), grid);
+  const modelStage = stage("s-model", "Model", ["model"],
+    panel("model", "Chosen", h("p", { class: "bigchip" }, chip(it.chosen)), h("p", { class: "small" }, NAME[it.chosen] + ". " + ROLE[it.chosen]),
+      h("p", { class: "small" }, isStatic ? `Fixed for ${d.label}.` : `Picked by the rule for ${it.category}.`)));
+  const answerStage = stage("s-answer", "Answer", ["res"],
+    panel("res", "Answer and score", h("div", { class: "res-head" }, verdict(c.pass)),
+      h("p", { class: "small" }, `Cost ${usd(c.usd)} · ${ms(c.ms)}` + (it.chosen === "opus" ? " · same as always-Opus" : ` · always-Opus: ${usd(o.usd)}, ${o.pass ? "correct" : "wrong"}`)),
+      c.text ? h("pre", { class: "txt short" }, clipText(c.text, 400)) : null,
+      it.reference ? h("p", { class: "small" }, "Reference answer: ", h("code", {}, clipText(String(it.reference), 120))) : null));
+  const grid = h("div", { class: "pipeline" }, reqStage, arrow(), router, arrow(), modelStage, arrow(), answerStage);
+  box.replaceChildren(grid);
   if (F.moved) {  // bring the lit panel into view when it is off screen; never on first render
     F.moved = false;
     const el = [...grid.querySelectorAll(".sp.cur")].find((x) => x.dataset.p !== "dec") || grid.querySelector(".sp.cur");
-    if (el) { const r = el.getBoundingClientRect(); if (r.top < 200 || r.bottom > innerHeight) el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+    if (el) { const r = el.getBoundingClientRect(); if (r.top < 120 || r.bottom > innerHeight - 130) el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   }
   if (!F.timer) $("fplay").textContent = F.step >= steps.length - 1 ? "▶ Replay" : "▶ Play";
 }

@@ -55,6 +55,7 @@
       <div class="card pick">
         <div class="pick-head"><b>Request</b><span class="small" id="fpos"></span></div>
         <p class="small" id="onemeta"></p>
+        <h6>Full prompt as sent</h6>
         <pre class="txt short" id="onetext"></pre>
         <div class="flowbar">
           <button class="btn" id="oneprev" type="button">◀ Previous request</button>
@@ -62,14 +63,7 @@
           <a href="#" id="onewrite">or write your own request</a>
         </div>
       </div>
-      <div class="row-head">
-        <h3>What happens</h3>
-        <div class="flowbar tight">
-          <button class="btn" id="fback" type="button" aria-label="Previous step">◀ Step</button>
-          <button class="btn primary" id="fplay" type="button">▶ Play</button>
-          <button class="btn" id="fnext" type="button" aria-label="Next step">Step ▶</button>
-        </div>
-      </div>
+      <h3 class="wh">What happens</h3>
       <div id="flow" aria-live="polite"></div>
     </div>
 
@@ -176,6 +170,16 @@
   </section>
 
 </main>
+</div>
+
+<div class="dock hide" id="dock" role="region" aria-label="Playback and request state">
+  <div class="dock-ctl">
+    <button class="btn" id="fback" type="button" aria-label="Previous step">◀ Step</button>
+    <button class="btn primary" id="fplay" type="button">▶ Play</button>
+    <button class="btn" id="fnext" type="button" aria-label="Next step">Step ▶</button>
+  </div>
+  <div class="dock-cap" id="dockcap" aria-live="polite"></div>
+  <div class="dock-state" id="dockstate"></div>
 </div>
 
 <dialog class="boards" id="boarddlg" aria-labelledby="boardttl">
