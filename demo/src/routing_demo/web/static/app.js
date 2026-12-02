@@ -35,6 +35,7 @@ function cur() {
 }
 
 const $ = (id) => document.getElementById(id);
+const mq = (q) => (window.matchMedia ? window.matchMedia(q) : { matches: false, addEventListener() {} });  // older engines have no matchMedia
 function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -155,7 +156,7 @@ function fillDatasetSelect() {
 
 /* ---------------------------------------------------------------- tabs and version selector */
 function wireMenu() {
-  const narrow = () => matchMedia("(max-width: 900px)").matches;
+  const narrow = () => mq("(max-width: 900px)").matches;
   const sync = () => $("menubtn").setAttribute("aria-expanded", String(narrow() ? $("menu").classList.contains("open") : !document.body.classList.contains("menu-collapsed")));
   if (localStorage.getItem("menuCollapsed") === "1") document.body.classList.add("menu-collapsed");
   $("menubtn").addEventListener("click", () => {
@@ -163,7 +164,7 @@ function wireMenu() {
     else localStorage.setItem("menuCollapsed", document.body.classList.toggle("menu-collapsed") ? "1" : "0");
     sync();
   });
-  matchMedia("(max-width: 900px)").addEventListener("change", sync); sync();
+  mq("(max-width: 900px)").addEventListener("change", sync); sync();
 }
 function setView(v, write = true) {
   if (!VIEWS.includes(v)) v = "talk";
@@ -403,7 +404,7 @@ function renderFlow() {
   if (F.moved) {  // bring the lit panel into view when it is off screen; never on first render
     F.moved = false;
     const el = [...grid.querySelectorAll(".sp.cur")].find((x) => x.dataset.p !== "dec") || grid.querySelector(".sp.cur");
-    if (el) { const r = el.getBoundingClientRect(); if (r.top < 120 || r.bottom > innerHeight - 130) el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+    if (el) { const r = el.getBoundingClientRect(); if (r.top < 120 || r.bottom > innerHeight - 130) el.scrollIntoView({ block: "nearest", behavior: mq("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   }
   if (!F.timer) $("fplay").textContent = F.step >= steps.length - 1 ? "▶ Replay" : "▶ Play";
 }
