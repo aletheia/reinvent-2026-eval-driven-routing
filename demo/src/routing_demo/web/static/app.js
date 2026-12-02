@@ -71,7 +71,7 @@ function readHash() {
   S.router = ok("router", RTS.filter((r) => ver(r).available)) || "v3";
   S.source = ok("source", ["gold", "judge"]) || "gold";
   S.point = ok("point", POINTS) || "L50";
-  S.ds = ok("ds", dsIds) || "banking77";
+  S.ds = ok("ds", dsIds) || "mmlupro";  // a plain question; Banking77 and CLINC150 wrap their message in a classification task
   S.cmpds = ok("cmpds", ["pooled", ...dsIds]) || "pooled";
   if (!S.hashRead) {  // startup choices from the launcher (routing-demo web): the page opens configured, everything stays changeable
     S.hashRead = true;
@@ -295,8 +295,21 @@ function policyBody(it, d) {
 /* The request as a person would read it: the customer message or the question, without the dataset's instructions. */
 function keyText(p) {
   const m = p.match(/\nMessage: ([\s\S]*?)(\n\n|$)/) || p.match(/Question: ([\s\S]*?)(\n\n(End|Answer)|$)/);
-  return clipText((m ? m[1] : p).trim(), 420);
+  const t = m ? m[1] : p.replace(/\n\n(End with|Answer with)[\s\S]*$/, "");  // the benchmark's answer-format line is for the model, not the user
+  return clipText(t.trim(), 420);
 }
+const requestKind = (p) => (/\nMessage: /.test(p) ? "The customer's message" : /Question: /.test(p) ? "The question" : "The request");
+const TASK = {  // what each benchmark asks the model to do with the request, in plain words
+  banking77: "Name the customer's intent: one of 77 banking intents.",
+  clinc: "Name the user's intent: one of 150 intents, or out of scope.",
+  arc: "Answer the multiple-choice science question with one letter.",
+  mmlupro: "Answer the multiple-choice question with one letter.",
+  bbh: "Solve the reasoning puzzle and give the final answer.",
+  squad: "Answer from the passage, or say it cannot be answered from it.",
+  drop: "Read the passage and answer; often a number, a date or a few names.",
+  ifeval: "Write the text and follow every instruction in the request.",
+  bcb: "Write the Python function the task describes; it is run against unit tests.",
+};
 const METRIC = {  // how each dataset scores an answer, in plain words; true = compare a final answer with a reference
   intent_exact_match: ["the final intent must equal the reference intent", true],
   exact_match_letter: ["the final letter must equal the reference letter", true],
@@ -360,7 +373,7 @@ function renderFlow() {
   const changed = F.itemId !== it.id || F.router !== S.router;
   F.itemId = it.id; F.router = S.router;
   $("onemeta").textContent = `A held-out request from ${d.label} (${it.id}), sent through ${ver(S.router).label}.`;
-  $("onetext").textContent = it.prompt;
+  $("onetext").textContent = keyText(it.prompt); $("onelabel").textContent = requestKind(it.prompt);
   $("fpos").textContent = `${S.k + 1} of ${S.seq.length}`;
   if (F.auto) { F.auto = false; F.step = 0; flowPlay(); return; }
   if (changed && !F.timer) F.step = 0;
@@ -383,7 +396,7 @@ function renderFlow() {
   const stage = (cls, title, ids, ...kids) => h("section", { class: "stg " + cls + " " + stageOn(ids), "aria-label": title }, h("h4", {}, title), ...kids);
   const arrow = () => h("div", { class: "stg-arrow", "aria-hidden": "true" }, "→");
   const reqStage = stage("s-req", "Request", ["req"],
-    panel("req", "The message", h("p", { class: "quote" }, "“" + keyText(it.prompt) + "”"), h("p", { class: "small" }, "The full prompt as sent is in the request card above.")));
+    panel("req", requestKind(it.prompt), h("p", { class: "quote" }, "“" + keyText(it.prompt) + "”")));
   const pol = d.policy && typeof d.policy === "object" ? Object.entries(d.policy) : [];
   let router;
   if (isStatic) {
@@ -401,7 +414,8 @@ function renderFlow() {
           panel("defs", "Category definitions (frozen)", ...defs, h("p", { class: "small" }, dc.file + (dc.criteria_sha256 ? " · sha256 " + dc.criteria_sha256.slice(0, 12) + "…" : ""))),
           panel("q", "Question", h("code", {}, dc.question || ""))),
         h("div", { class: "col" },
-          panel("dec", "", h("div", { class: "decbox" }, h("b", {}, "Decider"), h("span", {}, "small local model · writes no text")), subSteps(key, it, d)),
+          panel("dec", "", h("div", { class: "decbox" }, h("b", {}, "Decider"), h("span", {}, "small local model · writes no text")), subSteps(key, it, d),
+            h("p", { class: "small" }, "In the recorded run, the Decider read the full benchmark prompt (shown in the Model step).")),
           panel("never", "Never enters", h("ul", { class: "never" }, ...NEVER.map((x) => h("li", {}, x)))),
           panel("scores", "Scores", ...probs),
           panel("out", "Output", h("p", {}, h("span", { class: "chip" }, it.category), " ", h("span", { class: "chip" }, "conf " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "Routing uses the label. Confidence is logged only.")))),
@@ -410,7 +424,9 @@ function renderFlow() {
   }
   const modelStage = stage("s-model", "Model", ["model"],
     panel("model", "Chosen", h("p", { class: "bigchip" }, chip(it.chosen)), h("p", { class: "small" }, NAME[it.chosen] + ". " + ROLE[it.chosen]),
-      h("p", { class: "small" }, isStatic ? `Fixed for ${d.label}.` : `Picked by the rule for ${it.category}.`)));
+      h("p", { class: "small" }, isStatic ? `Fixed for ${d.label}.` : `Picked by the rule for ${it.category}.`),
+      h("h6", {}, "What the benchmark asks the model"), h("p", {}, TASK[S.ds] || "Answer the request."),
+      h("h6", {}, "Full prompt as sent"), h("pre", { class: "txt short" }, it.prompt)));
   const metric = METRIC[it.metric] || [it.metric || "scored against the reference", true];
   const fin = (c.text || "").match(/Final answer:\s*(.+)\s*$/i);
   const evalRows = [
