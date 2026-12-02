@@ -394,3 +394,4 @@ dl.evalrows{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px
 .tau .t .mark{position:absolute;top:-4px;width:2px;height:20px;background:var(--ink)}
 .decision{font-weight:600;margin:6px 0 0} .decision.rel{color:var(--good)} .decision.esc{color:var(--warn)}
 @media (max-width:1250px){.pipeline5{grid-template-columns:1fr}}
+.rgrid .decgroup{border-left:2px solid var(--line);padding-left:10px}
