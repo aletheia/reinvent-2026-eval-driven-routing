@@ -370,3 +370,14 @@ body.menu-collapsed .dock{left:0}
 .dock{gap:10px 18px;padding:12px 28px 14px}
 .dock .reqstate{gap:10px} .dock .reqstate .rs{padding:6px 12px}
 .pick{padding:18px 20px}
+
+/* layout fix: boxes never spill out of their column; long names wrap; the walkthrough uses the full width */
+.pipeline>*,.stg>*,.rgrid>*,.rgrid .col>*,.sp>*{min-width:0}
+.pipeline .sp{overflow:hidden}
+.pipeline code,.pipeline .chip,.reqstate dd{overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+.pipeline pre.txt{max-width:100%}
+.decbox span{overflow-wrap:anywhere}
+body.has-dock main{max-width:none}
+.stg-arrow{margin-top:0;padding-top:40px;align-self:start}
+.pipeline p,.pipeline li,.pipeline span{overflow-wrap:anywhere}
+.pipeline{grid-template-columns:minmax(0,.9fr) 28px minmax(0,2.2fr) 28px minmax(0,.9fr) 28px minmax(0,1.1fr)}
