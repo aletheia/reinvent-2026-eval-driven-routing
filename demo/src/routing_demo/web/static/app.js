@@ -20,8 +20,8 @@ const SUBTABS = {  // the tabs a step offers; "talk" is its overview
 const tabsFor = (id) => (STEP_OF[id] ? SUBTABS.router : SUBTABS[id] || null);
 const VDESC = {  // deck slide number, one line in the talk's words
   static: ["17", "One model for everything. The replay uses the per-dataset pick (slide 20)."],
-  v1: ["25", "Luna or Opus per category, from 40 dev items. Never Sonnet."],
-  v2: ["27", "Same question, 150 dev items: Opus if it beats Luna by a margin."],
+  v1: ["25", "Routes on task type: Luna or Opus per type, from 40 dev prompts. Never Sonnet."],
+  v2: ["27", "Routes on message classes from dev evaluations: Opus if it beats Luna by a margin."],
   v3: ["29", "Sonnet joins. The cheapest model unless a pricier one is worth λ per point."],
   v4: ["32", "Luna first; a check escalates to Sonnet, then Opus."],
 };
@@ -338,7 +338,9 @@ const METRIC = {  // how each dataset scores an answer, in plain words; true = c
 };
 const STAGE = {  // what each step says, and which panels it lights up
   arrive: { on: ["req"], t: () => "The request arrives", d: (it, d) => `A held-out request from ${d.label}. The router gets this text and nothing else.` },
-  defs: { on: ["defs", "dec"], t: () => "Frozen category definitions", d: (it, d) => `${Object.keys(d.decider.criteria).length} categories for ${d.label}, derived from dev prompts and locked with a hash before any held-out request was labelled.` },
+  defs: { on: ["defs", "dec"], t: () => (S.router === "v1" ? "Frozen task types" : "Frozen message classes"), d: (it, d) => S.router === "v1"
+    ? `${Object.keys(d.decider.criteria).length} task types for ${d.label}, written from 40 dev prompts before any answer was looked at, and locked with a hash.`
+    : `${Object.keys(d.decider.criteria).length} message classes for ${d.label}, derived from 150 dev items and how each model scored on them, and locked with a hash.` },
   question: { on: ["q", "dec"], t: () => "The same question every time", d: () => "The Decider gets the request text, the definitions and this fixed question." },
   decider: { on: ["dec"], t: () => "The Decider runs", d: () => "A small local model compares the text with each definition. It writes no text." },
   scores: { on: ["scores", "dec"], t: () => "It scores every category", d: (it) => it.probs ? "One probability per category, before any model has answered." : "The v1 run recorded only the winning label and its confidence." },
@@ -371,7 +373,7 @@ function reqState(key, it) {
   const c = usedAns(it);
   const fields = [
     ["Status", status, false],
-    ...(stat ? [] : [["Category", at("output") ? it.category + (it.confidence == null ? "" : ` (${it.confidence.toFixed(2)})`) : null, key === "output"]]),
+    ...(stat ? [] : [[S.router === "v1" ? "Task type" : "Class", at("output") ? it.category + (it.confidence == null ? "" : ` (${it.confidence.toFixed(2)})`) : null, key === "output"]]),
     ["Model", at(stat ? "fixed" : "policy") ? SHORT[it.chosen] : null, key === (stat ? "fixed" : "policy")],
     ["Verdict", at("answer") ? (c.pass ? "correct" : "wrong") : null, key === "answer", at("answer") ? (c.pass ? "pass" : "fail") : ""],
     ["Cost", at("answer") ? usd(c.usd) : null, key === "answer"],
@@ -429,7 +431,7 @@ function renderFlow() {
     router = stage("s-router", "Router · " + ver(S.router).label, ["defs", "q", "dec", "scores", "out", "pol"],
       h("div", { class: "rgrid" },
         h("div", { class: "col" },
-          panel("defs", "Category definitions (frozen)", ...defs, h("p", { class: "small" }, dc.file + (dc.criteria_sha256 ? " · sha256 " + dc.criteria_sha256.slice(0, 12) + "…" : "")))),
+          panel("defs", S.router === "v1" ? "Task types (frozen, from dev prompts)" : "Message classes (frozen, from dev evaluations)", ...defs, h("p", { class: "small" }, dc.file + (dc.criteria_sha256 ? " · sha256 " + dc.criteria_sha256.slice(0, 12) + "…" : "")))),
         h("div", { class: "col" },
           panel("dec", "", h("div", { class: "decbox" }, h("b", {}, "Decider"), h("span", {}, "small local model · writes no text")), subSteps(key, it, d),
             h("p", { class: "small" }, "It never sees the dataset name, the reference answer or any model's answer. In the recorded run it read the full benchmark prompt (shown in the Model step).")))),
