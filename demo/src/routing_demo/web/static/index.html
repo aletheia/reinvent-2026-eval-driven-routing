@@ -11,11 +11,11 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar">
-  <button class="menubtn" id="menubtn" type="button" aria-controls="menu" aria-expanded="false">Menu</button>
+  <button class="menubtn" id="menubtn" type="button" aria-controls="menu" aria-expanded="true">☰ Menu</button>
   <div class="brand"><b>COM322</b> <span>Eval-driven LLM routing</span></div>
   <div class="bar-right">
-    <div class="seg" id="modeseg" role="group" aria-label="Data source"><button type="button" data-v="recorded" aria-pressed="true">Recorded · $0</button><button type="button" data-v="live" aria-pressed="false">Live Bedrock · paid</button></div>
-    <span class="pill hide" id="modepill">RECORDED · $0</span>
+    <div class="seg" id="modeseg" role="group" aria-label="Data source"><button type="button" data-v="recorded" aria-pressed="true" title="Recorded answers, no model calls, $0">Offline</button><button type="button" data-v="live" aria-pressed="false" title="Live Amazon Bedrock calls, paid once armed">Online</button></div>
+    <span class="pill hide" id="modepill">OFFLINE · $0</span>
   </div>
 </header>
 
@@ -113,7 +113,7 @@
 
   <section class="view hide" id="view-custom" data-view="custom" aria-labelledby="custom-h">
     <h2 id="custom-h">Route your own request</h2>
-    <p class="lede">Paste a request and see which model the frozen rule picks. Classifying it with the local Decider is free. Running the answer needs Live mode. Each router is frozen for one dataset's categories, so pick the closest dataset. The router version and, for v3, the dial position are the ones selected.</p>
+    <p class="lede">Paste a request and see which model the frozen rule picks. Classifying it with the local Decider is free. Running the answer needs Online mode (paid). Each router is frozen for one dataset's categories, so pick the closest dataset. The router version and, for v3, the dial position are the ones selected.</p>
     <div class="card">
       <div class="controls">
         <div><label class="lbl" for="cds">Dataset router</label><select id="cds"></select></div>

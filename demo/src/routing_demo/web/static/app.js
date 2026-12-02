@@ -155,10 +155,15 @@ function fillDatasetSelect() {
 
 /* ---------------------------------------------------------------- tabs and version selector */
 function wireMenu() {
+  const narrow = () => matchMedia("(max-width: 900px)").matches;
+  const sync = () => $("menubtn").setAttribute("aria-expanded", String(narrow() ? $("menu").classList.contains("open") : !document.body.classList.contains("menu-collapsed")));
+  if (localStorage.getItem("menuCollapsed") === "1") document.body.classList.add("menu-collapsed");
   $("menubtn").addEventListener("click", () => {
-    const open = !$("menu").classList.contains("open");
-    $("menu").classList.toggle("open", open); $("menubtn").setAttribute("aria-expanded", String(open));
+    if (narrow()) $("menu").classList.toggle("open");
+    else localStorage.setItem("menuCollapsed", document.body.classList.toggle("menu-collapsed") ? "1" : "0");
+    sync();
   });
+  matchMedia("(max-width: 900px)").addEventListener("change", sync); sync();
 }
 function setView(v, write = true) {
   if (!VIEWS.includes(v)) v = "talk";
@@ -175,7 +180,7 @@ function setView(v, write = true) {
   const tabs = tabsFor(T.step), st = $("subtabs");
   st.classList.toggle("hide", !tabs);
   st.replaceChildren(...(tabs || []).map(([id, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(id === v), onclick: () => setView(id) }, label)));
-  $("menu").classList.remove("open"); $("menubtn").setAttribute("aria-expanded", "false");
+  if ($("menu").classList.contains("open")) { $("menu").classList.remove("open"); $("menubtn").setAttribute("aria-expanded", "false"); }
   if (v === "compare") renderCompare();
   syncDock();
   if (write) writeHash();
@@ -639,8 +644,8 @@ async function refreshLive() { try { S.live = await api("/api/live/status"); } c
 function renderPill() {
   const p = $("modepill"), L = S.live || {};
   p.className = "pill" + (S.mode === "live" ? (L.armed ? " armed" : " live") : "");
-  p.classList.toggle("hide", S.mode !== "live"); $("modehelp").classList.toggle("hide", S.mode !== "live");  // the switch already says Recorded · $0
-  p.textContent = S.mode !== "live" ? "RECORDED · $0" : L.armed ? `LIVE · ${money(L.spent)} of ${money(L.cap)} used` : "LIVE · not armed";
+  p.classList.toggle("hide", S.mode !== "live"); $("modehelp").classList.toggle("hide", S.mode !== "live");  // the switch already says Offline
+  p.textContent = S.mode !== "live" ? "OFFLINE · $0" : L.armed ? `ONLINE · ${money(L.spent)} of ${money(L.cap)} used` : "ONLINE · not armed";
   $("modehelp").textContent = S.mode !== "live"
     ? "Replaying answers that Luna, Sonnet and Opus already gave. No AWS account needed and nothing is sent anywhere."
     : "Live calls go to Amazon Bedrock and are billed to your AWS account. Nothing is called until you arm live mode below, and never during autoplay.";
@@ -659,8 +664,8 @@ function renderLivePanel() {
   const el = $("livepanel"), L = S.live || {};
   el.classList.toggle("hide", S.mode !== "live");
   if (S.mode !== "live") return;
-  if (!L.available) { el.replaceChildren(h("h3", {}, "Live mode is not available"), h("p", { class: "small" }, L.reason || "Unknown reason.")); return; }
-  const kids = [h("h3", {}, "Live mode: real calls to Amazon Bedrock"),
+  if (!L.available) { el.replaceChildren(h("h3", {}, "Online mode is not available"), h("p", { class: "small" }, L.reason || "Unknown reason.")); return; }
+  const kids = [h("h3", {}, "Online mode: real calls to Amazon Bedrock (paid)"),
     h("p", { class: "small" }, "Each live request uses the same model, request shape and system prompt as the recorded runs, and is billed to the AWS profile below. Real cost comes from the token usage in each response and is appended to the repo's spend ledger. Autoplay never makes calls; only the buttons labelled “live” do."),
     h("div", { class: "kv" }, h("span", {}, "AWS credentials · region"), h("b", {}, `${L.profile === "default-chain" ? "default credential chain" : L.profile} · ${L.region}`)),
     h("div", { class: "kv" }, h("span", {}, "Repo ledger"), h("b", {}, `${money(L.ledger_spent)} spent of ${money(L.ledger_budget)} budget`)),
@@ -725,7 +730,7 @@ function decisionPanel(r) {
 function liveBlock(it) {
   const L = S.live || {};
   if (S.mode !== "live") return h("div", { class: "small", style: "margin-top:8px" }, "This is the recorded answer. Switch Data source to Live (top of the page) to run the same request on Bedrock.");
-  if (!L.armed) return h("div", { class: "small", style: "margin-top:8px" }, "Live mode is selected but not armed. Arm it in the panel at the top of the page.");
+  if (!L.armed) return h("div", { class: "small", style: "margin-top:8px" }, "Online mode is selected but not armed. Arm it in the panel at the top of the page.");
   const keyBase = `${S.router}|${S.ds}|${S.source}|${S.point}|${it.id}`;
   const out = h("div", {}), prev = h("div", {}), cmp = h("input", { type: "checkbox" });
   const canDec = S.router !== "static" && !!L.decider;
@@ -802,7 +807,7 @@ function updateCustomButtons() {
   const L = S.live || {}, has = $("ctext").value.trim().length > 0;
   $("croute").disabled = !has;
   $("crun").disabled = !(has && S.mode === "live" && L.armed);
-  $("cnote").textContent = S.mode !== "live" ? "Running needs Live mode." : !L.armed ? "Arm live mode at the top of the page to run." : "";
+  $("cnote").textContent = S.mode !== "live" ? "Running needs Online mode (paid)." : !L.armed ? "Arm Online mode at the top of the page to run." : "";
 }
 async function customCall(path) {
   const out = $("cout"); out.replaceChildren(h("div", { class: "small" }, path.endsWith("run") ? "Calling Bedrock…" : "Routing…"));

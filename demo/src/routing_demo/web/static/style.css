@@ -30,7 +30,7 @@ code{font-family:var(--mono);font-size:.9em;background:var(--soft);padding:1px 5
 .brand{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand b{font-weight:700;margin-right:6px} .brand span{color:var(--muted)}
 .bar-right{margin-left:auto;display:flex;align-items:center;gap:12px}
-.menubtn{display:none}
+
 
 /* shell: menu on the left, one view on the right */
 .shell{display:grid;grid-template-columns:var(--menu) minmax(0,1fr);padding-top:var(--bar);min-height:100vh}
@@ -352,3 +352,21 @@ body.has-dock main{padding-bottom:180px}
 .pipeline .pbar{grid-template-columns:1fr 36px;grid-template-areas:"name val" "bar bar";gap:2px 6px;margin:6px 0}
 .pipeline .pbar code{grid-area:name;font-size:12px;overflow-wrap:anywhere} .pipeline .pbar .t{grid-area:bar} .pipeline .pbar b{grid-area:val}
 .stg{padding:8px}
+
+/* menu: one button collapses it on every screen size */
+.menubtn{display:inline-flex;align-items:center;font:inherit;font-size:14px;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);color:var(--ink);cursor:pointer}
+.menubtn:hover{border-color:var(--muted)}
+body.menu-collapsed .shell{grid-template-columns:1fr} body.menu-collapsed .menu{display:none}
+body.menu-collapsed .dock{left:0}
+@media (max-width:900px){body.menu-collapsed .menu.open{display:block}}
+
+/* spacing: a little more air between and inside the boxes */
+.pipeline{grid-template-columns:minmax(0,.9fr) 28px minmax(0,2.4fr) 28px minmax(0,.75fr) 28px minmax(0,1.1fr)}
+.stg{padding:12px;gap:12px}
+.rgrid,.rgrid .col{gap:12px}
+.sp{padding:14px 16px} .sp.cur{padding:13px 15px}
+.sp h5{margin-bottom:10px}
+.sp .def{margin:6px 0}
+.dock{gap:10px 18px;padding:12px 28px 14px}
+.dock .reqstate{gap:10px} .dock .reqstate .rs{padding:6px 12px}
+.pick{padding:18px 20px}
