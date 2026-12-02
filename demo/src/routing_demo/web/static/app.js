@@ -319,11 +319,11 @@ const STAGE = {  // what each step says, and which panels it lights up
 /* What the Decider (or the static router) is doing at each step, shown inside its box. */
 function subSteps(key, it, d) {
   const n = d.decider ? Object.keys(d.decider.criteria).length : 0;
-  const list = S.router === "static"
-    ? [["arrive", "Receive the request"], ["fixed", `Look up the model fixed for ${d.label}`], ["answer", `Send it to ${SHORT[it.chosen]}`]]
-    : [["arrive", "Receive the request text"], ["defs", `Load the ${n} frozen definitions`], ["question", "Ask the fixed question"],
-       ["decider", "Compare the text with each definition"], ["scores", "Score every category"], ["output", `Return the top label: ${it.category}`]];
   const order = flowSteps(), here = order.indexOf(key);
+  const list = S.router === "static"
+    ? [["arrive", "Receive the request"], ["fixed", `Look up the model fixed for ${d.label}`], ["answer", here >= order.indexOf("fixed") ? `Send it to ${SHORT[it.chosen]}` : "Send it to that model"]]
+    : [["arrive", "Receive the request text"], ["defs", `Load the ${n} frozen definitions`], ["question", "Ask the fixed question"],
+       ["decider", "Compare the text with each definition"], ["scores", "Score every category"], ["output", here >= order.indexOf("output") ? `Return the top label: ${it.category}` : "Return the top label"]];
   const done = here >= order.indexOf("policy") && S.router !== "static";
   const lis = list.map(([k, txt]) => {
     const i = order.indexOf(k), state = done || i < here ? "done" : i === here ? "cur" : "todo";
@@ -367,7 +367,12 @@ function renderFlow() {
   F.step = Math.min(F.step, steps.length - 1);
   const key = steps[F.step], st = STAGE[key];
   const seen = new Set(steps.slice(0, F.step).flatMap((k) => STAGE[k].on)), cur = new Set(st.on);
-  const panel = (id, title, ...kids) => h("div", { class: "sp " + (cur.has(id) ? "cur" : seen.has(id) ? "done" : "todo"), "data-p": id }, h("h5", {}, title), ...kids);
+  const OUTCOME = new Set(["scores", "out", "pol", "model", "res"]);  // panels that would give the result away before their step
+  const panel = (id, title, ...kids) => {
+    const state = cur.has(id) ? "cur" : seen.has(id) ? "done" : "todo";
+    if (state === "todo" && OUTCOME.has(id)) kids = [h("p", { class: "small pending-note" }, "Not reached yet.")];
+    return h("div", { class: "sp " + state, "data-p": id }, title ? h("h5", {}, title) : null, ...kids);
+  };
   const dc = d.decider, c = usedAns(it), o = it.answers.opus, isStatic = S.router === "static";
   const dots = h("span", { class: "dots", "aria-hidden": "true" }, ...steps.map((_, i) => h("span", { class: i < F.step ? "done" : i === F.step ? "cur" : "" })));
   // bottom bar: where we are, what happens now, and the request's state, always on screen
@@ -415,7 +420,7 @@ function renderFlow() {
     ["Verdict", verdict(c.pass)],
   ].filter(Boolean);
   const answerStage = stage("s-answer", "Answer", ["res"],
-    panel("res", `${SHORT[it.chosen]}'s answer`,
+    panel("res", seen.has("res") || cur.has("res") ? `${SHORT[it.chosen]}'s answer` : "The model's answer",
       c.text ? h("pre", { class: "txt answer" }, c.text) : h("p", { class: "small" }, "No answer text recorded."),
       h("h6", {}, "Evaluation"),
       h("dl", { class: "evalrows" }, ...evalRows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
