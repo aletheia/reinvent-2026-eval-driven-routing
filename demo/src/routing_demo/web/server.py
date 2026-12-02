@@ -39,7 +39,6 @@ SOURCES = ("gold", "judge")
 ARMS = rr.ARMS
 TOKEN = secrets.token_urlsafe(24)  # per process; only the page this process serves carries it
 SHUFFLE_SEED = 20261202  # fixed, so the replay order is the same on every run
-CLIP_TEXT = 700
 CLIP_REF = 240
 
 _cache: dict = {}
@@ -55,12 +54,13 @@ def _clip(value, n: int) -> tuple[str, bool]:
     return (s[:n], True) if len(s) > n else (s, False)
 
 
-def _clip_mid(value, head: int = 400, tail: int = 500) -> tuple[str, bool]:
-    """Keep the start and the end of a long prompt: the instruction is at the start, the item at the end."""
+def _clip_mid(value, head: int = 400, tail: int = 500, what: str = "prompt") -> tuple[str, bool]:
+    """Keep the start and the end of a long text: a prompt's instruction is at the start and its item at the end; an
+    answer's scored "Final answer:" line is at the end."""
     s = "" if value is None else str(value)
     if len(s) <= head + tail:
         return s, False
-    return s[:head] + "\n[... middle of the prompt omitted ...]\n" + s[-tail:], True
+    return s[:head] + f"\n[... middle of the {what} omitted ...]\n" + s[-tail:], True
 
 
 def _result(ds: str) -> dict:
@@ -148,7 +148,7 @@ def build_curve(source: str) -> dict:
 
 
 def _answer_view(rec: dict) -> dict:
-    text, t_cut = _clip(rec.get("text"), CLIP_TEXT)
+    text, t_cut = _clip_mid(rec.get("text"), 300, 400, "answer")  # keep the end too: the "Final answer:" line that is scored comes last
     return {"pass": bool(rec["pass"]), "usd": float(rec["cost_usd"]), "ms": float(rec["latency_ms"]), "text": text, "cut": t_cut}
 
 
@@ -224,7 +224,7 @@ def build_cascade(ds: str) -> dict:
         steps = []
         for st in r.get("path", []):
             a, c = st.get("answer") or {}, st.get("check")
-            text, cut = _clip(a.get("text"), CLIP_TEXT)
+            text, cut = _clip_mid(a.get("text"), 300, 400, "answer")  # keep the final line
             steps.append({"arm": TIER_ARM.get(st.get("tier"), st.get("tier")), "text": text, "cut": cut, "usd": a.get("cost_usd"), "ms": a.get("latency_ms"),
                           "reason": st.get("reason"), "threshold": st.get("threshold"), "structural": st.get("structural"),
                           "check": None if not c else {"model": c.get("model"), "verdict": c.get("verdict"), "confidence": c.get("confidence"), "usd": c.get("cost_usd")}})

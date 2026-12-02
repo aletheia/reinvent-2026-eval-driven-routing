@@ -320,6 +320,8 @@ const TASK = {  // what each benchmark asks the model to do with the request, in
 const METRIC = {  // how each dataset scores an answer, in plain words; true = compare a final answer with a reference
   intent_exact_match: ["the final intent must equal the reference intent", true],
   exact_match_letter: ["the final letter must equal the reference letter", true],
+  exact_match_letter_aj: ["the final letter (A to J) must equal the reference letter", true],
+  bbh_exact_match: ["the final answer must equal the reference answer exactly", true],
   "squad_v2_f1>=0.8": ["word overlap (F1) of at least 0.8 with the reference span, or “unanswerable”", true],
   "drop_f1>=0.8": ["word overlap (F1) of at least 0.8 with the reference answer", true],
   ifeval_prompt_strict: ["the official IFEval checker tests every instruction in the prompt", false],
@@ -879,7 +881,7 @@ function decisionPanel(r) {
 }
 function liveBlock(it) {
   const L = S.live || {};
-  if (S.mode !== "live") return h("div", { class: "small", style: "margin-top:8px" }, "This is the recorded answer. Switch Data source to Live (top of the page) to run the same request on Bedrock.");
+  if (S.mode !== "live") return h("div", { class: "small", style: "margin-top:8px" }, "This is the recorded answer. Switch to Online (top of the page, paid) to run the same request on Bedrock.");
   if (!L.armed) return h("div", { class: "small", style: "margin-top:8px" }, "Online mode is selected but not armed. Arm it in the panel at the top of the page.");
   const keyBase = `${S.router}|${S.ds}|${S.source}|${S.point}|${it.id}`;
   const out = h("div", {}), prev = h("div", {}), cmp = h("input", { type: "checkbox" });
