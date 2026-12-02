@@ -430,12 +430,13 @@ function renderFlow() {
       h("div", { class: "rgrid" },
         h("div", { class: "col" },
           panel("defs", "Category definitions (frozen)", ...defs, h("p", { class: "small" }, dc.file + (dc.criteria_sha256 ? " · sha256 " + dc.criteria_sha256.slice(0, 12) + "…" : "")))),
-        h("div", { class: "col decgroup" },  // the Decider, then what it is asked, what it scores and what it returns, stacked
+        h("div", { class: "col" },
           panel("dec", "", h("div", { class: "decbox" }, h("b", {}, "Decider"), h("span", {}, "small local model · writes no text")), subSteps(key, it, d),
-            h("p", { class: "small" }, "It never sees the dataset name, the reference answer or any model's answer. In the recorded run it read the full benchmark prompt (shown in the Model step).")),
-          panel("q", "Question", h("code", {}, dc.question || "")),
-          panel("scores", "Scores", ...probs),
-          panel("out", "Output", h("p", {}, h("span", { class: "chip" }, it.category), " ", h("span", { class: "chip" }, "conf " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "Routing uses the label. Confidence is logged only.")))),
+            h("p", { class: "small" }, "It never sees the dataset name, the reference answer or any model's answer. In the recorded run it read the full benchmark prompt (shown in the Model step).")))),
+      // what the Decider is asked, what it scores and what it returns: full width, one under the other
+      panel("q", "Question", h("code", {}, dc.question || "")),
+      panel("scores", "Scores", ...probs),
+      panel("out", "Output", h("p", {}, h("span", { class: "chip" }, it.category), " ", h("span", { class: "chip" }, "conf " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "Routing uses the label. Confidence is logged only.")),
       panel("pol", "Policy table (fixed on dev)", h("table", { class: "cmp poltab" }, h("tbody", {}, ...pol.map(([k, m]) => h("tr", { class: k === it.category ? "sel" : "" }, h("td", {}, h("code", {}, k)), h("td", {}, chip(m)))))),
         h("details", { class: "why-model" }, h("summary", {}, "Why this model"), policyBody(it, d))));
   }
