@@ -297,6 +297,14 @@ function keyText(p) {
   const m = p.match(/\nMessage: ([\s\S]*?)(\n\n|$)/) || p.match(/Question: ([\s\S]*?)(\n\n(End|Answer)|$)/);
   return clipText((m ? m[1] : p).trim(), 420);
 }
+const METRIC = {  // how each dataset scores an answer, in plain words; true = compare a final answer with a reference
+  intent_exact_match: ["the final intent must equal the reference intent", true],
+  exact_match_letter: ["the final letter must equal the reference letter", true],
+  "squad_v2_f1>=0.8": ["word overlap (F1) of at least 0.8 with the reference span, or “unanswerable”", true],
+  "drop_f1>=0.8": ["word overlap (F1) of at least 0.8 with the reference answer", true],
+  ifeval_prompt_strict: ["the official IFEval checker tests every instruction in the prompt", false],
+  "bcb_unit_tests_pass@1": ["the code must pass the dataset's unit tests", false],
+};
 const STAGE = {  // what each step says, and which panels it lights up
   arrive: { on: ["req"], t: () => "The request arrives", d: (it, d) => `A held-out request from ${d.label}. The router gets this text and nothing else.` },
   defs: { on: ["defs", "dec"], t: () => "Frozen category definitions", d: (it, d) => `${Object.keys(d.decider.criteria).length} categories for ${d.label}, derived from dev prompts and locked with a hash before any held-out request was labelled.` },
@@ -306,7 +314,7 @@ const STAGE = {  // what each step says, and which panels it lights up
   output: { on: ["out", "dec"], t: () => "It returns one label", d: (it) => `${it.category}, confidence ${it.confidence == null ? "n/a" : it.confidence.toFixed(2)}. The rule uses the label; the confidence is logged only.` },
   policy: { on: ["pol", "model"], t: () => "The frozen rule picks a model", d: (it) => `The rule was fixed on dev data. For ${it.category} it says ${SHORT[it.chosen]}.` },
   fixed: { on: ["pol", "dec", "model"], t: () => "The fixed model for this dataset", d: (it, d) => `Static reads nothing: every ${d.label} request goes to ${SHORT[it.chosen]}.` },
-  answer: { on: ["res"], t: () => "The model answers, and the answer is scored", d: (it) => { const c = usedAns(it); return `${SHORT[it.chosen]} answered: ${c.pass ? "correct" : "wrong"}, ${usd(c.usd)}.`; } },
+  answer: { on: ["res"], t: () => "The model answers, then the answer is evaluated", d: (it) => { const c = usedAns(it); return `${SHORT[it.chosen]} answered: ${c.pass ? "correct" : "wrong"}, ${usd(c.usd)}.`; } },
 };
 /* What the Decider (or the static router) is doing at each step, shown inside its box. */
 function subSteps(key, it, d) {
@@ -398,11 +406,21 @@ function renderFlow() {
   const modelStage = stage("s-model", "Model", ["model"],
     panel("model", "Chosen", h("p", { class: "bigchip" }, chip(it.chosen)), h("p", { class: "small" }, NAME[it.chosen] + ". " + ROLE[it.chosen]),
       h("p", { class: "small" }, isStatic ? `Fixed for ${d.label}.` : `Picked by the rule for ${it.category}.`)));
+  const metric = METRIC[it.metric] || [it.metric || "scored against the reference", true];
+  const fin = (c.text || "").match(/Final answer:\s*(.+)\s*$/i);
+  const evalRows = [
+    metric[1] ? ["Final answer", fin ? h("code", {}, fin[1].trim()) : h("span", { class: "small" }, "no “Final answer” line")] : null,
+    metric[1] && it.reference ? ["Reference", h("code", {}, clipText(String(it.reference), 160))] : null,
+    ["Checked by", metric[0]],
+    ["Verdict", verdict(c.pass)],
+  ].filter(Boolean);
   const answerStage = stage("s-answer", "Answer", ["res"],
-    panel("res", "Answer and score", h("div", { class: "res-head" }, verdict(c.pass)),
-      h("p", { class: "small" }, `Cost ${usd(c.usd)} · ${ms(c.ms)}` + (it.chosen === "opus" ? " · same as always-Opus" : ` · always-Opus: ${usd(o.usd)}, ${o.pass ? "correct" : "wrong"}`)),
-      c.text ? h("pre", { class: "txt short" }, clipText(c.text, 400)) : null,
-      it.reference ? h("p", { class: "small" }, "Reference answer: ", h("code", {}, clipText(String(it.reference), 120))) : null));
+    panel("res", `${SHORT[it.chosen]}'s answer`,
+      c.text ? h("pre", { class: "txt answer" }, c.text) : h("p", { class: "small" }, "No answer text recorded."),
+      h("h6", {}, "Evaluation"),
+      h("dl", { class: "evalrows" }, ...evalRows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h6", {}, "Cost and time"),
+      h("p", { class: "small" }, `${usd(c.usd)} · ${ms(c.ms)}` + (it.chosen === "opus" ? " · same as always-Opus" : ` · always-Opus: ${usd(o.usd)}, ${o.pass ? "correct" : "wrong"}`))));
   const grid = h("div", { class: "pipeline" }, reqStage, arrow(), router, arrow(), modelStage, arrow(), answerStage);
   box.replaceChildren(grid);
   if (F.moved) {  // bring the lit panel into view when it is off screen; never on first render

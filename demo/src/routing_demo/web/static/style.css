@@ -382,3 +382,5 @@ body.has-dock main{max-width:none}
 .pipeline p,.pipeline li,.pipeline span{overflow-wrap:anywhere}
 .pipeline{grid-template-columns:minmax(0,.9fr) 28px minmax(0,2.2fr) 28px minmax(0,.9fr) 28px minmax(0,1.1fr)}
 @media (max-width:900px){.menu{z-index:25}}  /* the full-screen menu sheet sits above the bottom bar (z 18) */
+pre.txt.answer{max-height:none}
+dl.evalrows{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:0;font-size:14px} dl.evalrows dt{color:var(--muted);font-weight:500} dl.evalrows dd{margin:0;min-width:0}
