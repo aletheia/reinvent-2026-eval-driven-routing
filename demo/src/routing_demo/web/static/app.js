@@ -342,8 +342,12 @@ function reqState(key, it) {
 }
 function renderFlow() {
   const box = $("flow"), d = S.data;
-  if (!d || d.router !== S.router) { box.replaceChildren(h("p", { class: "small" }, "Loading…")); return; }
-  if (!S.seq.length) { box.replaceChildren(h("p", { class: "small" }, "No request matches this filter.")); $("fpos").textContent = ""; $("onetext").textContent = ""; return; }
+  const empty = (msg) => {  // the bottom bar must not keep the previous request's step and state
+    box.replaceChildren(h("p", { class: "small" }, msg));
+    $("dockcap").replaceChildren(h("span", { class: "dockline" }, msg)); $("dockstate").replaceChildren();
+  };
+  if (!d || d.router !== S.router) { empty("Loading…"); return; }
+  if (!S.seq.length) { empty("No request matches this filter."); $("fpos").textContent = ""; $("onetext").textContent = ""; return; }
   const it = S.seq[S.k], steps = flowSteps();
   const changed = F.itemId !== it.id || F.router !== S.router;
   F.itemId = it.id; F.router = S.router;
