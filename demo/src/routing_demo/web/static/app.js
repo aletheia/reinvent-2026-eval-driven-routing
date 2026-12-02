@@ -9,12 +9,13 @@ const POINTS = ["L50", "L60", "L70", "L80", "L86"];
 const TOKEN = (document.querySelector("meta[name=demo-token]") || {}).content || "";
 const VCOLOR = { static: "var(--c-static)", v1: "var(--c-v1)", v2: "var(--c-v2)", v3: "var(--routed)" };
 const RTS = ["static", "v1", "v2", "v3", "v4"];
-const VIEWS = ["talk", "route", "results", "custom", "compare", "v3plus"];
+const VIEWS = ["talk", "route", "results", "custom", "compare", "v3plus", "cascade"];
 const STEP_OF = { static: "static", v1: "v1", v2: "v2", v3: "v3" };  // router version -> its talk step
 const SUBTABS = {  // the tabs a step offers; "talk" is its overview
   router: [["talk", "Overview"], ["route", "Test"], ["results", "Results"], ["custom", "Your own request"]],
   loop: [["talk", "Overview"], ["v3plus", "v3+ simulation"]],
   scoreboard: [["talk", "Overview"], ["compare", "All versions"]],
+  cascade: [["talk", "Overview"], ["cascade", "Test"]],
 };
 const tabsFor = (id) => (STEP_OF[id] ? SUBTABS.router : SUBTABS[id] || null);
 const VDESC = {  // deck slide number, one line in the talk's words
@@ -97,7 +98,7 @@ async function boot() {
     return;
   }
   readHash();
-  renderModels(); renderTicks(); wireControls(); fillDatasetSelect(); wireLive(); wireCustom(); wireFlow(); wireMenu(); wireBoards(); renderVersionSeg(); wireCompare(); wireV3plus(); loadTalk();
+  renderModels(); renderTicks(); wireControls(); fillDatasetSelect(); wireLive(); wireCustom(); wireFlow(); wireMenu(); wireBoards(); renderVersionSeg(); wireCompare(); wireV3plus(); wireCascade(); loadTalk();
   syncSegs(); applyVersion(); setView(S.view, false);
   for (const x of $("modeseg").children) x.setAttribute("aria-pressed", x.dataset.v === S.mode);
   await refreshLive(); await loadItems();
@@ -171,6 +172,7 @@ function setView(v, write = true) {
   if (["route", "results", "custom"].includes(v) && !STEP_OF[T.step]) T.step = STEP_OF[S.router] || "v3";
   if (v === "compare") T.step = "scoreboard";
   if (v === "v3plus") T.step = "loop";
+  if (v === "cascade") T.step = "cascade";
   const changed = v !== S.view;
   S.view = v; stop(); flowStop(); pStop();
   for (const el of document.querySelectorAll("main .view")) el.classList.toggle("hide", el.dataset.view !== v);
@@ -183,6 +185,8 @@ function setView(v, write = true) {
   st.replaceChildren(...(tabs || []).map(([id, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(id === v), onclick: () => setView(id) }, label)));
   if ($("menu").classList.contains("open")) { $("menu").classList.remove("open"); $("menubtn").setAttribute("aria-expanded", "false"); }
   if (v === "compare") renderCompare();
+  if (v === "cascade") { F.step = 0; if (!K.data || K.ds !== $("kds").value) loadCascade(); else renderCascade(); }
+  else if (v === "route") { F.step = 0; renderFlow(); }
   syncDock();
   if (write) writeHash();
   if (changed && write) { window.scrollTo(0, 0); $("main").focus({ preventScroll: true }); }
@@ -245,17 +249,21 @@ function wireBoards() {
   $("boarddlg").addEventListener("click", (e) => { if (e.target === $("boarddlg")) $("boarddlg").close(); });
 }
 const flowSteps = () => (S.router === "static" ? ["arrive", "fixed", "answer"] : ["arrive", "defs", "question", "decider", "scores", "output", "policy", "answer"]);
-function flowStop() { if (F.timer) clearInterval(F.timer); F.timer = null; const b = $("fplay"); if (b) b.textContent = F.step >= flowSteps().length - 1 ? "▶ Replay" : "▶ Play"; }
-function flowGo(i) { F.step = Math.max(0, Math.min(flowSteps().length - 1, i)); F.moved = true; renderFlow(); }
+const isCascade = () => S.view === "cascade";
+const wSteps = () => (isCascade() ? cSteps(K.data && K.data.items[K.k]) : flowSteps());
+const wRender = () => (isCascade() ? renderCascade() : renderFlow());
+const wReady = () => (isCascade() ? !!(K.data && K.data.items && K.data.items.length) : !!S.seq.length);
+function flowStop() { if (F.timer) clearInterval(F.timer); F.timer = null; const b = $("fplay"); if (b) b.textContent = F.step >= wSteps().length - 1 ? "▶ Replay" : "▶ Play"; }
+function flowGo(i) { F.step = Math.max(0, Math.min(wSteps().length - 1, i)); F.moved = true; wRender(); }
 function flowPlay() {
-  flowStop(); if (!S.seq.length) return;
-  if (F.step >= flowSteps().length - 1) F.step = 0;
+  flowStop(); if (!wReady()) return;
+  if (F.step >= wSteps().length - 1) F.step = 0;
   $("fplay").textContent = "❚❚ Pause";
-  F.timer = setInterval(() => { if (F.step >= flowSteps().length - 1) { flowStop(); return; } F.step++; F.moved = true; renderFlow(); }, 3200);
-  renderFlow();
+  F.timer = setInterval(() => { if (F.step >= wSteps().length - 1) { flowStop(); return; } F.step++; F.moved = true; wRender(); }, 3200);
+  wRender();
 }
 function syncDock() {  // the bottom bar belongs to the one-request walkthrough only
-  const on = S.view === "route" && !$("mode-one").classList.contains("hide");
+  const on = (S.view === "route" && !$("mode-one").classList.contains("hide")) || S.view === "cascade";
   $("dock").classList.toggle("hide", !on); document.body.classList.toggle("has-dock", on);
 }
 function setRouteMode(mode) {  // "one": a single request step by step; "all": the whole dataset
@@ -449,6 +457,106 @@ function renderFlow() {
     const el = [...grid.querySelectorAll(".sp.cur")].find((x) => x.dataset.p !== "dec") || grid.querySelector(".sp.cur");
     if (el) { const r = el.getBoundingClientRect(); if (r.top < 120 || r.bottom > innerHeight - 130) el.scrollIntoView({ block: "nearest", behavior: mq("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   }
+  if (!F.timer) $("fplay").textContent = F.step >= steps.length - 1 ? "▶ Replay" : "▶ Play";
+}
+
+/* ---------------------------------------------------------------- the cascade, request by request (recorded run) */
+const K = { data: null, k: 0, ds: null };
+const TIER_NAME = { luna: "Luna", sonnet: "Sonnet", opus: "Opus" };
+function cSteps(it) {  // arrive, then each tier's answer and its check, then the evaluation
+  if (!it) return ["arrive"];
+  const out = ["arrive"];
+  it.steps.forEach((st, i) => { out.push("a" + i); if (st.check || st.reason === "structural" || (st.structural && !st.structural.ok)) out.push("c" + i); });
+  return [...out, "eval"];
+}
+function checkWord(st, nextArm) {
+  if (st.reason === "released") return "at or above τ: the answer is released";
+  if (st.reason === "below_threshold") return `below τ: escalate to ${TIER_NAME[nextArm] || "the next tier"}`;
+  if (st.structural && (st.structural.empty || st.structural.truncated)) return `${st.structural.empty ? "empty" : "cut off"} answer: escalate without a check`;
+  return st.reason || "";
+}
+async function loadCascade() {
+  const ds = $("kds").value || S.ds; K.ds = ds; K.data = null; K.k = 0; F.step = 0;
+  $("kflow").replaceChildren(h("p", { class: "small" }, "Loading the recorded cascade run…"));
+  try { const d = await api("/api/cascade?ds=" + ds); if (K.ds !== ds) return; K.data = d; }
+  catch (e) { K.data = { available: false, reason: e.message }; }
+  renderCascade();
+}
+function wireCascade() {
+  $("kds").replaceChildren(...S.ov.datasets.map((x) => h("option", { value: x.id }, x.label + " (" + x.n + ")")));
+  $("kds").value = S.ds;
+  $("kds").addEventListener("change", () => { flowStop(); loadCascade(); });
+  $("kprev").addEventListener("click", () => { if (!K.data || !K.data.items) return; flowStop(); K.k = Math.max(0, K.k - 1); F.step = 0; renderCascade(); });
+  $("knext").addEventListener("click", () => { if (!K.data || !K.data.items) return; flowStop(); K.k = Math.min(K.data.items.length - 1, K.k + 1); F.step = 0; renderCascade(); });
+}
+function renderCascade() {
+  const box = $("kflow"), d = K.data;
+  const empty = (msg) => { box.replaceChildren(h("p", { class: "small" }, msg)); $("dockcap").replaceChildren(h("span", { class: "dockline" }, msg)); $("dockstate").replaceChildren(); };
+  if (!d) return empty("Loading…");
+  if (!d.available || !d.items.length) return empty(d.reason || "No recorded request for this dataset.");
+  const it = d.items[K.k], steps = cSteps(it);
+  F.step = Math.min(F.step, steps.length - 1);
+  const key = steps[F.step], at = (k) => steps.indexOf(k) >= 0 && steps.indexOf(k) <= F.step;
+  $("kmeta").textContent = `A held-out request from ${d.label} (${it.id}), sent through the cascade.`;
+  $("ktext").textContent = keyText(it.prompt); $("klabel").textContent = requestKind(it.prompt);
+  $("kpos").textContent = `${K.k + 1} of ${d.items.length}`;
+  const last = it.steps.length - 1, fin = it.steps[last] || {};
+  const reachedArms = it.steps.map((s) => s.arm);
+  // caption for the current step
+  let title = "", line = "";
+  if (key === "arrive") { title = "The request arrives"; line = "Luna, the cheapest model, answers first. A checker from another model family decides whether to release it."; }
+  else if (key === "eval") { title = "The released answer is evaluated"; line = `${TIER_NAME[it.final]}'s answer: ${it.pass ? "correct" : "wrong"}. Total ${usd(it.total_usd)}, of which checks ${usd(it.check_usd)}.`; }
+  else {
+    const i = +key.slice(1), st = it.steps[i];
+    if (key[0] === "a") { title = `${TIER_NAME[st.arm]} answers`; line = `${usd(st.usd)} · ${ms(st.ms)}.` + (st.reason === "last_tier" ? " Opus is the last tier: its answer is released without a check." : ""); }
+    else { title = `The check scores ${TIER_NAME[st.arm]}'s answer`; line = st.check ? `${st.check.model} says ${st.check.verdict}, confidence ${(+st.check.confidence).toFixed(2)} against τ = ${st.threshold}: ${checkWord(st, it.steps[i + 1] && it.steps[i + 1].arm)}.` : checkWord(st, it.steps[i + 1] && it.steps[i + 1].arm) + "."; }
+  }
+  const dots = h("span", { class: "dots", "aria-hidden": "true" }, ...steps.map((_, i) => h("span", { class: i < F.step ? "done" : i === F.step ? "cur" : "" })));
+  $("dockcap").replaceChildren(h("span", { class: "eyebrow" }, `Step ${F.step + 1} of ${steps.length}`), dots, h("span", { class: "dockline" }, h("b", {}, title + ". "), line));
+  // request state
+  let tier = null, conf = null, spent = 0, status = "received";
+  it.steps.forEach((st, i) => {
+    if (at("a" + i)) { tier = st.arm; spent += st.usd || 0; status = `${TIER_NAME[st.arm]} answered`; }
+    if (at("c" + i)) { spent += (st.check && st.check.usd) || 0; if (st.check) conf = `${(+st.check.confidence).toFixed(2)} vs τ ${st.threshold}`; status = st.reason === "released" ? `released at ${TIER_NAME[st.arm]}` : `escalated from ${TIER_NAME[st.arm]}`; }
+  });
+  if (key === "eval") { status = "answered and scored"; spent = it.total_usd; }
+  const hot = key[0] === "c" ? "Check" : key[0] === "a" ? "Tier" : key === "eval" ? "Verdict" : "";
+  const fields = [["Status", status], ["Tier", tier ? TIER_NAME[tier] : null], ["Check", conf], ["Verdict", key === "eval" ? (it.pass ? "correct" : "wrong") : null, key === "eval" ? (it.pass ? "pass" : "fail") : ""], ["Cost so far", F.step ? usd(spent) : null]];
+  $("dockstate").replaceChildren(h("dl", { class: "reqstate", "aria-label": "State of the request" }, ...fields.map(([k, v, tone]) =>
+    h("div", { class: "rs" + (v == null ? " pending" : "") + (k === hot && v != null ? " hot" : "") + (tone ? " " + tone : "") }, h("dt", {}, k), h("dd", {}, v == null ? "—" : v)))));
+  // the stages: Request → Luna → Sonnet → Opus → Answer
+  const sstate = (keys) => keys.includes(key) ? "cur" : keys.some(at) ? "done" : "todo";
+  const sp = (state, title, ...kids) => h("div", { class: "sp " + state }, title ? h("h5", {}, title) : null, ...(state === "todo" ? [h("p", { class: "small pending-note" }, "Not reached yet.")] : kids));
+  const tierStage = (arm) => {
+    const i = reachedArms.indexOf(arm);
+    if (i < 0) {  // this tier was never called for this request
+      const done = at("eval") || (F.step > 0 && steps.slice(0, F.step + 1).some((k) => k[0] === "c" && it.steps[+k.slice(1)].reason === "released"));
+      return h("section", { class: "stg todo", "aria-label": TIER_NAME[arm] }, h("h4", {}, TIER_NAME[arm]), h("div", { class: "sp todo" }, h("p", { class: "small pending-note" }, done ? `Not needed: the answer was released at ${TIER_NAME[fin.arm]}.` : "Not reached yet.")));
+    }
+    const st = it.steps[i], aState = sstate(["a" + i]), hasCheck = steps.includes("c" + i), cState = sstate(["c" + i]);
+    const stageState = [aState, cState].includes("cur") ? "cur" : aState === "todo" ? "todo" : "done";
+    return h("section", { class: "stg " + stageState, "aria-label": TIER_NAME[arm] }, h("h4", {}, TIER_NAME[arm], " ", h("span", { class: "small" }, NAME[arm])),
+      sp(aState, "Answer", st.text ? h("pre", { class: "txt short" }, st.text) : h("p", { class: "small" }, "No text."), h("p", { class: "small" }, `${usd(st.usd)} · ${ms(st.ms)}`)),
+      hasCheck ? sp(cState, "Check", st.check ? h("div", {}, h("p", {}, `${st.check.model}: `, h("b", {}, st.check.verdict), ` · confidence ${(+st.check.confidence).toFixed(2)}`),
+          h("div", { class: "tau" }, h("span", { class: "t" }, h("i", { style: "width:" + Math.round(100 * st.check.confidence) + "%" }), h("b", { class: "mark", style: "left:" + Math.round(100 * st.threshold) + "%" })), h("span", { class: "small" }, `τ ${st.threshold}`))) : null,
+        h("p", { class: "decision " + (st.reason === "released" ? "rel" : "esc") }, checkWord(st, it.steps[i + 1] && it.steps[i + 1].arm))) : (st.reason === "last_tier" ? sp(aState, "Check", h("p", { class: "small" }, "Last tier: released without a check.")) : null));
+  };
+  const finText = (fin.text || "").match(/Final answer:\s*(.+)\s*$/i);
+  const metric = METRIC[it.metric] || [it.metric || "scored against the reference", true];
+  const evalRows = [metric[1] ? ["Final answer", finText ? h("code", {}, finText[1].trim()) : h("span", { class: "small" }, "no “Final answer” line")] : null,
+    metric[1] && it.reference ? ["Reference", h("code", {}, clipText(String(it.reference), 160))] : null, ["Checked by", metric[0]], ["Verdict", verdict(it.pass)]].filter(Boolean);
+  const evalState = sstate(["eval"]);
+  const answerStage = h("section", { class: "stg " + evalState, "aria-label": "Answer" }, h("h4", {}, "Answer"),
+    sp(evalState, at("eval") ? `${TIER_NAME[it.final]}'s answer, released` : "The released answer", h("h6", {}, "Evaluation"),
+      h("dl", { class: "evalrows" }, ...evalRows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("h6", {}, "Cost and time"), h("p", { class: "small" }, `${usd(it.total_usd)} in all: answers ${usd(it.answers_usd)}, checks ${usd(it.check_usd)} · ${ms(it.ms)}`)));
+  const reqState2 = sstate(["arrive"]);
+  const reqStage = h("section", { class: "stg " + reqState2, "aria-label": "Request" }, h("h4", {}, "Request"),
+    h("div", { class: "sp " + reqState2 }, h("h5", {}, requestKind(it.prompt)), h("p", { class: "quote" }, "“" + keyText(it.prompt) + "”")));
+  const arrow = () => h("div", { class: "stg-arrow", "aria-hidden": "true" }, "→");
+  const grid = h("div", { class: "pipeline pipeline5" }, reqStage, arrow(), tierStage("luna"), arrow(), tierStage("sonnet"), arrow(), tierStage("opus"), arrow(), answerStage);
+  box.replaceChildren(grid);
+  if (F.moved) { F.moved = false; const el = grid.querySelector(".sp.cur"); if (el) { const r = el.getBoundingClientRect(); if (r.top < 120 || r.bottom > innerHeight - 130) el.scrollIntoView({ block: "nearest", behavior: mq("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }
   if (!F.timer) $("fplay").textContent = F.step >= steps.length - 1 ? "▶ Replay" : "▶ Play";
 }
 

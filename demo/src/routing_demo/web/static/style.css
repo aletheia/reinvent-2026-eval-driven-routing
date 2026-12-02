@@ -385,3 +385,12 @@ body.has-dock main{max-width:none}
 pre.txt.answer{max-height:none}
 dl.evalrows{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:0;font-size:14px} dl.evalrows dt{color:var(--muted);font-weight:500} dl.evalrows dd{margin:0;min-width:0}
 .pick .quote{font-size:18px;line-height:1.45;margin:4px 0 0;white-space:pre-wrap}
+
+/* cascade walkthrough */
+.pipeline5{grid-template-columns:minmax(0,.9fr) 24px minmax(0,1fr) 24px minmax(0,1fr) 24px minmax(0,1fr) 24px minmax(0,1.1fr)}
+.tau{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:6px 0}
+.tau .t{position:relative;height:12px;background:var(--soft);border-radius:6px;overflow:visible}
+.tau .t i{display:block;height:100%;background:var(--routed);border-radius:6px}
+.tau .t .mark{position:absolute;top:-4px;width:2px;height:20px;background:var(--ink)}
+.decision{font-weight:600;margin:6px 0 0} .decision.rel{color:var(--good)} .decision.esc{color:var(--warn)}
+@media (max-width:1250px){.pipeline5{grid-template-columns:1fr}}

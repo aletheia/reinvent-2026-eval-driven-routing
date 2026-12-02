@@ -131,6 +131,24 @@
     <div class="pipe" id="cout"></div>
   </section>
 
+  <section class="view hide" id="view-cascade" data-view="cascade" aria-labelledby="casc-h">
+    <h2 id="casc-h">Test the cascade</h2>
+    <p class="small" id="caschint">Pick a request and press <b>Play</b>. Luna answers first; a checker from another model family (DeepSeek V3.2) scores the answer. At or above the threshold τ the answer is released; below it the request escalates to Sonnet, then to Opus. This replays the recorded live held-out run, $0.</p>
+    <div class="controls"><div><label class="lbl" for="kds">Dataset</label><select id="kds"></select></div></div>
+    <div class="card pick">
+      <div class="pick-head"><b>Request</b><span class="small" id="kpos"></span></div>
+      <p class="small" id="kmeta"></p>
+      <h6 id="klabel">The request</h6>
+      <p class="quote" id="ktext"></p>
+      <div class="flowbar">
+        <button class="btn" id="kprev" type="button">◀ Previous request</button>
+        <button class="btn" id="knext" type="button">Next request ▶</button>
+      </div>
+    </div>
+    <h3 class="wh">What happens</h3>
+    <div id="kflow" aria-live="polite"></div>
+  </section>
+
   <section class="view hide" id="view-compare" data-view="compare" aria-labelledby="compare-h">
     <h2 id="compare-h">Compare versions</h2>
     <p class="lede">Accuracy against answer cost for the baselines, static, v1, v2 and the five v3 dial positions, from recorded data. Nothing here calls a model. Click a point, a legend entry or a row to open that version.</p>

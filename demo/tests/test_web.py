@@ -302,3 +302,15 @@ def test_online_run_is_the_recorded_run_and_says_what_it_is_not(web):
     for r in o["routers"]:
         assert r["judge_usd"] > 0 and r["answers_usd"] + r["judge_usd"] == pytest.approx(r["online_row"]["usd"], rel=1e-3)
     assert any("not the ladder simulation" in x for x in o["notes"])
+
+
+def test_cascade_replay_is_the_recorded_run_with_each_escalation(web):
+    from collections import Counter
+    d = web.route("/api/cascade", {"ds": ["mmlupro"]})
+    assert d["available"] and d["n"] == 300
+    assert Counter(i["final"] for i in d["items"]) == {"luna": 193, "sonnet": 56, "opus": 51}  # the cascade mix on MMLU-Pro in the deck
+    for it in d["items"]:
+        arms = [s["arm"] for s in it["steps"]]
+        assert arms == ["luna", "sonnet", "opus"][: len(arms)] and it["final"] == arms[-1]  # upward only, and the last tier answered
+        for s in it["steps"][:-1]:
+            assert s["reason"] != "released"  # every tier before the last escalated

@@ -205,6 +205,36 @@ def build_items(ds: str, source: str, point: str, router: str = "v3") -> dict:
             "version_info": _version_info(router, rule), "decider": _decider_view(router, ds), "n": len(items), "items": items}
 
 
+TIER_ARM = {"gpt-6-luna:none": "luna", "sonnet-5.5:medium": "sonnet", "opus-5.5:medium": "opus"}
+
+
+def build_cascade(ds: str) -> dict:
+    """The recorded cascade run on one dataset's held-out items, request by request: each tier's answer, the checker's
+    confidence against the frozen threshold, release or escalate, and the final scored answer. Read from disk, $0."""
+    from routing_demo.harness import live_run as L
+    p = L.rec_path(online_run.RUN, "cascade", ds)
+    if not p.is_file():
+        return {"available": False, "dataset": ds, "label": LABELS[ds], "reason": "The recorded cascade run is not on disk."}
+    rows = {r["id"]: r for r in rr.evalsets.load(f"heldout_{ds}")}
+    items = []
+    for r in L.read_jsonl(p):
+        row = rows.get(r["id"], {})
+        prompt, p_cut = _clip_mid(row.get("prompt"))
+        ref, _ = _clip(row.get("expected"), CLIP_REF)
+        steps = []
+        for st in r.get("path", []):
+            a, c = st.get("answer") or {}, st.get("check")
+            text, cut = _clip(a.get("text"), CLIP_TEXT)
+            steps.append({"arm": TIER_ARM.get(st.get("tier"), st.get("tier")), "text": text, "cut": cut, "usd": a.get("cost_usd"), "ms": a.get("latency_ms"),
+                          "reason": st.get("reason"), "threshold": st.get("threshold"), "structural": st.get("structural"),
+                          "check": None if not c else {"model": c.get("model"), "verdict": c.get("verdict"), "confidence": c.get("confidence"), "usd": c.get("cost_usd")}})
+        items.append({"id": r["id"], "prompt": prompt, "prompt_cut": p_cut, "reference": ref, "metric": row.get("metric", ""),
+                      "steps": steps, "final": TIER_ARM.get(r.get("final_cell"), r.get("final_arm")), "pass": bool(r.get("pass")),
+                      "total_usd": r.get("total_usd"), "answers_usd": r.get("answers_usd"), "check_usd": r.get("check_usd"), "ms": r.get("total_latency_ms")})
+    random.Random(SHUFFLE_SEED).shuffle(items)
+    return {"available": True, "dataset": ds, "label": LABELS[ds], "run": online_run.RUN, "n": len(items), "items": items}
+
+
 def build_compare(source: str) -> dict:
     """Every version side by side, from recorded data. v3 carries all five dial positions for the chosen source."""
     curve = cached(("curve", source), lambda: build_curve(source))
@@ -260,6 +290,9 @@ def route(path: str, q: dict):
         return cached(("compare", src), lambda: build_compare(src))
     if path == "/api/talk":
         return cached(("talk",), build_talk)
+    if path == "/api/cascade":  # the recorded cascade run, per request with its escalation path: read from disk, $0
+        ds = one("ds", LABELS)
+        return cached(("cascade", ds), lambda: build_cascade(ds))
     if path == "/api/online":  # the recorded online loop (B): a real held-out run, read from disk, $0
         return cached(("online",), online_run.build)
     if path == "/api/v3plus":  # v3 plus an online feedback loop, replayed on cached answers: a simulation, not a held-out result
