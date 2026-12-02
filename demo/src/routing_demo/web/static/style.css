@@ -292,7 +292,7 @@ details.about-router[open] summary{margin-bottom:10px} details.about-router h4{m
 .sp .quote{font-size:18px;line-height:1.45;margin:0 0 6px}
 .sp .def{font-size:14px;margin:4px 0;color:var(--muted)} .sp .def code{color:var(--ink)} .sp .def.hit{color:var(--ink);background:color-mix(in srgb,var(--routed) 9%,transparent);border-radius:6px;padding:2px 4px}
 .decbox{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:18px 6px} .decbox b{font-size:20px} .decbox span{font-size:13px;color:var(--muted)}
-ul.never{margin:0;padding-left:18px;font-size:14px} ul.never li{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--bad)}
+
 .sp .pbar{grid-template-columns:minmax(90px,1fr) 1fr 40px}
 .poltab{margin:0} .poltab td{text-align:left} .poltab td:last-child{text-align:right}
 .res-head{font-size:16px;margin-bottom:4px}

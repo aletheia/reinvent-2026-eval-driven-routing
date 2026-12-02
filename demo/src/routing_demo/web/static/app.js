@@ -231,7 +231,6 @@ function applyVersion() {
 }
 
 /* ---------------------------------------------------------------- schema: board drawing and message walkthrough */
-const NEVER = ["dataset name", "gold label or reference answer", "session data", "any model's answer"];
 const FLOW_TITLE = {
   arrive: "The request arrives at the router", inputs: "The Decider reads the request", output: "The Decider names a category",
   policy: "The frozen rule picks a model for that category", fixed: "The fixed model for this dataset is picked", answer: "The model answers, and the answer is scored",
@@ -330,7 +329,7 @@ const STAGE = {  // what each step says, and which panels it lights up
   arrive: { on: ["req"], t: () => "The request arrives", d: (it, d) => `A held-out request from ${d.label}. The router gets this text and nothing else.` },
   defs: { on: ["defs", "dec"], t: () => "Frozen category definitions", d: (it, d) => `${Object.keys(d.decider.criteria).length} categories for ${d.label}, derived from dev prompts and locked with a hash before any held-out request was labelled.` },
   question: { on: ["q", "dec"], t: () => "The same question every time", d: () => "The Decider gets the request text, the definitions and this fixed question." },
-  decider: { on: ["dec", "never"], t: () => "The Decider runs", d: () => "A small local model. It writes no text and never sees the items on the right." },
+  decider: { on: ["dec"], t: () => "The Decider runs", d: () => "A small local model compares the text with each definition. It writes no text." },
   scores: { on: ["scores", "dec"], t: () => "It scores every category", d: (it) => it.probs ? "One probability per category, before any model has answered." : "The v1 run recorded only the winning label and its confidence." },
   output: { on: ["out", "dec"], t: () => "It returns one label", d: (it) => `${it.category}, confidence ${it.confidence == null ? "n/a" : it.confidence.toFixed(2)}. The rule uses the label; the confidence is logged only.` },
   policy: { on: ["pol", "model"], t: () => "The frozen rule picks a model", d: (it) => `The rule was fixed on dev data. For ${it.category} it says ${SHORT[it.chosen]}.` },
@@ -416,15 +415,14 @@ function renderFlow() {
     const defs = Object.entries(dc.criteria).map(([k, v]) => h("div", { class: "def" + (picked && k === it.category ? " hit" : " clamp") }, h("code", {}, k), " ", h("span", {}, v)));
     const probs = it.probs ? Object.entries(it.probs).sort((a, b) => b[1] - a[1]).map(([k, v]) => h("div", { class: "pbar" + (k === it.category ? " top" : "") }, h("code", {}, k), h("span", { class: "t" }, h("i", { style: "width:" + Math.round(v * 100) + "%" })), h("b", {}, v.toFixed(2))))
       : [h("p", { class: "small" }, "Not recorded for v1: only the label and its confidence.")];
-    router = stage("s-router", "Router · " + ver(S.router).label, ["defs", "q", "dec", "never", "scores", "out", "pol"],
+    router = stage("s-router", "Router · " + ver(S.router).label, ["defs", "q", "dec", "scores", "out", "pol"],
       h("div", { class: "rgrid" },
         h("div", { class: "col" },
           panel("defs", "Category definitions (frozen)", ...defs, h("p", { class: "small" }, dc.file + (dc.criteria_sha256 ? " · sha256 " + dc.criteria_sha256.slice(0, 12) + "…" : ""))),
           panel("q", "Question", h("code", {}, dc.question || ""))),
         h("div", { class: "col" },
           panel("dec", "", h("div", { class: "decbox" }, h("b", {}, "Decider"), h("span", {}, "small local model · writes no text")), subSteps(key, it, d),
-            h("p", { class: "small" }, "In the recorded run, the Decider read the full benchmark prompt (shown in the Model step).")),
-          panel("never", "Never enters", h("ul", { class: "never" }, ...NEVER.map((x) => h("li", {}, x)))),
+            h("p", { class: "small" }, "It never sees the dataset name, the reference answer or any model's answer. In the recorded run it read the full benchmark prompt (shown in the Model step).")),
           panel("scores", "Scores", ...probs),
           panel("out", "Output", h("p", {}, h("span", { class: "chip" }, it.category), " ", h("span", { class: "chip" }, "conf " + (it.confidence == null ? "n/a" : it.confidence.toFixed(2)))), h("p", { class: "small" }, "Routing uses the label. Confidence is logged only.")))),
       panel("pol", "Policy table (fixed on dev)", h("table", { class: "cmp poltab" }, h("tbody", {}, ...pol.map(([k, m]) => h("tr", { class: k === it.category ? "sel" : "" }, h("td", {}, h("code", {}, k)), h("td", {}, chip(m)))))),
