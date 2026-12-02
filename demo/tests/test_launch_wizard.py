@@ -68,13 +68,13 @@ def test_live_flag_defaults_to_the_live_decider_but_falls_back_when_not_installe
 
 def test_wizard_defaults_with_enter_everywhere():
     st, out = resolve(_args(), inp=_inputs("", "", "", ""))
-    assert st == launch.DEFAULTS and "Recorded answers ($0, no AWS)" in out and "not available" in out  # v4 listed as unavailable
+    assert st == {**launch.DEFAULTS, "view": "route"} and "Recorded answers ($0, no AWS)" in out and "not available" in out  # v4 listed as unavailable
 
 
 def test_wizard_live_decider_v3_point():
     inp = _inputs("2", "2", "v3", "4")
     st, out = resolve(_args(), inp=inp)
-    assert st == {"mode": "live", "decider": "live", "router": "v3", "source": "gold", "point": "L80"}
+    assert st == {"mode": "live", "decider": "live", "router": "v3", "source": "gold", "point": "L80", "view": "route"}
     assert "line L50" in out and "line L86" in out  # the real dial positions, one line each
 
 
@@ -115,9 +115,9 @@ def test_decider_not_installed_falls_back_after_confirmation_or_stops():
 
 
 def test_start_hash_is_what_the_page_reads():
-    h = launch.start_hash({"mode": "live", "decider": "live", "router": "v3", "source": "judge", "point": "L80"})
-    assert h == "#tab=router&router=v3&source=judge&point=L80&mode=live&decider=live"
-    assert launch.start_hash({"mode": "recorded", "decider": "recorded", "router": "v1", "source": "gold", "point": "L50"}) == "#tab=router&router=v1&mode=recorded&decider=recorded"
+    h = launch.start_hash({"mode": "live", "decider": "live", "router": "v3", "source": "judge", "point": "L80", "view": "route"})
+    assert h == "#view=route&router=v3&source=judge&point=L80&mode=live&decider=live"
+    assert launch.start_hash({"mode": "recorded", "decider": "recorded", "router": "v1", "source": "gold", "point": "L50"}) == "#view=talk&router=v1&mode=recorded&decider=recorded"
 
 
 def test_real_option_lists_come_from_the_registry_and_the_replay():
@@ -223,7 +223,7 @@ def test_server_main_narrates_every_step_without_aws_in_recorded_mode(monkeypatc
     out = capsys.readouterr().out
     for name in ("python", "uv", "config", "aws", "data", "server", "cost", "stop", "page"):
         assert f"] {name}" in out, name
-    assert "not needed in Recorded mode" in out and "http://127.0.0.1:8123/" in out and "#tab=router&router=v3" in out
+    assert "not needed in Recorded mode" in out and "http://127.0.0.1:8123/" in out and "#view=talk&router=v3" in out
 
 
 def test_server_main_live_checks_aws_once_with_the_free_call(monkeypatch, capsys):

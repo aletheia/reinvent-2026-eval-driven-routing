@@ -247,6 +247,15 @@ function flowPlay() {
   F.timer = setInterval(() => { if (F.step >= flowSteps().length - 1) { flowStop(); return; } F.step++; F.moved = true; renderFlow(); }, 3200);
   renderFlow();
 }
+function setRouteMode(mode) {  // "one": a single request step by step; "all": the whole dataset
+  const one = mode === "one";
+  for (const x of $("routemode").children) x.setAttribute("aria-pressed", String(x.dataset.v === mode));
+  $("mode-one").classList.toggle("hide", !one); $("mode-all").classList.toggle("hide", one);
+  $("routehint").innerHTML = one
+    ? "Pick a request, press <b>Play</b> under What happens, and watch each step: what the router reads, what it decides, which model answers and whether the answer is right."
+    : "Press <b>Play</b> to send every held-out request of the dataset through the router, one after the other. The totals add up as it goes; the card below shows the current request.";
+  if (one) stop(); else flowStop();
+}
 function wireFlow() {
   $("fback").addEventListener("click", () => { flowStop(); flowGo(F.step - 1); });
   $("fnext").addEventListener("click", () => { flowStop(); flowGo(F.step + 1); });
@@ -254,16 +263,7 @@ function wireFlow() {
   $("fmsg").addEventListener("click", () => { flowStop(); step(1); });
   $("oneprev").addEventListener("click", () => { flowStop(); step(-1); });
   $("onewrite").addEventListener("click", (e) => { e.preventDefault(); setView("custom"); });
-  $("routemode").addEventListener("click", (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    const one = b.dataset.v === "one";
-    for (const x of $("routemode").children) x.setAttribute("aria-pressed", String(x === b));
-    $("mode-one").classList.toggle("hide", !one); $("mode-all").classList.toggle("hide", one);
-    $("routehint").innerHTML = one
-      ? "Pick a request, press <b>Play</b> under What happens, and watch each step: what the router reads, what it decides, which model answers and whether the answer is right."
-      : "Press <b>Play</b> to send every held-out request of the dataset through the router, one after the other. The totals add up as it goes; the card below shows the current request.";
-    if (one) stop(); else flowStop();
-  });
+  $("routemode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setRouteMode(b.dataset.v); });
 }
 function clipText(t, n) { return t.length > n ? t.slice(0, n) + "…" : t; }
 function policyBody(it, d) {
@@ -476,7 +476,7 @@ function renderTable() {
       h("td", {}, pct(r.arms.opus.accuracy)), h("td", {}, pct(r.arms.sonnet.accuracy)), h("td", {}, pct(r.arms.luna.accuracy)),
       h("td", { class: sv > 0 ? "pos" : sv < 0 ? "neg" : "" }, sv > 0 ? sv.toFixed(1) + "% saved" : sv < 0 ? Math.abs(sv).toFixed(1) + "% more" : "same"),
       h("td", {}, mixBar(r.mix), h("span", { class: "ci" }, `${r.mix.luna} / ${r.mix.sonnet} / ${r.mix.opus}`)));
-    tr.addEventListener("click", async () => { S.ds = r.dataset; $("dssel").value = r.dataset; writeHash(); renderTable(); await loadItems(); setView("route"); requestAnimationFrame(() => $("replay").scrollIntoView()); });
+    tr.addEventListener("click", async () => { S.ds = r.dataset; $("dssel").value = r.dataset; writeHash(); renderTable(); await loadItems(); setView("route"); setRouteMode("all"); requestAnimationFrame(() => $("replay").scrollIntoView()); });
     return tr;
   });
   const P = cur().pooled, ov = S.ov.pooled_arms;

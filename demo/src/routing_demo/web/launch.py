@@ -22,7 +22,7 @@ from routing_demo.web import versions
 
 DECIDER_HOST, DECIDER_PORT = "127.0.0.1", 8765
 DECIDER_MODEL = "StrandsAgents/strands-decider-2B-qwen3.5-v1-2610"  # same model as demo/decider.sh
-DEFAULTS = {"mode": "recorded", "decider": "recorded", "router": versions.DEFAULT_ROUTER, "source": "gold", "point": "L50"}
+DEFAULTS = {"mode": "recorded", "decider": "recorded", "router": versions.DEFAULT_ROUTER, "source": "gold", "point": "L50", "view": "talk"}
 FLAG_NAMES = ("mode", "decider", "version", "point", "mapping", "source")
 
 
@@ -174,6 +174,8 @@ def resolve(args, *, input_fn=input, is_tty=None, out=print, probe=decider_up, i
     st = dict(DEFAULTS)
     if g("source"):
         st["source"] = g("source")
+    if g("version") or g("point"):
+        st["view"] = "route"  # a chosen version opens on its Test tab; otherwise the page starts at step 1 of the talk
     if g("version"):
         st["router"] = g("version")
     elif g("point"):
@@ -212,6 +214,7 @@ def resolve(args, *, input_fn=input, is_tty=None, out=print, probe=decider_up, i
             if not why:
                 valid[str(i)] = valid[vid] = vid
         st["router"] = _ask(input_fn, out, f"   choice [{[o[0] for o in opts].index(DEFAULTS['router']) + 1}]: ", valid, DEFAULTS["router"])
+        st["view"] = "route"
         out(f"\n4) Parameter of {st['router']}")
         if st["router"] == "v3":
             pts = points(st["source"])
@@ -261,7 +264,7 @@ def _decider_step(st, app, no_decider, ask, input_fn, out, probe, installed, sta
 
 
 def start_hash(st: dict) -> str:
-    q = {"tab": "router", "router": st["router"]}
+    q = {"view": st.get("view", "talk"), "router": st["router"]}
     if st["router"] == "v3":
         q.update(source=st["source"], point=st["point"])
     q.update(mode=st["mode"], decider=st["decider"])
