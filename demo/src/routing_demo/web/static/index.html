@@ -12,7 +12,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar">
   <button class="menubtn" id="menubtn" type="button" aria-controls="menu" aria-expanded="true">☰ Menu</button>
-  <div class="brand"><b>COM322</b> <span>Eval-driven LLM routing</span></div>
+  <a class="brand" href="#view=welcome" id="brandlink"><b>COM322</b> <span>Eval-driven LLM routing</span></a>
   <div class="bar-right">
     <div class="seg" id="modeseg" role="group" aria-label="Data source"><button type="button" data-v="recorded" aria-pressed="true" title="Recorded answers, no model calls, $0">Offline</button><button type="button" data-v="live" aria-pressed="false" title="Live Amazon Bedrock calls, paid once armed">Online</button></div>
     <span class="pill hide" id="modepill">OFFLINE · $0</span>
@@ -21,6 +21,7 @@
 
 <div class="shell">
 <nav class="menu" id="menu" aria-label="Available routers">
+  <ul class="menu-list menu-top"><li><a href="#view=welcome" data-view="welcome">Welcome</a></li></ul>
   <p class="menu-h">Available routers</p>
   <ol class="menu-list" id="talkmenu"></ol>
 </nav>
@@ -29,6 +30,31 @@
   <p class="small modehelp hide" id="modehelp">Recorded answers from Luna, Sonnet and Opus. No AWS account needed; nothing is sent anywhere.</p>
   <div class="card livepanel hide" id="livepanel"></div>
   <div class="subtabs hide" id="subtabs" role="tablist" aria-label="This step"></div>
+
+  <!-- first screen: what this is and how to use it -->
+  <section class="view hide" id="view-welcome" data-view="welcome" aria-labelledby="welcome-h">
+    <div class="welcome">
+      <p class="eyebrow">COM322 · AWS re:Invent 2026 · chalk talk</p>
+      <h1 id="welcome-h">Eval-Driven LLM Routing: Cut Costs Without Losing Accuracy</h1>
+      <p class="say">Route each request to the most efficient model that is still effective enough for it. This demo replays every router from the talk on the same recorded requests, so you can see what each one decides and what it costs.</p>
+      <div class="welcome-facts">
+        <div class="stat"><div class="v">9</div><div class="k">public datasets</div></div>
+        <div class="stat"><div class="v">2,697</div><div class="k">held-out requests, read once per router</div></div>
+        <div class="stat"><div class="v">3</div><div class="k">models: GPT-6 Luna, Claude Sonnet 5.5, Claude Opus 5.5</div></div>
+      </div>
+      <h2>How to use it</h2>
+      <ol class="welcome-how">
+        <li>The menu on the left follows the talk, one router per step.</li>
+        <li>Each router has an <b>Overview</b> with its recorded results, and a <b>Test</b> tab where one request goes through it step by step.</li>
+        <li><b>Offline</b> replays recorded answers and costs nothing. <b>Online</b> calls Amazon Bedrock and is paid once you arm it.</li>
+      </ol>
+      <div class="actions">
+        <button class="btn primary big" type="button" id="wstart">Start with step 1</button>
+        <button class="btn big" type="button" id="wtest">Test a router</button>
+      </div>
+      <p class="small welcome-by">Luca Bianchi, AWS AI Hero · Olivier Leplus, Senior Developer Advocate, AWS</p>
+    </div>
+  </section>
 
   <!-- one talk step at a time; the menu picks the step -->
   <section class="view" id="view-talk" data-view="talk" aria-labelledby="ttitle">

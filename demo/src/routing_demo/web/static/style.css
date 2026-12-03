@@ -397,3 +397,18 @@ dl.evalrows{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px
 
 details.why-model{margin-top:10px} details.why-model summary{font-size:14px;font-weight:600;color:var(--routed)}
 .s-router>.sp .pbar{grid-template-columns:minmax(160px,280px) 1fr 44px;grid-template-areas:"name bar val";gap:10px;margin:4px 0}
+
+/* welcome screen */
+.welcome{max-width:880px;padding:24px 0 8px}
+.welcome h1{font-size:clamp(28px,1.6vw + 18px,40px);line-height:1.15;letter-spacing:-.015em;margin:4px 0 14px}
+.welcome .say{font-size:19px;color:var(--ink);max-width:62ch}
+.welcome h2{font-size:18px;margin:28px 0 8px}
+.welcome-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0 4px}
+.welcome-facts .v{font-size:30px} .welcome-facts .k{font-size:14px}
+.welcome-how{margin:0;padding-left:22px;max-width:70ch} .welcome-how li{margin:6px 0}
+.welcome .actions{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0 18px}
+button.btn.big{min-height:46px;padding:0 20px;font-size:16px}
+.welcome-by{margin-top:8px}
+a.brand{color:inherit;text-decoration:none} a.brand:hover b{text-decoration:underline}
+.menu-top{margin-bottom:6px}
+@media (max-width:620px){.welcome-facts{grid-template-columns:1fr}}

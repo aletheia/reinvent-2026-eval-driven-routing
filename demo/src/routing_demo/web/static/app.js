@@ -9,7 +9,7 @@ const POINTS = ["L50", "L60", "L70", "L80", "L86"];
 const TOKEN = (document.querySelector("meta[name=demo-token]") || {}).content || "";
 const VCOLOR = { static: "var(--c-static)", v1: "var(--c-v1)", v2: "var(--c-v2)", v3: "var(--routed)" };
 const RTS = ["static", "v1", "v2", "v3", "v4"];
-const VIEWS = ["talk", "route", "results", "custom", "compare", "v3plus", "cascade"];
+const VIEWS = ["welcome", "talk", "route", "results", "custom", "compare", "v3plus", "cascade"];
 const STEP_OF = { static: "static", v1: "v1", v2: "v2", v3: "v3" };  // router version -> its talk step
 const SUBTABS = {  // the tabs a step offers; "talk" is its overview
   router: [["talk", "Overview"], ["route", "Test"], ["results", "Results"], ["custom", "Your own request"]],
@@ -68,7 +68,7 @@ function readHash() {
   const p = new URLSearchParams(location.hash.replace(/^#/, ""));
   const ok = (k, allowed) => (p.has(k) && allowed.includes(p.get(k)) ? p.get(k) : null);
   const dsIds = S.ov.datasets.map((d) => d.id);
-  S.view = ok("view", VIEWS) || (ok("tab", ["compare"]) ? "compare" : "talk");
+  S.view = ok("view", VIEWS) || (ok("tab", ["compare"]) ? "compare" : p.has("step") ? "talk" : "welcome");  // a bare link opens the welcome screen
   S.router = ok("router", RTS.filter((r) => ver(r).available)) || "v3";
   S.source = ok("source", ["gold", "judge"]) || "gold";
   S.point = ok("point", POINTS) || "L50";
@@ -157,6 +157,9 @@ function fillDatasetSelect() {
 
 /* ---------------------------------------------------------------- tabs and version selector */
 function wireMenu() {
+  for (const a of document.querySelectorAll('a[data-view="welcome"], #brandlink')) a.addEventListener("click", (e) => { e.preventDefault(); setView("welcome"); });
+  $("wstart").addEventListener("click", () => goTalk("baseline"));
+  $("wtest").addEventListener("click", () => { T.step = STEP_OF[S.router] || "v3"; setView("route"); });
   const narrow = () => mq("(max-width: 900px)").matches;
   const sync = () => $("menubtn").setAttribute("aria-expanded", String(narrow() ? $("menu").classList.contains("open") : !document.body.classList.contains("menu-collapsed")));
   if (localStorage.getItem("menuCollapsed") === "1") document.body.classList.add("menu-collapsed");
@@ -177,10 +180,10 @@ function setView(v, write = true) {
   S.view = v; stop(); flowStop(); pStop();
   for (const el of document.querySelectorAll("main .view")) el.classList.toggle("hide", el.dataset.view !== v);
   for (const a of document.querySelectorAll(".menu a")) {
-    const on = a.dataset.step === T.step;
+    const on = a.dataset.view ? a.dataset.view === v : v !== "welcome" && a.dataset.step === T.step;
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
-  const tabs = tabsFor(T.step), st = $("subtabs");
+  const tabs = v === "welcome" ? null : tabsFor(T.step), st = $("subtabs");
   st.classList.toggle("hide", !tabs);
   st.replaceChildren(...(tabs || []).map(([id, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(id === v), onclick: () => setView(id) }, label)));
   if ($("menu").classList.contains("open")) { $("menu").classList.remove("open"); $("menubtn").setAttribute("aria-expanded", "false"); }

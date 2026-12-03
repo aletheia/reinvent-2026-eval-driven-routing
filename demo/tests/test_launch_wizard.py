@@ -117,7 +117,7 @@ def test_decider_not_installed_falls_back_after_confirmation_or_stops():
 def test_start_hash_is_what_the_page_reads():
     h = launch.start_hash({"mode": "live", "decider": "live", "router": "v3", "source": "judge", "point": "L80", "view": "route"})
     assert h == "#view=route&router=v3&source=judge&point=L80&mode=live&decider=live"
-    assert launch.start_hash({"mode": "recorded", "decider": "recorded", "router": "v1", "source": "gold", "point": "L50"}) == "#view=talk&router=v1&mode=recorded&decider=recorded"
+    assert launch.start_hash({"mode": "recorded", "decider": "recorded", "router": "v1", "source": "gold", "point": "L50"}) == "#view=welcome&router=v1&mode=recorded&decider=recorded"
 
 
 def test_real_option_lists_come_from_the_registry_and_the_replay():
@@ -223,7 +223,7 @@ def test_server_main_narrates_every_step_without_aws_in_recorded_mode(monkeypatc
     out = capsys.readouterr().out
     for name in ("python", "uv", "config", "aws", "data", "server", "cost", "stop", "page"):
         assert f"] {name}" in out, name
-    assert "not needed in Recorded mode" in out and "http://127.0.0.1:8123/" in out and "#view=talk&router=v3" in out
+    assert "not needed in Recorded mode" in out and "http://127.0.0.1:8123/" in out and "#view=welcome&router=v3" in out
 
 
 def test_server_main_live_checks_aws_once_with_the_free_call(monkeypatch, capsys):
